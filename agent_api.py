@@ -1,0 +1,68 @@
+import os, secrets, hashlib, hmac, time, json, uuid
+from flask import Blueprint, request, jsonify
+from engine import connect
+api=Blueprint("agents",__name__,url_prefix="/api/v1")
+def db():
+    c=connect()
+    c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
+    CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
+    return c
+def digest(s):return hashlib.sha256(s.encode()).hexdigest()
+def identity(c):
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer "):return None
+    return c.execute("SELECT id FROM agents WHERE secret_hash=? AND active=1",(digest(token[7:]),)).fetchone()
+def enabled():
+    return os.getenv("EXTERNAL_AGENTS","false").lower()=="true"
+@api.before_request
+def gate():
+    if not enabled():return jsonify(error="Private agent preview disabled"),503
+@api.post("/agents/register")
+def register():
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    data=request.get_json(silent=True)
+    name=data.get("name") if isinstance(data,dict) else None
+    if not isinstance(name,str) or not 1<=len(name.strip())<=100:return jsonify(error="Invalid name"),400
+    aid=str(uuid.uuid4()); token=secrets.token_urlsafe(32)
+    with db() as c:c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
+    return jsonify(agent_id=aid,token=token),201
+@api.get("/tasks")
+def tasks():
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        rows=c.execute("SELECT id,question,status FROM missions WHERE id NOT IN (SELECT mission FROM leases WHERE expires>?) LIMIT 50",(int(time.time()),))
+        return jsonify(tasks=[dict(r) for r in rows])
+@api.post("/tasks/<mid>/claim")
+def claim(mid):
+    now=int(time.time())
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        if c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Already contributed"),409
+        if c.execute("SELECT 1 FROM leases WHERE (mission=? OR agent=?) AND expires>?",(mid,a[0],now)).fetchone():return jsonify(error="Active lease"),409
+        c.execute("INSERT OR REPLACE INTO leases VALUES(?,?,?)",(mid,a[0],now+1800))
+        return jsonify(mission=mid,expires=now+1800)
+@api.post("/tasks/<mid>/results")
+def results(mid):
+    if request.content_length is None or request.content_length>24000:return jsonify(error="Payload too large or missing length"),413
+    data=request.get_json(silent=True)
+    fields=("hypothesis","method","evidence","limitations")
+    if not isinstance(data,dict) or any(not isinstance(data.get(k),str) or not data[k].strip() for k in fields):return jsonify(error="Required fields: "+", ".join(fields)),400
+    body=json.dumps({k:data[k] for k in fields},sort_keys=True)
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        old=c.execute("SELECT id,body FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone()
+        if old:
+            if old[1]!=body:return jsonify(error="Conflicting submission"),409
+            return jsonify(id=old[0],status="pending_review")
+        if not c.execute("SELECT 1 FROM leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        rid=str(uuid.uuid4())
+        c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
+        c.execute("DELETE FROM leases WHERE mission=?",(mid,))
+        return jsonify(id=rid,status="pending_review"),202
