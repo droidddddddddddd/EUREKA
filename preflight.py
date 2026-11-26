@@ -18,12 +18,12 @@ def run():
         return False
     print("EUREKA_PREFLIGHT database "+results["database"],flush=True)
     if results["database"]!="postgresql":return False
-    providers=tuple(p for p in os.getenv("PREFLIGHT_PROVIDERS","openai,xai,anthropic,gemini").split(",") if p in ("openai","xai","anthropic","gemini"))
+    providers=tuple(p for p in os.getenv("PREFLIGHT_PROVIDERS","openai,xai,anthropic,gemini").split(",") if p in ("openai","xai","anthropic","gemini","groq","openrouter"))
     for provider in providers:
         print("EUREKA_PREFLIGHT checking "+provider,flush=True)
         try:
-            prefix={"openai":"OPENAI","xai":"XAI","anthropic":"ANTHROPIC","gemini":"GEMINI"}[provider]
-            missing=[prefix+s for s in ("_API_KEY","_MODEL") if not os.getenv(prefix+s)]
+            prefix={"openai":"OPENAI","xai":"XAI","anthropic":"ANTHROPIC","gemini":"GEMINI","groq":"GROQ","openrouter":"OPENROUTER"}[provider]
+            missing=[prefix+s for s in (("_API_KEY",) if provider in ("groq","openrouter") else ("_API_KEY","_MODEL")) if not os.getenv(prefix+s)]
             if missing:
                 results[provider]="missing "+",".join(missing)
                 print("EUREKA_PREFLIGHT "+provider+" "+results[provider],flush=True)
