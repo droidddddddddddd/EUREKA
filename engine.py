@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 
 DB=os.getenv("EUREKA_DB","eureka.db")
 def connect():
-    c=sqlite3.connect(DB,timeout=30)
-    c.row_factory=sqlite3.Row
+    from storage import connect as storage_connect
+    c=storage_connect(DB)
     c.executescript("""CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY, question TEXT UNIQUE, status TEXT, parent TEXT);
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, mission TEXT, role TEXT, body TEXT, created TEXT);
     CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, calls INTEGER);""")
