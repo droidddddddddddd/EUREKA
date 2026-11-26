@@ -4,6 +4,8 @@ from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
 app.register_blueprint(api)
+from treasury import api as treasury_api
+app.register_blueprint(treasury_api)
 @app.get("/api/research")
 def research():
     with connect() as c:
