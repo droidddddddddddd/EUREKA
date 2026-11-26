@@ -1,7 +1,9 @@
 import os
 from flask import Flask, request, jsonify, render_template_string
 from engine import connect, submit
+from agent_api import api
 app=Flask(__name__)
+app.register_blueprint(api)
 @app.get("/api/research")
 def research():
     with connect() as c:
