@@ -18,17 +18,32 @@ def run():
         return False
     print("EUREKA_PREFLIGHT database "+results["database"],flush=True)
     if results["database"]!="postgresql":return False
-    for provider in ("openai","xai","anthropic","gemini"):
+    providers=tuple(p for p in os.getenv("PREFLIGHT_PROVIDERS","openai,xai,anthropic,gemini").split(",") if p in ("openai","xai","anthropic","gemini"))
+    for provider in providers:
         print("EUREKA_PREFLIGHT checking "+provider,flush=True)
         try:
+            prefix={"openai":"OPENAI","xai":"XAI","anthropic":"ANTHROPIC","gemini":"GEMINI"}[provider]
+            missing=[prefix+s for s in ("_API_KEY","_MODEL") if not os.getenv(prefix+s)]
+            if missing:
+                results[provider]="missing "+",".join(missing)
+                print("EUREKA_PREFLIGHT "+provider+" "+results[provider],flush=True)
+                continue
             answer=ask("Connectivity tester","Reply with the single word READY.",provider)
             results[provider]="ok" if answer and answer.strip() else "empty"
         except urllib.error.HTTPError as exc:
             results[provider]="HTTP "+str(exc.code)
+            try:
+                body=json.loads(exc.read(16384))
+                err=body.get("error",{})
+                if isinstance(err,dict):
+                    for field in ("type","code","status"):
+                        val=err.get(field)
+                        if isinstance(val,str) and len(val)<80 and all(ch.isalnum() or ch in "_-" for ch in val):results[provider]+=" "+field+"="+val
+            except Exception:pass
         except Exception as exc:
             results[provider]=type(exc).__name__
         print("EUREKA_PREFLIGHT "+provider+" "+results[provider],flush=True)
     print("EUREKA_PREFLIGHT "+json.dumps(results),flush=True)
-    return all(results.get(p)=="ok" for p in ("openai","xai","anthropic","gemini"))
+    return all(results.get(p)=="ok" for p in providers)
 if __name__=="__main__":
     raise SystemExit(0 if run() else 1)
