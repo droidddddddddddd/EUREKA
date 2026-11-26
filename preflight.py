@@ -2,6 +2,7 @@ import os,uuid,json,urllib.error
 from engine import connect,ask
 def run():
     results={}
+    print('EUREKA_PREFLIGHT starting',flush=True)
     try:
         marker=str(uuid.uuid4())
         with connect() as c:
@@ -15,8 +16,10 @@ def run():
         results["database"]=type(exc).__name__
         print("EUREKA_PREFLIGHT "+json.dumps(results),flush=True)
         return False
+    print("EUREKA_PREFLIGHT database "+results["database"],flush=True)
     if results["database"]!="postgresql":return False
     for provider in ("openai","xai","anthropic","gemini"):
+        print("EUREKA_PREFLIGHT checking "+provider,flush=True)
         try:
             answer=ask("Connectivity tester","Reply with the single word READY.",provider)
             results[provider]="ok" if answer and answer.strip() else "empty"
@@ -24,6 +27,7 @@ def run():
             results[provider]="HTTP "+str(exc.code)
         except Exception as exc:
             results[provider]=type(exc).__name__
+        print("EUREKA_PREFLIGHT "+provider+" "+results[provider],flush=True)
     print("EUREKA_PREFLIGHT "+json.dumps(results),flush=True)
     return all(results.get(p)=="ok" for p in ("openai","xai","anthropic","gemini"))
 if __name__=="__main__":
