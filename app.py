@@ -6,6 +6,14 @@ app=Flask(__name__)
 app.register_blueprint(api)
 from treasury import api as treasury_api
 app.register_blueprint(treasury_api)
+@app.get("/api/health")
+def health():
+    try:
+        with connect() as c:
+            c.execute("SELECT 1").fetchone()
+        return jsonify(status="ok",storage="postgresql" if os.getenv("DATABASE_URL") else "sqlite",live_research=os.getenv("LIVE_RESEARCH","false").lower()=="true")
+    except Exception:
+        return jsonify(status="database_unavailable"),503
 @app.get("/api/research")
 def research():
     with connect() as c:
