@@ -10,6 +10,9 @@ def connect():
     CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, calls INTEGER);""")
     return c
 def submit(question,parent=None):
+    question=" ".join(question.split())
+    if len(question)<10:return
+
     with connect() as c:
         c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid4()),question.strip()[:2000],"queued",parent))
 def record(mid,role,body):
@@ -41,6 +44,19 @@ def experiment():
         vals.append(math.sqrt(d)*v[0]/math.sqrt(sum(x*x for x in v)))
     mean=sum(vals)/n
     return {"method":"seeded normalized Gaussian vectors; scaled first coordinate","seed":42,"samples":n,"dimension":d,"mean":mean,"variance":sum((x-mean)**2 for x in vals)/n,"scope":"illustrative numerical observation only"}
+def recover():
+    # Single worker only.
+    with connect() as c:
+        c.execute("UPDATE missions SET status='queued' WHERE status='running'")
+
+def stage(mid,role,fn):
+    with connect() as c:
+        old=c.execute("SELECT body FROM events WHERE mission=? AND role=? ORDER BY id DESC LIMIT 1",(mid,role)).fetchone()
+    if old:return old[0]
+    value=fn()
+    record(mid,role,value)
+    return value
+
 def run_once():
     with connect() as c:
         c.execute("BEGIN IMMEDIATE")
@@ -50,10 +66,9 @@ def run_once():
     mid=m["id"]
     try:
         q=m["question"]
-        a=ask("Architect","Develop a testable hypothesis and specify assumptions: "+q,"openai")
-        record(mid,"Architect",a)
-        s=ask("Skeptic","Independently analyze the question, then challenge this proposal. Question: "+q+"\nProposal: "+a,"xai")
-        record(mid,"Skeptic",s)
+        a=stage(mid,"Architect",lambda:ask("Architect","Develop a testable hypothesis and specify assumptions: "+q,"openai"))
+        blind=stage(mid,"Independent analysis",lambda:ask("Skeptic","Analyze this question independently: "+q,"xai"))
+        s=stage(mid,"Skeptic",lambda:ask("Skeptic","Challenge the proposal. Question: "+q+"\nIndependent analysis: "+blind+"\nProposal: "+a,"xai"))
         e=json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question."
         record(mid,"Experiment",e)
         v=ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e,"openai")
@@ -66,6 +81,7 @@ def run_once():
         with connect() as c:c.execute("UPDATE missions SET status='interrupted' WHERE id=?",(mid,))
     return True
 if __name__=="__main__":
+    recover()
     submit("Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product")
     while True:
         run_once()
