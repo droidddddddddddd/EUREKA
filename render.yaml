@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: eureka-labs
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python start.py
+    healthCheckPath: /api/research
+    envVars:
+      - key: LIVE_RESEARCH
+        value: "false"
+      - key: DAILY_CALL_LIMIT
+        value: "10"
+      - key: SUBMISSION_KEY
+        generateValue: true
