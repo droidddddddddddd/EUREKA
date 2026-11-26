@@ -36,6 +36,9 @@ def run():
                 body=json.loads(exc.read(16384))
                 err=body.get("error",{})
                 if isinstance(err,dict):
+                    message=str(err.get("message","")).lower()
+                    for label,terms in {"billing":("credit balance","billing","payment","insufficient quota"),"model":("model not found","invalid model","model does not exist","unsupported model"),"authentication":("invalid api key","authentication"),"overload":("overloaded","unavailable","capacity"),"request_format":("max_tokens","system message","unsupported parameter")}.items():
+                        if any(term in message for term in terms):results[provider]+=" category="+label
                     for field in ("type","code","status"):
                         val=err.get(field)
                         if isinstance(val,str) and len(val)<80 and all(ch.isalnum() or ch in "_-" for ch in val):results[provider]+=" "+field+"="+val
