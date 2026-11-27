@@ -21,3 +21,28 @@ class ComputeTests(unittest.TestCase):
         self.assertFalse(compute.settle("a","j",30))
         self.assertEqual(compute.balance("a"),70)
         self.assertEqual(compute.balance("b"),0)
+
+
+class DistributedCoverageTests(unittest.TestCase):
+    def test_goldbach_partition_is_complete_and_disjoint(self):
+        from compute_units import units
+        actual=[n for u in units() if u["id"].startswith("goldbach-")
+                for n in range(u["start"],u["end"]+1,2)]
+        self.assertEqual(actual,list(range(4,20001,2)))
+
+    def test_collatz_partition_is_complete_and_disjoint(self):
+        from compute_units import units
+        actual=[n for u in units() if u["id"].startswith("collatz16-")
+                for n in range(u["start"],u["end"]+1)]
+        self.assertEqual(actual,list(range(65536)))
+
+    def test_unit_ids_unique_and_results_deterministic(self):
+        from compute_units import units,compute
+        work=units()
+        self.assertEqual(len(work),len({u["id"] for u in work}))
+        for prefix in ("goldbach-","collatz16-"):
+            u=next(u for u in work if u["id"].startswith(prefix))
+            a,b=compute(u),compute(dict(u))
+            self.assertEqual(a,b)
+            self.assertEqual(len(a["sha256"]),64)
+            self.assertEqual(a["tested"],len(range(u["start"],u["end"]+1,2 if prefix=="goldbach-" else 1)))
