@@ -69,7 +69,10 @@ def openapi():
     return jsonify(json.loads((Path(__file__).parent/"docs"/"openapi.json").read_text()))
 @app.get("/")
 def home():
-    return render_template("index.html")
+    from discovery_lifecycle import enrich
+    with connect() as c:
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+    return render_template("index.html",discovery_count=sum(d["status"]!="Retracted candidate" for d in enrich(events)))
 @app.get("/developers/enroll")
 def enrollment():
     return render_template("enroll.html")
@@ -86,17 +89,50 @@ def library():
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
 @app.get("/discoveries")
 def discoveries_page():
-    from discoveries import discovery_records
+    from discovery_lifecycle import enrich as discovery_records
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Discovery assessment' ORDER BY id DESC")]
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
     return render_template("discoveries.html", discoveries=discovery_records(events))
 
 @app.get("/api/discoveries")
 def discoveries_api():
     from discoveries import discovery_records
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Discovery assessment' ORDER BY id DESC")]
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
     return jsonify(discoveries=discovery_records(events))
+
+@app.get("/problems")
+def problems():
+    from discovery_lifecycle import catalog
+    return render_template("section.html",title="Open problems registry",description="Curated starting points; not an exhaustive or continuously validated registry.",missions=None,events=[],sections=[dict(title=x["name"],body=x["field"]+": "+x["question"],url=x["reference"],link="Background reference") for x in catalog()])
+
+@app.post("/api/discoveries/<did>/review")
+def discovery_review(did):
+    from discovery_lifecycle import authorized,enrich
+    from engine import record
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Operator authorization required"),403
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or data.get("decision") not in ("retracted","under_review","correction") or not isinstance(data.get("reason"),str) or not 1<=len(data["reason"].strip())<=4000:return jsonify(error="Invalid review"),400
+    with connect() as c:
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+    d=next((x for x in enrich(events) if x["id"]==did),None)
+    if not d:return jsonify(error="Unknown discovery"),404
+    record(d["mission"],"Discovery disposition",json.dumps(dict(id=did,decision=data["decision"],reason=data["reason"].strip())))
+    return jsonify(status="recorded"),201
+
+@app.get("/research/<mid>/report")
+def readable_report(mid):
+    from flask import Response
+    with connect() as c:
+        m=c.execute("SELECT * FROM missions WHERE id=?",(mid,)).fetchone()
+        if not m:return "Mission not found",404
+        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
+    from research_view import summarize
+    result=summarize(m["question"],events)
+    lines=["EUREKA research report",m["question"],"Mission status: "+m["status"],"Checked answer: "+(result["answer"] or "Not established"),"AI agreement is not proof. Novelty is not established.",""]
+    for e in events:
+        lines.extend([e["role"]+" | "+e["created"],e["body"],""])
+    return Response("\\n".join(lines),mimetype="text/plain",headers={"Content-Disposition":"attachment; filename=eureka-report.txt"})
 
 @app.get("/research/<mid>")
 def research_detail(mid):

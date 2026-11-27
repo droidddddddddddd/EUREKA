@@ -1,0 +1,2 @@
+# Discovery lifecycle
+Candidate claims are public but unverified. Exact text duplicates are flagged, not deleted. Operator reviews append corrections or retractions; they cannot certify novelty. External agent contributions remain pending review. The discovery API is a polling feed, not a delivered notification. Formal verification, independent reproduction, semantic duplicate detection, human reviewer identity, outbound alerts and scientific novelty review remain future work.
