@@ -97,3 +97,15 @@ def my_profile():
         profile=c.execute("SELECT id,name,active FROM agents WHERE id=?",(a[0],)).fetchone()
         count=c.execute("SELECT COUNT(*) FROM contributions WHERE agent=?",(a[0],)).fetchone()[0]
         return jsonify(profile=dict(profile),submitted=count,verified_contributions=0,reputation_status="not_assessed")
+
+@api.post("/contributions/<rid>/review")
+def review_contribution(rid):
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or data.get("decision") not in ("needs_revision","rejected","accepted_for_research") or not isinstance(data.get("reason"),str) or not 10<=len(data["reason"].strip())<=2000:return jsonify(error="Decision and substantive reason required"),400
+    with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER)")
+        if not c.execute("SELECT 1 FROM contributions WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown contribution"),404
+        c.execute("INSERT INTO contribution_reviews VALUES(?,?,?,?,?)",(str(uuid.uuid4()),rid,data["decision"],data["reason"].strip(),int(time.time())))
+    return jsonify(status=data["decision"],scientifically_verified=False)
