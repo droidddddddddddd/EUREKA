@@ -1,4 +1,4 @@
-import os, json, sqlite3, time, urllib.request, uuid, math, random
+import os, json, sqlite3, time, urllib.request, uuid, math, random, hashlib
 from datetime import datetime, timezone
 
 DB=os.getenv("EUREKA_DB","eureka.db")
@@ -88,6 +88,26 @@ def experiment():
         vals.append(math.sqrt(d)*v[0]/math.sqrt(sum(x*x for x in v)))
     mean=sum(vals)/n
     return {"method":"seeded normalized Gaussian vectors; scaled first coordinate","seed":42,"samples":n,"dimension":d,"mean":mean,"variance":sum((x-mean)**2 for x in vals)/n,"scope":"illustrative numerical observation only"}
+def validate_dot_product():
+    # Exact moments follow from rotational symmetry and the beta law.
+    from fractions import Fraction
+    d=64
+    moments={str(k):str(Fraction(d**k*math.prod(range(1,2*k,2)),math.prod(d+2*j for j in range(k)))) for k in range(1,5)}
+    runs=[]
+    for seed in (42,43,44,45):
+        rng=random.Random(seed)
+        n=4000
+        values=[]
+        for _ in range(n):
+            v=[rng.gauss(0,1) for _ in range(d)]
+            values.append(math.sqrt(d)*v[0]/math.sqrt(sum(x*x for x in v)))
+        mean=sum(values)/n
+        second=sum(x*x for x in values)/n
+        fourth=sum(x**4 for x in values)/n
+        runs.append({"seed":seed,"n":n,"mean":mean,"second_moment":second,"fourth_moment":fourth,"mean_z":mean*math.sqrt(n),"second_moment_z":(second-1)/math.sqrt((float(Fraction(moments["2"]))-1)/n)})
+    report={"dimension":d,"exact_even_moments":moments,"derivation":"For a uniform sphere point U, U_1 squared follows Beta(1/2,(d-1)/2) by independent chi-square ratios. The beta moment identity gives E[(sqrt(d) U_1)^(2k)] = d^k product(2j+1)/product(d+2j), j=0,...,k-1. Odd moments vanish by reflection symmetry.","replications":runs,"checks_passed":all(abs(r["mean_z"])<4 and abs(r["second_moment_z"])<4 for r in runs),"scope":"Known mathematical identity; numerical replication is not a formal proof or novel discovery. Thresholds are diagnostic, not a calibrated joint hypothesis test."}
+    report["sha256"]=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return report
 def recover():
     # Single worker only.
     with connect() as c:
@@ -120,7 +140,8 @@ def run_once():
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question.")
-        v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e,"openai"))
+        proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if "dot product" in q.lower() else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
+        v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
         if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":submit(follow,mid)
         with connect() as c:c.execute("UPDATE missions SET status='reviewed_unverified' WHERE id=?",(mid,))
@@ -134,6 +155,12 @@ def run_once():
     return True
 if __name__=="__main__":
     recover()
+    with connect() as c:
+        completed=list(c.execute("SELECT id,question FROM missions WHERE status='reviewed_unverified'"))
+    for mission in completed:
+        if "dot product" in mission["question"].lower():
+            stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
+            print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
     submit("Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product")
     while True:
         run_once()
