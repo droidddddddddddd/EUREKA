@@ -7,8 +7,8 @@ def benchmark_reliability(reports):
         try:
             report=json.loads(raw)["independent_assessment"]
             for check in report["checks"]:
-                if check["name"]!="exact_fourth_moment" or type(check["passed"]) is not bool:continue
-                key=(mission,check["dimension"])
+                if check["name"] not in ("exact_fourth_moment","gcd","determinant","binomial","sum_squares","spanning_trees") or type(check["passed"]) is not bool:continue
+                key=(mission,check["name"],check.get("dimension"))
                 cases[key]=cases.get(key,True) and check["passed"]
         except (KeyError,TypeError,ValueError):continue
     n=len(cases); successes=sum(cases.values())
