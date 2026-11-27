@@ -6,6 +6,12 @@ AGENDA=(
 ("Odd perfect numbers","Investigate whether known divisibility constraints on odd perfect numbers imply a stronger exclusion for a precisely specified factorization family."),
 ("Erdos–Straus conjecture","Investigate uncovered residue classes for the equation 4/n=1/x+1/y+1/z in positive integers; seek exact parametric identities or counterexamples to proposed identities.")
 )
+DIVISIONS=(
+("Physics: orbital integration","Investigate error growth in symplectic integration of the restricted two-body problem; establish a reproducible baseline before investigating long-term stability in perturbed systems."),
+("Computer science: sorting networks","Investigate comparator-network size and depth tradeoffs for small input widths; establish exact zero-one principle baselines before searching for improved networks."),
+("Astronomy: transit detection","Investigate robustness of transit detection under correlated noise and irregular sampling; distinguish synthetic injection recovery from evidence of real exoplanets."),
+("Materials science: lattice models","Investigate finite-size effects in simplified lattice models; distinguish model predictions from experimentally measured material properties.")
+)
 def seed(connect,submit):
     with connect() as c:
         existing={r[0] for r in c.execute("SELECT question FROM missions")}
@@ -16,3 +22,14 @@ def seed(connect,submit):
         if question not in existing:
             submit(question)
             active+=1
+
+    # Separate bounded slots for non-mathematical research, even if inference is blocked.
+    with connect() as c:
+        existing={r[0] for r in c.execute("SELECT question FROM missions")}
+        pending=[r[0] for r in c.execute("SELECT question FROM missions WHERE status IN ('queued','running')")]
+    for name,q in DIVISIONS:
+        if sum(any(p.startswith(n+": ") for n,_ in DIVISIONS) for p in pending)>=2:break
+        question=name+": "+q
+        if question not in existing:
+            submit(question)
+            pending.append(question)
