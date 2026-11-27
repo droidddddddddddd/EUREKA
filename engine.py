@@ -165,8 +165,19 @@ def stage(mid,role,fn):
 def run_once():
     with connect() as c:
         c.execute("BEGIN IMMEDIATE")
-        m=c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
-        if not m:return False
+        from research_priority import rank
+        candidates=[dict(x) for x in c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY rowid LIMIT 50")]
+        if not candidates:return False
+        # Bound the priority window and periodically serve the oldest queued mission.
+        completed=c.execute("SELECT count(*) FROM missions WHERE status NOT IN ('queued','running')").fetchone()[0]
+        if completed%5==0:
+            m=candidates[0]
+        else:
+            ids=list(dict.fromkeys([x["id"] for x in candidates]+[x["parent"] for x in candidates if x.get("parent")]))
+            marks=",".join("?" for _ in ids)
+            evidence=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission IN ("+marks+") AND role IN ('Bounded computational evidence','Literature','Architect') ORDER BY id DESC LIMIT 500",tuple(ids))]
+            ranked=rank(candidates,evidence)
+            m=next(x for x in candidates if x["id"]==ranked[0]["id"])
         c.execute("UPDATE missions SET status='running' WHERE id=?",(m["id"],))
     mid=m["id"]
     try:
