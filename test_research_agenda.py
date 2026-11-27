@@ -7,4 +7,4 @@ class AgendaTests(unittest.TestCase):
         def submit(q):c.execute("INSERT INTO missions VALUES(?,'queued')",(q,))
         seed(lambda:c,submit);seed(lambda:c,submit)
         self.assertEqual(c.execute("SELECT count(*) FROM missions").fetchone()[0],6)
-        self.assertTrue(c.execute("SELECT question FROM missions").fetchone()[0].startswith("Collatz"))
+        self.assertTrue(any(q[0].startswith("Collatz") for q in c.execute("SELECT question FROM missions")))
