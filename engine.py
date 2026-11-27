@@ -213,6 +213,16 @@ if __name__=="__main__":
         with connect() as c:
             for question in BENCHMARKS:
                 c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid4()),question,"benchmark_available",None))
+    # Resume exploration from completed missions when autonomy is first enabled.
+    if os.getenv("AUTONOMOUS_RESEARCH","false").lower()=="true" and os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":
+        from research_policy import followup_allowed
+        with connect() as c:
+            candidates=list(c.execute("SELECT m.id,m.question,e.body FROM missions m JOIN events e ON e.mission=m.id WHERE m.status='reviewed_unverified' AND e.role='Explorer' ORDER BY e.id DESC LIMIT 10"))
+        for candidate in candidates:
+            with connect() as c:
+                count=c.execute("SELECT COUNT(*) FROM missions WHERE parent IS NOT NULL").fetchone()[0]
+            if count>=10:break
+            if followup_allowed(candidate[2],candidate[1]):submit(candidate[2],candidate[0])
     while True:
         run_once()
         time.sleep(max(60,int(os.getenv("POLL_SECONDS","300"))))
