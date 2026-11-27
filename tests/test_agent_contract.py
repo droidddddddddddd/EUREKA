@@ -73,6 +73,22 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/contributions/"+result.json["id"]+"/review",headers=b,json={"decision":"accepted_for_research","reason":"Unauthorized self certification"}).status_code,403)
         self.assertEqual(agent_api.network_statistics()["submitted_contributions"],2)
         self.assertEqual(agent_api.network_statistics()["scientifically_verified_contributions"],0)
+    def test_cpu_workflow(self):
+        from compute_units import compute
+        _,a=self.register()
+        _,b=self.register()
+        base="/api/v1/compute/tasks"
+        self.assertEqual(self.client.get(base).status_code,401)
+        response=self.client.get(base,headers=a)
+        self.assertEqual(response.status_code,200)
+        unit=response.json["tasks"][0]
+        path=base+"/"+unit["id"]
+        self.assertEqual(self.client.post(path+"/results",headers=a,json=compute(unit)).status_code,409)
+        for h in (a,b):
+            self.assertEqual(self.client.post(path+"/claim",headers=h,json={}).status_code,200)
+            self.assertEqual(self.client.post(path+"/results",headers=h,json={"sha256":"wrong"}).status_code,422)
+            self.assertEqual(self.client.post(path+"/results",headers=h,json=compute(unit)).status_code,202)
+            self.assertNotIn(unit,self.client.get(base,headers=h).json["tasks"])
     def test_rotation(self):
         aid,h=self.register()
         r=self.client.post("/api/v1/agents/me/rotate",headers=h)
