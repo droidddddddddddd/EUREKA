@@ -1,0 +1,77 @@
+import os,json,uuid,secrets,hashlib,time,hmac
+from flask import Blueprint,request,jsonify
+from engine import connect
+from discovery_lifecycle import authorized,enrich
+from peer_review import validate
+api=Blueprint("reviewers",__name__,url_prefix="/api/reviewers")
+def db():
+    c=connect()
+    c.executescript("""CREATE TABLE IF NOT EXISTS reviewers(id TEXT PRIMARY KEY,name TEXT,expertise TEXT,profile TEXT,secret_hash TEXT,status TEXT,created INTEGER);
+    CREATE TABLE IF NOT EXISTS reviewer_submissions(id TEXT PRIMARY KEY,reviewer TEXT,discovery TEXT,body TEXT,status TEXT,created INTEGER,UNIQUE(reviewer,discovery));""")
+    return c
+def digest(s):return hashlib.sha256(s.encode()).hexdigest()
+def identity(c):
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer "):return None
+    return c.execute("SELECT * FROM reviewers WHERE secret_hash=? AND status='approved'",(digest(token[7:]),)).fetchone()
+@api.before_request
+def gate():
+    if request.method=="POST" and (request.content_length is None or request.content_length>24000):return jsonify(error="Invalid payload length"),413
+@api.post("/enroll")
+def enroll():
+    if os.getenv("OPEN_REVIEWER_ENROLLMENT","false").lower()!="true":return jsonify(error="Enrollment not enabled"),503
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or any(not isinstance(d.get(k),str) or not 1<=len(d[k].strip())<=500 for k in ("name","expertise","profile")) or d.get("consent") is not True:return jsonify(error="Name, expertise, profile and publication consent required"),400
+    rid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT COUNT(*) FROM reviewers WHERE status='pending'").fetchone()[0]>=100:return jsonify(error="Enrollment queue full"),429
+        c.execute("INSERT INTO reviewers VALUES(?,?,?,?,?,?,?)",(rid,d["name"].strip(),d["expertise"].strip(),d["profile"].strip(),digest(token),"pending",int(time.time())))
+    response=jsonify(id=rid,token=token,status="pending")
+    response.headers["Cache-Control"]="no-store"
+    return response,201
+@api.get("/applications")
+def applications():
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:return jsonify(applications=[dict(x) for x in c.execute("SELECT id,name,expertise,profile,status,created FROM reviewers ORDER BY created DESC LIMIT 200")])
+@api.post("/applications/<rid>/decision")
+def decision(rid):
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("status") not in ("approved","rejected","revoked"):return jsonify(error="Invalid decision"),400
+    with db() as c:
+        if not c.execute("SELECT 1 FROM reviewers WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown reviewer"),404
+        c.execute("UPDATE reviewers SET status=? WHERE id=?",(d["status"],rid))
+    return jsonify(status=d["status"],identity_verified=False)
+@api.post("/discoveries/<did>/submit")
+def submit_review(did):
+    d=request.get_json(silent=True)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        if not isinstance(d,dict):return jsonify(error="Invalid review"),400
+        v=validate(dict(d,reviewer=a["name"],expertise=a["expertise"]))
+        if not v:return jsonify(error="Invalid review"),400
+        if not any(x["id"]==did and x["status"]!="Retracted candidate" for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")])):return jsonify(error="Unknown or retracted candidate"),404
+        if c.execute("SELECT 1 FROM reviewer_submissions WHERE reviewer=? AND discovery=?",(a["id"],did)).fetchone():return jsonify(error="Review already submitted"),409
+        c.execute("INSERT INTO reviewer_submissions VALUES(?,?,?,?,?,?)",(v["id"],a["id"],did,json.dumps(v),"pending",int(time.time())))
+    return jsonify(id=v["id"],status="pending"),202
+@api.get("/submissions")
+def submissions():
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:return jsonify(submissions=[dict(x) for x in c.execute("SELECT * FROM reviewer_submissions WHERE status='pending' ORDER BY created LIMIT 100")])
+@api.post("/submissions/<sid>/publish")
+def publish(sid):
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        s=c.execute("SELECT * FROM reviewer_submissions WHERE id=?",(sid,)).fetchone()
+        if not s:return jsonify(error="Unknown review"),404
+        if s["status"]=="published":return jsonify(status="published")
+        d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==s["discovery"]),None)
+        if not d:return jsonify(error="Unknown discovery"),404
+        from datetime import datetime,timezone
+        c.execute("INSERT INTO events(mission,role,body,created) VALUES(?,?,?,?)",(d["mission"],"Human review submission",json.dumps(dict(json.loads(s["body"]),discovery=d["id"])),datetime.now(timezone.utc).isoformat()))
+        c.execute("UPDATE reviewer_submissions SET status='published' WHERE id=?",(sid,))
+    return jsonify(status="published",scientifically_verified=False)

@@ -1,0 +1,2 @@
+# Reviewer enrollment
+Set OPEN_REVIEWER_ENROLLMENT=true only after deployment validation. Public application at /reviewers/enroll. Operator bearer token required to list applications and approve, reject or revoke accounts. Approved reviewers submit via POST /api/reviewers/discoveries/{id}/submit using their own token. Operator lists pending submissions and publishes via POST /api/reviewers/submissions/{id}/publish. No review automatically verifies a discovery. Enrollment is bounded to 100 pending applications; stronger abuse prevention and reviewer dashboard remain needed.

@@ -4,6 +4,11 @@ from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
 app.register_blueprint(api)
+from reviewer_api import api as reviewer_api
+app.register_blueprint(reviewer_api)
+@app.get("/reviewers/enroll")
+def reviewer_enroll():
+    return render_template("reviewer_enroll.html")
 from hosted_mcp import mcp
 app.register_blueprint(mcp)
 from treasury import api as treasury_api
