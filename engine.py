@@ -7,7 +7,9 @@ def connect():
     c=storage_connect(DB)
     c.executescript("""CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY, question TEXT UNIQUE, status TEXT, parent TEXT);
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, mission TEXT, role TEXT, body TEXT, created TEXT);
-    CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, calls INTEGER);""")
+    CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, calls INTEGER);
+    CREATE TABLE IF NOT EXISTS provider_health(provider TEXT,day TEXT,outcome TEXT,count INTEGER,PRIMARY KEY(provider,day,outcome));
+    CREATE TABLE IF NOT EXISTS operator_audit(id TEXT PRIMARY KEY,action TEXT,target TEXT,detail TEXT,created TEXT);""")
     return c
 def submit(question,parent=None):
     question=" ".join(question.split())
@@ -63,6 +65,9 @@ def ask(role,context,provider):
         return answer
 class ProvidersUnavailable(RuntimeError): pass
 cooldown={}
+def provider_event(provider,outcome):
+    with connect() as c:
+        c.execute("INSERT INTO provider_health VALUES(?,?,?,1) ON CONFLICT(provider,day,outcome) DO UPDATE SET count=provider_health.count+1",(provider,datetime.now(timezone.utc).date().isoformat(),outcome))
 def free_ask(role,context,preferred):
     order=list(FREE_MODELS)*3
     if preferred=="xai":order.reverse()
@@ -70,10 +75,12 @@ def free_ask(role,context,preferred):
         if not os.getenv(provider.upper()+"_API_KEY") or cooldown.get(provider,0)>time.monotonic():continue
         try:
             answer=ask(role,context,provider)
+            provider_event(provider,"success")
             print("EUREKA_PROVIDER "+role+" "+provider+" ok",flush=True)
             return answer
         except BudgetExhausted:raise
         except Exception as exc:
+            provider_event(provider,type(exc).__name__)
             if provider=="openrouter":time.sleep(3)
             else:cooldown[provider]=time.monotonic()+300
             print("EUREKA_PROVIDER "+provider+" "+type(exc).__name__,flush=True)

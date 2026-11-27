@@ -10,6 +10,9 @@ def db():
     CREATE TABLE IF NOT EXISTS reviewer_submissions(id TEXT PRIMARY KEY,reviewer TEXT,discovery TEXT,body TEXT,status TEXT,created INTEGER,UNIQUE(reviewer,discovery));""")
     c.executescript("CREATE TABLE IF NOT EXISTS reviewer_enrollment_rate(bucket TEXT PRIMARY KEY, attempts INTEGER); CREATE TABLE IF NOT EXISTS member_reviewers(user_id TEXT PRIMARY KEY,reviewer_id TEXT UNIQUE); CREATE TABLE IF NOT EXISTS human_users(id TEXT PRIMARY KEY,email TEXT UNIQUE,created INTEGER,preferences TEXT); CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);")
     return c
+def audit(c,action,target,detail):
+    from datetime import datetime,timezone
+    c.execute("INSERT INTO operator_audit VALUES(?,?,?,?,?)",(str(uuid.uuid4()),action,target,detail,datetime.now(timezone.utc).isoformat()))
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
     token=request.headers.get("Authorization","")
@@ -55,6 +58,7 @@ def decision(rid):
     with db() as c:
         if not c.execute("SELECT 1 FROM reviewers WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown reviewer"),404
         c.execute("UPDATE reviewers SET status=? WHERE id=?",(d["status"],rid))
+        audit(c,"reviewer_decision",rid,d["status"])
     return jsonify(status=d["status"],identity_verified=False)
 @api.post("/discoveries/<did>/submit")
 def submit_review(did):
@@ -89,6 +93,7 @@ def publish(sid):
         from datetime import datetime,timezone
         c.execute("INSERT INTO events(mission,role,body,created) VALUES(?,?,?,?)",(d["mission"],"Human review submission",json.dumps(dict(json.loads(s["body"]),discovery=d["id"])),datetime.now(timezone.utc).isoformat()))
         c.execute("UPDATE reviewer_submissions SET status='published' WHERE id=?",(sid,))
+        audit(c,"review_publish",sid,"published")
     return jsonify(status="published",scientifically_verified=False)
 
 @api.get("/me")
@@ -127,6 +132,7 @@ def reject(sid):
         if not s:return jsonify(error="Unknown review"),404
         if s[0]!="pending":return jsonify(error="Review is not pending"),409
         c.execute("UPDATE reviewer_submissions SET status='rejected' WHERE id=?",(sid,))
+        audit(c,"review_reject",sid,"rejected")
     return jsonify(status="rejected")
 
 @api.get("/operator/health")
@@ -142,3 +148,22 @@ def operator_health():
     response=jsonify(missions=missions,delivery=delivery,configuration={k:os.getenv(k,"false").lower()=="true" for k in ("HUMAN_ACCOUNTS","DISCOVERY_EMAIL_DELIVERY","DISCOVERY_TELEGRAM_DELIVERY","OPEN_REVIEWER_ENROLLMENT")})
     response.headers["Cache-Control"]="no-store"
     return response
+
+@api.get("/operator/audit")
+def audit_list():
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with connect() as c:
+        result=jsonify(audit=[dict(x) for x in c.execute("SELECT * FROM operator_audit ORDER BY created DESC LIMIT 200")],providers=[dict(x) for x in c.execute("SELECT * FROM provider_health ORDER BY day DESC LIMIT 100")],budget=[dict(x) for x in c.execute("SELECT * FROM budget ORDER BY day DESC LIMIT 30")])
+    result.headers["Cache-Control"]="no-store"
+    return result
+@api.post("/operator/missions/<mid>/requeue")
+def requeue(mid):
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT status FROM missions WHERE id=?",(mid,)).fetchone()
+        if not row:return jsonify(error="Unknown mission"),404
+        if row[0]!="interrupted":return jsonify(error="Only interrupted missions may be requeued"),409
+        c.execute("UPDATE missions SET status='queued' WHERE id=?",(mid,))
+        audit(c,"mission_requeue",mid,"interrupted to queued")
+    return jsonify(status="queued")
