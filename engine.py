@@ -236,7 +236,7 @@ if __name__=="__main__":
             proof=stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Quality gate",lambda:quality_gate(proof,lit))
             print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
-    submit(BENCHMARK_QUESTION)
+    # Benchmarks remain available but do not drive the research agenda.
     if os.getenv("ENABLE_BENCHMARK_TASKS","false").lower()=="true":
         from assessment import BENCHMARKS
         with connect() as c:
@@ -252,6 +252,11 @@ if __name__=="__main__":
                 count=c.execute("SELECT COUNT(*) FROM missions WHERE parent IS NOT NULL").fetchone()[0]
             if count>=10:break
             if followup_allowed(candidate[2],candidate[1]):submit(candidate[2],candidate[0])
+    from research_agenda import seed
     while True:
-        run_once()
+        try:
+            seed(connect,submit)
+            run_once()
+        except Exception as exc:
+            print("EUREKA_WORKER_ERROR "+type(exc).__name__,flush=True)
         time.sleep(max(60,int(os.getenv("POLL_SECONDS","300"))))

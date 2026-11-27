@@ -18,7 +18,8 @@ signal.signal(signal.SIGTERM,stop)
 signal.signal(signal.SIGINT,stop)
 children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0.0:"+os.getenv("PORT","8000"),"app:app"]))
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
-    subprocess.run([sys.executable,"preflight.py"],check=False)
+    # Avoid spending research allowance on repeated deploy connectivity probes.
+    print("EUREKA_PREFLIGHT deferred to research worker",flush=True)
 if os.getenv("LIVE_RESEARCH","false").lower()=="true":
     if not os.getenv("OPENROUTER_API_KEY"):
         print("Live research configuration incomplete",flush=True)
@@ -31,5 +32,8 @@ while children[0].poll() is None:
         if p.poll() is not None and not getattr(p,"reported",False):
             print("EUREKA_BACKGROUND_PROCESS_EXIT "+str(p.returncode),flush=True)
             p.reported=True
+            p.restart_at=time.monotonic()+300
+        elif p.poll() is not None and time.monotonic()>=p.restart_at:
+            children[children.index(p)]=subprocess.Popen(p.args)
     time.sleep(2)
 stop()
