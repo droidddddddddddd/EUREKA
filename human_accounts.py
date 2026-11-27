@@ -72,7 +72,7 @@ def me():
     with db() as c:
         u=user(c)
         if not u:return jsonify(error="Sign in required"),401
-        response=jsonify(email=u["email"],preferences=json.loads(u["preferences"]));response.headers["Cache-Control"]="no-store";return response
+        response=jsonify(email=u["email"],preferences=json.loads(u["preferences"]),telegram_linked=bool(c.execute("SELECT 1 FROM telegram_links WHERE user_id=?",(u["id"],)).fetchone()));response.headers["Cache-Control"]="no-store";return response
 @api.post("/api/account/preferences")
 def preferences():
     if not request.is_json:return jsonify(error="JSON required"),415
