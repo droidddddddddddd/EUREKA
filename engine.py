@@ -171,6 +171,10 @@ def run_once():
     mid=m["id"]
     try:
         q=m["question"]
+        from frontier_experiments import report
+        experiment_report=report(q)
+        if experiment_report:
+            stage(mid,"Bounded computational evidence",lambda:json.dumps(experiment_report,sort_keys=True))
         lit=stage(mid,"Literature",lambda:json.dumps(literature_search(q),sort_keys=True))
         from research_intelligence import memory
         def prior_memory():
@@ -258,6 +262,13 @@ if __name__=="__main__":
     while True:
         try:
             seed(connect,submit)
+            from frontier_experiments import report
+            with connect() as c:
+                pending=list(c.execute("SELECT id,question FROM missions WHERE status='queued' ORDER BY rowid LIMIT 20"))
+            for mission in pending:
+                result=report(mission["question"])
+                if result:
+                    stage(mission["id"],"Bounded computational evidence",lambda:json.dumps(result,sort_keys=True))
             run_once()
         except Exception as exc:
             print("EUREKA_WORKER_ERROR "+type(exc).__name__,flush=True)
