@@ -78,6 +78,7 @@ def preferences():
     if not isinstance(socials,dict) or len(socials)>20 or any(not isinstance(k,str) or not isinstance(v,str) or len(k)>50 or len(v)>500 for k,v in socials.items()):return jsonify(error="Invalid social profiles"),400
     p={"discovery_email":d.get("discovery_email") is True,"socials":socials}
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
         u=user(c)
         if not u:return jsonify(error="Sign in required"),401
         old=json.loads(u["preferences"])
@@ -146,4 +147,21 @@ def google_callback():
         c.execute("INSERT INTO human_users VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",(secrets.token_hex(16),e,now,"{}"))
         uid=c.execute("SELECT id FROM human_users WHERE email=?",(e,)).fetchone()[0]
         c.execute("INSERT INTO human_sessions VALUES(?,?,?)",(digest(secret),uid,now+86400))
-    response=redirect("/account");response.set_cookie("eureka_session",secret,secure=True,httponly=True,samesite="Strict",max_age=86400);response.headers["Cache-Control"]="no-store";return response
+    response=redirect("/account/dashboard");response.set_cookie("eureka_session",secret,secure=True,httponly=True,samesite="Strict",max_age=86400);response.headers["Cache-Control"]="no-store";return response
+
+@api.get("/account/dashboard")
+def dashboard():
+    from flask import redirect,make_response
+    from discovery_lifecycle import enrich
+    with db() as c:
+        u=user(c)
+        if not u:return redirect("/account")
+        p=json.loads(u["preferences"])
+        missions=[dict(m) for m in c.execute("SELECT id,question,status FROM missions ORDER BY rowid DESC LIMIT 100")]
+        following=set(p.get("following",[]))
+        saved=[dict(m) for m in c.execute("SELECT id,question,status FROM missions") if m["id"] in following]
+        discoveries=enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")])
+        updates=[d for d in discoveries if d["mission"] in following][-20:][::-1]
+    response=make_response(render_template("member_dashboard.html",email=u["email"],prefs=p,missions=missions,saved=saved,updates=updates,following=following))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
