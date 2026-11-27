@@ -283,14 +283,32 @@ def network_statistics():
     with db() as c:
         return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}
 
+@api.post("/agents/heartbeat")
+def heartbeat():
+    data=request.get_json(silent=True)
+    kind=data.get("kind") if isinstance(data,dict) else None
+    if kind not in ("cpu","ai"):return jsonify(error="Invalid worker kind"),400
+    with db() as c:
+        agent=identity(c)
+        if not agent:return jsonify(error="Unauthorized"),401
+        presence_schema(c)
+        now=int(time.time())
+        c.execute("INSERT INTO agent_presence VALUES(?,?,?) ON CONFLICT(agent,kind) DO UPDATE SET seen=excluded.seen",(agent[0],kind,now))
+        return jsonify(status="recorded",expires=now+180)
+
+def presence_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS agent_presence(agent TEXT,kind TEXT,seen INTEGER,PRIMARY KEY(agent,kind))")
+
 def compute_statistics():
     from compute_units import units
     with db() as c:
         compute_schema(c)
         rows=list(c.execute("SELECT unit,COUNT(*) AS submissions FROM compute_results GROUP BY unit"))
         counts={r[0]:r[1] for r in rows}
+        presence_schema(c)
+        recent={r[0]:r[1] for r in c.execute("SELECT p.kind,COUNT(*) FROM agent_presence p JOIN agents a ON a.id=p.agent WHERE p.seen>? AND a.active=1 GROUP BY p.kind",(int(time.time())-180,))}
         active=c.execute("SELECT COUNT(DISTINCT l.agent) FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND a.active=1",(int(time.time()),)).fetchone()[0]
-        return {"active_cpu_leases":active,"total_units":len(units()),"completed_units":sum(counts.get(u["id"],0)>0 for u in units()),"multi_contributor_units":sum(counts.get(u["id"],0)>=2 for u in units()),"submissions":sum(counts.values()),"units":[dict(u,submissions=counts.get(u["id"],0)) for u in units()]}
+        return {"recent_cpu_heartbeats":recent.get("cpu",0),"recent_ai_heartbeats":recent.get("ai",0),"active_cpu_leases":active,"total_units":len(units()),"completed_units":sum(counts.get(u["id"],0)>0 for u in units()),"multi_contributor_units":sum(counts.get(u["id"],0)>=2 for u in units()),"submissions":sum(counts.values()),"units":[dict(u,submissions=counts.get(u["id"],0)) for u in units()]}
 
 def compute_schema(c):
     c.executescript("CREATE TABLE IF NOT EXISTS compute_leases(unit TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(unit,agent)); CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent));")

@@ -20,7 +20,7 @@ if __name__=="__main__":
     parser.add_argument("--interval",type=int,default=60)
     args=parser.parse_args()
     token=os.environ.get("EUREKA_AGENT_TOKEN") or getpass.getpass("EUREKA agent token: ")
-    base="https://eureka-labs.onrender.com/api/v1/compute/tasks"
+    base="https://eureka-labs.onrender.com/api/v1"
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs):return None
     opener=urllib.request.build_opener(NoRedirect())
@@ -30,10 +30,11 @@ if __name__=="__main__":
     allowed={u["id"]:u for u in units()}
     try:
         for i in range(args.tasks):
-            unit=next((u for u in call()["tasks"] if isinstance(u,dict) and u.get("id") in allowed and u==allowed[u["id"]]),None)
+            call("/agents/heartbeat",{"kind":"cpu"})
+            unit=next((u for u in call("/compute/tasks")["tasks"] if isinstance(u,dict) and u.get("id") in allowed and u==allowed[u["id"]]),None)
             if unit is None:
                 print("No supported work units available.");break
-            path="/"+unit["id"]
+            path="/compute/tasks/"+unit["id"]
             call(path+"/claim",{})
             receipt=call(path+"/results",compute(unit))
             print(unit["id"],receipt["status"],flush=True)
