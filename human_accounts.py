@@ -79,9 +79,39 @@ def preferences():
     with db() as c:
         u=user(c)
         if not u:return jsonify(error="Sign in required"),401
+        p["following"]=json.loads(u["preferences"]).get("following",[])
         c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
     return jsonify(preferences=p)
 @api.post("/api/account/logout")
 def logout():
     with db() as c:c.execute("DELETE FROM human_sessions WHERE secret_hash=?",(digest(request.cookies.get("eureka_session","")),))
     response=jsonify(status="signed_out");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response
+
+@api.post("/api/account/delete")
+def delete_account():
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("confirm")!="DELETE":return jsonify(error="Explicit deletion confirmation required"),400
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        c.execute("DELETE FROM human_sessions WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM human_login_codes WHERE email=?",(u["email"],))
+        c.execute("DELETE FROM human_users WHERE id=?",(u["id"],))
+    response=jsonify(status="deleted");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response
+@api.post("/api/account/follow")
+def follow():
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or not isinstance(d.get("mission"),str) or type(d.get("follow")) is not bool:return jsonify(error="Mission and follow flag required"),400
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(d["mission"],)).fetchone():return jsonify(error="Unknown mission"),404
+        p=json.loads(u["preferences"]);items=set(p.get("following",[]))
+        if d["follow"]:items.add(d["mission"])
+        else:items.discard(d["mission"])
+        if len(items)>200:return jsonify(error="Follow limit reached"),400
+        p["following"]=sorted(items)
+        c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
+    return jsonify(following=p["following"])
