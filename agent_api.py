@@ -320,7 +320,12 @@ def compute_tasks():
         if not a:return jsonify(error="Unauthorized"),401
         compute_schema(c)
         done={r[0] for r in c.execute("SELECT unit FROM compute_results WHERE agent=?",(a[0],))}
-        return jsonify(tasks=[u for u in units() if u["id"] not in done])
+        now=int(time.time())
+        counts={r[0]:r[1] for r in c.execute("SELECT unit,COUNT(*) FROM compute_results GROUP BY unit")}
+        leased={r[0] for r in c.execute("SELECT l.unit FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND l.agent<>? AND a.active=1",(now,a[0]))}
+        available=[u for u in units() if u["id"] not in done and u["id"] not in leased and counts.get(u["id"],0)<2]
+        available.sort(key=lambda u:(counts.get(u["id"],0),u["start"]))
+        return jsonify(tasks=available)
 @api.post("/compute/tasks/<uid>/claim")
 def compute_claim(uid):
     from compute_units import units
@@ -333,6 +338,8 @@ def compute_claim(uid):
         if c.execute("SELECT 1 FROM compute_results WHERE unit=? AND agent=?",(uid,a[0])).fetchone():return jsonify(error="Already submitted"),409
         now=int(time.time())
         if c.execute("SELECT 1 FROM compute_leases WHERE agent=? AND expires>? AND unit<>?",(a[0],now,uid)).fetchone():return jsonify(error="Active lease"),409
+        if c.execute("SELECT COUNT(*) FROM compute_results WHERE unit=?",(uid,)).fetchone()[0]>=2:return jsonify(error="Replication target reached"),409
+        if c.execute("SELECT 1 FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.unit=? AND l.agent<>? AND l.expires>? AND a.active=1",(uid,a[0],now)).fetchone():return jsonify(error="Unit already leased"),409
         c.execute("INSERT INTO compute_leases VALUES(?,?,?) ON CONFLICT(unit,agent) DO UPDATE SET expires=excluded.expires",(uid,a[0],now+900))
         return jsonify(unit=uid,expires=now+900)
 @api.post("/compute/tasks/<uid>/results")

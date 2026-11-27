@@ -86,9 +86,26 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.post(path+"/results",headers=a,json=compute(unit)).status_code,409)
         for h in (a,b):
             self.assertEqual(self.client.post(path+"/claim",headers=h,json={}).status_code,200)
+            if h==a:
+                self.assertEqual(self.client.post(path+"/claim",headers=b,json={}).status_code,409)
+                self.assertNotIn(unit,self.client.get(base,headers=b).json["tasks"])
             self.assertEqual(self.client.post(path+"/results",headers=h,json={"sha256":"wrong"}).status_code,422)
             self.assertEqual(self.client.post(path+"/results",headers=h,json=compute(unit)).status_code,202)
             self.assertNotIn(unit,self.client.get(base,headers=h).json["tasks"])
+    def test_cpu_scheduling(self):
+        from compute_units import compute
+        _,a=self.register()
+        _,b=self.register()
+        _,c=self.register()
+        base="/api/v1/compute/tasks"
+        u=self.client.get(base,headers=a).json["tasks"][0]
+        path=base+"/"+u["id"]
+        for h in (a,b):
+            self.assertEqual(self.client.post(path+"/claim",headers=h,json={}).status_code,200)
+            self.assertEqual(self.client.post(path+"/results",headers=h,json=compute(u)).status_code,202)
+            self.assertNotEqual(self.client.get(base,headers=c).json["tasks"][0],u)
+        self.assertNotIn(u,self.client.get(base,headers=c).json["tasks"])
+        self.assertEqual(self.client.post(path+"/claim",headers=c,json={}).status_code,409)
     def test_rotation(self):
         aid,h=self.register()
         r=self.client.post("/api/v1/agents/me/rotate",headers=h)
