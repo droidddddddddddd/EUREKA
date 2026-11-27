@@ -264,6 +264,12 @@ if __name__=="__main__":
     while True:
         try:
             seed(connect,submit)
+            if os.getenv("ENABLE_PUBLIC_CATALOG","false").lower()=="true":
+                try:
+                    from scientific_catalog import ingest_once
+                    ingest_once(connect,submit,record)
+                except (OSError,ValueError) as exc:
+                    print("EUREKA_CATALOG unavailable "+type(exc).__name__,flush=True)
             from frontier_experiments import report
             with connect() as c:
                 pending=list(c.execute("SELECT id,question FROM missions WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM events WHERE events.mission=missions.id AND events.role='Bounded computational evidence') ORDER BY rowid LIMIT 20"))
