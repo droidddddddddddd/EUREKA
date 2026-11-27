@@ -269,6 +269,8 @@ if __name__=="__main__":
                 result=report(mission["question"])
                 if result:
                     stage(mission["id"],"Bounded computational evidence",lambda:json.dumps(result,sort_keys=True))
+            from research_followups import seed_followups
+            seed_followups(connect,submit)
             run_once()
         except Exception as exc:
             print("EUREKA_WORKER_ERROR "+type(exc).__name__,flush=True)

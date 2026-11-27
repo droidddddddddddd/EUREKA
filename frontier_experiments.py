@@ -55,6 +55,7 @@ def orbital_baseline():
 
 def report(question):
     if question.startswith("Collatz conjecture:"):out=collatz()
+    elif question.startswith("Collatz refinement:"):out=collatz(16)
     elif question.startswith("Goldbach conjecture:"):out=goldbach()
     elif question.startswith("Physics: orbital integration:"):out=orbital_baseline()
     elif question.startswith("Computer science: sorting networks:"):out=sorting_baseline()
