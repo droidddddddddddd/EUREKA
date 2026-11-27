@@ -16,6 +16,17 @@ def health():
         return jsonify(status="ok",storage="postgresql" if os.getenv("DATABASE_URL") else "sqlite",live_research=os.getenv("LIVE_RESEARCH","false").lower()=="true")
     except Exception:
         return jsonify(status="database_unavailable"),503
+@app.get("/api/research/status")
+def research_status():
+    from datetime import datetime,timezone
+    from engine import FREE_MODELS
+    day=datetime.now(timezone.utc).date().isoformat()
+    with connect() as c:
+        counts={r[0]:r[1] for r in c.execute("SELECT status,COUNT(*) FROM missions GROUP BY status")}
+        used=c.execute("SELECT calls FROM budget WHERE day=?",(day,)).fetchone()
+        children=c.execute("SELECT COUNT(*) FROM missions WHERE parent IS NOT NULL").fetchone()[0]
+    limit=int(os.getenv("DAILY_CALL_LIMIT","12"))
+    return jsonify(missions=counts,free_models=FREE_MODELS,daily_calls_used=used[0] if used else 0,daily_call_limit=limit,day_utc=day,autonomous_expansion=os.getenv("AUTONOMOUS_RESEARCH","false").lower()=="true" and os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true",followup_missions=children,followup_limit=10)
 @app.get("/api/research")
 def research():
     with connect() as c:
