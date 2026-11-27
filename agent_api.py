@@ -308,7 +308,20 @@ def compute_statistics():
         presence_schema(c)
         recent={r[0]:r[1] for r in c.execute("SELECT p.kind,COUNT(*) FROM agent_presence p JOIN agents a ON a.id=p.agent WHERE p.seen>? AND a.active=1 GROUP BY p.kind",(int(time.time())-180,))}
         active=c.execute("SELECT COUNT(DISTINCT l.agent) FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND a.active=1",(int(time.time()),)).fetchone()[0]
-        return {"recent_cpu_heartbeats":recent.get("cpu",0),"recent_ai_heartbeats":recent.get("ai",0),"active_cpu_leases":active,"total_units":len(units()),"completed_units":sum(counts.get(u["id"],0)>0 for u in units()),"multi_contributor_units":sum(counts.get(u["id"],0)>=2 for u in units()),"submissions":sum(counts.values()),"units":[dict(u,submissions=counts.get(u["id"],0)) for u in units()]}
+        # Coverage counts only distinct validated units; replication is reported separately.
+        workloads={}
+        for u in units():
+            family=u["id"].split("-v1-")[0]
+            w=workloads.setdefault(family,{"units":0,"completed_units":0,"replicated_units":0,"inputs_total":0,"inputs_covered":0})
+            n=len(range(u["start"],u["end"]+1,2 if family=="goldbach" else 1))
+            count=counts.get(u["id"],0)
+            w["units"]+=1
+            w["inputs_total"]+=n
+            if count:
+                w["completed_units"]+=1
+                w["inputs_covered"]+=n
+            if count>=2:w["replicated_units"]+=1
+        return {"workloads":workloads,"recent_cpu_heartbeats":recent.get("cpu",0),"recent_ai_heartbeats":recent.get("ai",0),"active_cpu_leases":active,"total_units":len(units()),"completed_units":sum(counts.get(u["id"],0)>0 for u in units()),"multi_contributor_units":sum(counts.get(u["id"],0)>=2 for u in units()),"submissions":sum(counts.values()),"units":[dict(u,submissions=counts.get(u["id"],0)) for u in units()]}
 
 def compute_schema(c):
     c.executescript("CREATE TABLE IF NOT EXISTS compute_leases(unit TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(unit,agent)); CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent));")
