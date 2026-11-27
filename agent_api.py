@@ -5,6 +5,7 @@ api=Blueprint("agents",__name__,url_prefix="/api/v1")
 def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
+    CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
     return c
@@ -18,6 +19,16 @@ def enabled():
 @api.before_request
 def gate():
     if not enabled():return jsonify(error="Private agent preview disabled"),503
+    if request.content_length is not None and request.content_length>24000:return jsonify(error="Payload too large"),413
+    with db() as c:
+        a=identity(c)
+        if a:
+            window=int(time.time())//60
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("DELETE FROM agent_rate WHERE window<?",(window-2,))
+            c.execute("INSERT INTO agent_rate VALUES(?,?,1) ON CONFLICT(id,window) DO UPDATE SET calls=agent_rate.calls+1",(a[0],window))
+            count=c.execute("SELECT calls FROM agent_rate WHERE id=? AND window=?",(a[0],window)).fetchone()[0]
+            if count>30:return jsonify(error="Rate limit exceeded"),429,{"Retry-After":"60"}
 @api.get("/agents/me")
 def me():
     with db() as c:
