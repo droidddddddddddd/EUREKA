@@ -24,6 +24,13 @@ def enrich(events):
         d["challenge_recorded"]=any(e["role"]=="Breakthrough challenge" for e in related)
         d["independent_analysis_recorded"]=any(e["role"]=="Independent analysis" for e in related)
         d["impact"]=next((e["body"] for e in reversed(related) if e["role"]=="Discovery impact"),None)
+        d["peer_reviews"]=[]
+        for e in related:
+            if e["role"]!="Human review submission":continue
+            try:
+                review=json.loads(e["body"])
+                if isinstance(review,dict) and review.get("discovery")==d["id"]:d["peer_reviews"].append(review)
+            except (ValueError,TypeError):continue
         d["history"]=[]
         for e in related:
             if e["role"]!="Discovery disposition":continue

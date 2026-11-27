@@ -135,6 +135,21 @@ def acknowledge_alert(aid):
         c.execute("UPDATE discovery_alerts SET acknowledged=1 WHERE id=?",(aid,))
     return jsonify(status="acknowledged")
 
+@app.post("/api/discoveries/<did>/peer-review")
+def submit_peer_review(did):
+    from discovery_lifecycle import authorized,enrich
+    from peer_review import validate
+    from engine import record
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Operator authorization required"),403
+    if request.content_length is None or request.content_length>24000:return jsonify(error="Invalid payload length"),413
+    review=validate(request.get_json(silent=True))
+    if not review:return jsonify(error="Structured review required"),400
+    with connect() as c:
+        d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==did),None)
+    if not d:return jsonify(error="Unknown discovery"),404
+    record(d["mission"],"Human review submission",json.dumps(dict(review,discovery=did)))
+    return jsonify(id=review["id"],status="recorded_unverified"),201
+
 @app.get("/api/watchtower")
 def watchtower_api():
     from discovery_lifecycle import enrich
