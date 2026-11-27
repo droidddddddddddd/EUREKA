@@ -224,7 +224,14 @@ def research_detail(mid):
     title,sep,source=question.partition(" Source inspiration: ")
     if not source.startswith("https://github.com/"):title=question;source=""
     from discovery_lifecycle import enrich as discovery_records
-    return render_template("mission.html",discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    computational_results=[]
+    for event in events:
+        if event["role"]=="Bounded computational evidence":
+            try:
+                value=json.loads(event["body"])
+                if isinstance(value,dict):computational_results.append(value)
+            except (ValueError,TypeError):pass
+    return render_template("mission.html",computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
