@@ -84,6 +84,20 @@ def library():
         rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
     if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
+@app.get("/discoveries")
+def discoveries_page():
+    from discoveries import discovery_records
+    with connect() as c:
+        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Discovery assessment' ORDER BY id DESC")]
+    return render_template("discoveries.html", discoveries=discovery_records(events))
+
+@app.get("/api/discoveries")
+def discoveries_api():
+    from discoveries import discovery_records
+    with connect() as c:
+        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Discovery assessment' ORDER BY id DESC")]
+    return jsonify(discoveries=discovery_records(events))
+
 @app.get("/research/<mid>")
 def research_detail(mid):
     with connect() as c:
@@ -94,7 +108,8 @@ def research_detail(mid):
     question=m["question"]
     title,sep,source=question.partition(" Source inspiration: ")
     if not source.startswith("https://github.com/"):title=question;source=""
-    return render_template("mission.html",question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    from discoveries import discovery_records
+    return render_template("mission.html",discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():

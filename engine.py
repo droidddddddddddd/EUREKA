@@ -172,6 +172,11 @@ def run_once():
         if False:
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
+        from discoveries import assess, candidate
+        if not approved_benchmark(q):
+            claim=stage(mid,"Discovery assessment",lambda:assess(q,a,blind,s,free_ask))
+            if candidate(claim):
+                stage(mid,"Breakthrough challenge",lambda:free_ask("Breakthrough skeptic","Attempt to refute this candidate; identify proof obligations and known prior results. Do not certify novelty. "+q+"\n"+claim,"openrouter"))
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if approved_benchmark(q) else "No approved experiment available for this question.")
         if approved_benchmark(q):
             stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
