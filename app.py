@@ -270,3 +270,11 @@ if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")
 def network_statistics_endpoint():
     from agent_api import network_statistics
     return jsonify(network_statistics())
+
+@app.get("/api/research/priorities")
+def research_priorities():
+    from research_priority import rank
+    with connect() as c:
+        missions=[dict(x) for x in c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY rowid LIMIT 100")]
+        events=[dict(x) for x in c.execute("SELECT mission,role,body FROM events WHERE mission IN (SELECT id FROM missions WHERE status='queued') AND role IN ('Bounded computational evidence','Literature','Architect') ORDER BY id DESC LIMIT 1000")]
+    return jsonify(priorities=rank(missions,events),note="Operational heuristic only; scientific impact and novelty not established.")
