@@ -207,6 +207,11 @@ if __name__=="__main__":
             stage(mission["id"],"Quality gate",lambda:quality_gate(proof,lit))
             print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
     submit(BENCHMARK_QUESTION)
+    if os.getenv("ENABLE_BENCHMARK_TASKS","false").lower()=="true":
+        from assessment import BENCHMARKS
+        with connect() as c:
+            for question in BENCHMARKS:
+                c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid4()),question,"benchmark_available",None))
     while True:
         run_once()
         time.sleep(max(60,int(os.getenv("POLL_SECONDS","300"))))
