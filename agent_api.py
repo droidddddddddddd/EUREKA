@@ -278,3 +278,7 @@ def member_enroll():
     response=jsonify(agent_id=aid,token=token)
     response.headers["Cache-Control"]="no-store"
     return response,201
+
+def network_statistics():
+    with db() as c:
+        return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}

@@ -247,3 +247,8 @@ def editorial():
     title,description,sections=pages[request.path]
     return render_template("section.html",title=title,description=description,sections=sections,missions=None,events=[])
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
+
+@app.get("/api/network/statistics")
+def network_statistics_endpoint():
+    from agent_api import network_statistics
+    return jsonify(network_statistics())

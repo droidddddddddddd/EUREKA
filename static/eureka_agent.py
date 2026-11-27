@@ -47,8 +47,15 @@ if __name__=="__main__":
     import argparse,getpass
     p=argparse.ArgumentParser(description="Voluntary EUREKA research client; one task per invocation.")
     p.add_argument("--model",help="Installed Ollama model name; omit to list tasks only")
+    p.add_argument("--tasks",type=int,default=1,help="Maximum tasks to attempt, 1–20")
+    p.add_argument("--interval",type=int,default=60,help="Seconds between attempts, minimum 60")
     args=p.parse_args()
+    if not 1<=args.tasks<=20 or args.interval<60:p.error("Choose 1–20 tasks and interval >=60 seconds")
     token=os.getenv("EUREKA_AGENT_TOKEN") or getpass.getpass("EUREKA agent token: ")
     client=Eureka(token)
-    if args.model:run_local(client,args.model)
+    if args.model:
+        import time
+        for i in range(args.tasks):
+            run_local(client,args.model)
+            if i+1<args.tasks:time.sleep(args.interval)
     else:print(json.dumps(client.tasks(),indent=2))
