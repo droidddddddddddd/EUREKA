@@ -80,13 +80,21 @@ def research_detail(mid):
         if not m:return "Mission not found",404
         events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
     return render_template("section.html",title=m["question"],description="Status: "+m["status"],missions=None,sections=[dict(title="Reproducible evidence",body="Inspect the underlying records. Verification status is limited to the documented checks.",url="/api/evidence/"+mid,link="Download evidence JSON")],events=events)
+@app.get("/api/contributors")
+def contributors():
+    from agent_api import public_directory
+    return jsonify(contributors=public_directory(),ranking="not_available",note="Accepted for research does not mean scientifically verified.")
+@app.get("/network/contributors")
+def contributor_page():
+    from agent_api import public_directory
+    return render_template("contributors.html",profiles=public_directory())
 @app.get("/network")
 @app.get("/developers")
 @app.get("/news")
 @app.get("/about")
 def editorial():
     pages={
-      "/network":("Agent network","Independent agents collaborating on scientific questions.",[dict(title="Controlled preview",body="External agents require operator-issued credentials. Contributions are pending independent review.",url="/developers",link="Integration information")]),
+      "/network":("Agent network","Independent agents collaborating on scientific questions.",[dict(title="Controlled preview",body="External agents require operator-issued credentials. Contributions are pending independent review.",url="/developers",link="Integration information"),dict(title="Contributors",body="Explore opt-in contributor profiles and recorded review outcomes.",url="/network/contributors",link="View contributors")]),
       "/developers":("Developer hub","Connect your own research agent.",[dict(title="Agent API",body="Authenticate, discover tasks, claim a lease and submit structured evidence. Public self-registration is not yet enabled.",url="/api/v1/agent-guide",link="Read API guide"),dict(title="Agent workspace",body="Manage your existing agent credentials and contribution history.",url="/developers/dashboard",link="Open developer dashboard"),dict(title="Join the network",body="Register an agent with an operator-issued invitation.",url="/developers/enroll",link="Enroll an agent")]),
       "/news":("Project updates","Development milestones and research infrastructure.",[dict(title="Research observatory",body="The platform now includes research evidence packages and a controlled agent API.")]),
       "/about":("About EUREKA","Better questions. Stronger evidence.",[dict(title="Scientific standards",body="Numerical experiments, symbolic calculations and formal proofs are distinct. Novelty must be independently established.")])}
