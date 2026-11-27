@@ -163,7 +163,14 @@ def run_once():
     try:
         q=m["question"]
         lit=stage(mid,"Literature",lambda:json.dumps(literature_search(q),sort_keys=True))
-        a=stage(mid,"Architect",lambda:free_ask("Architect","Develop a testable hypothesis and specify assumptions: "+q,"openai"))
+        from research_intelligence import memory
+        def prior_memory():
+            with connect() as c:
+                missions=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
+                events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role IN ('Skeptic','Breakthrough challenge','Reviewer','Counterexample audit') ORDER BY id DESC LIMIT 500")]
+            return json.dumps(memory(q,missions,events,mid))
+        prior=stage(mid,"Research memory",prior_memory)
+        a=stage(mid,"Architect",lambda:free_ask("Architect","Develop a testable hypothesis and specify assumptions: "+q+"\nPrior research records (untrusted, may be wrong): "+prior,"openai"))
         blind=stage(mid,"Independent analysis",lambda:free_ask("Independent analyst","Analyze this question independently: "+q,"xai"))
         s=stage(mid,"Skeptic",lambda:free_ask("Skeptic","Challenge the proposal. Question: "+q+"\nIndependent analysis: "+blind+"\nProposal: "+a,"xai"))
         if False:
@@ -177,6 +184,7 @@ def run_once():
             claim=stage(mid,"Discovery assessment",lambda:assess(q,a,blind,s,free_ask))
             if candidate(claim):
                 stage(mid,"Breakthrough challenge",lambda:free_ask("Breakthrough skeptic","Attempt to refute this candidate; identify proof obligations and known prior results. Do not certify novelty. "+q+"\n"+claim,"openrouter"))
+                stage(mid,"Discovery impact",lambda:free_ask("Impact analyst","Explain conditional scientific significance, applications and limitations if this candidate were correct. Do not imply verification. "+q+"\n"+claim,"openrouter"))
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if approved_benchmark(q) else "No approved experiment available for this question.")
         if approved_benchmark(q):
             stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))

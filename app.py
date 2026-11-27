@@ -96,10 +96,24 @@ def discoveries_page():
 
 @app.get("/api/discoveries")
 def discoveries_api():
-    from discoveries import discovery_records
+    from discovery_lifecycle import enrich as discovery_records
     with connect() as c:
         events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
     return jsonify(discoveries=discovery_records(events))
+
+@app.get("/api/watchtower")
+def watchtower_api():
+    from discovery_lifecycle import enrich
+    from research_intelligence import watchtower
+    with connect() as c:
+        missions=[dict(x) for x in c.execute("SELECT * FROM missions")]
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+    return jsonify(watchtower(missions,events,enrich(events)))
+
+@app.get("/watchtower")
+def watchtower_page():
+    data=watchtower_api().get_json()
+    return render_template("section.html",title="Research watchtower",description=data["note"],missions=None,events=[],sections=[dict(title="Active candidate discoveries",body=str(data["active_candidates"]),url="/discoveries",link="Explore discoveries"),dict(title="Candidates awaiting challenge",body=str(len(data["awaiting_challenge"]))),dict(title="Interrupted missions",body=str(len(data["interrupted_missions"])),url="/research",link="Research library"),dict(title="Queued missions",body=str(data["queued_missions"]))])
 
 @app.get("/problems")
 def problems():
@@ -132,7 +146,7 @@ def readable_report(mid):
     lines=["EUREKA research report",m["question"],"Mission status: "+m["status"],"Checked answer: "+(result["answer"] or "Not established"),"AI agreement is not proof. Novelty is not established.",""]
     for e in events:
         lines.extend([e["role"]+" | "+e["created"],e["body"],""])
-    return Response("\\n".join(lines),mimetype="text/plain",headers={"Content-Disposition":"attachment; filename=eureka-report.txt"})
+    return Response("\n".join(lines),mimetype="text/plain",headers={"Content-Disposition":"attachment; filename=eureka-report.txt"})
 
 @app.get("/research/<mid>")
 def research_detail(mid):
@@ -144,7 +158,7 @@ def research_detail(mid):
     question=m["question"]
     title,sep,source=question.partition(" Source inspiration: ")
     if not source.startswith("https://github.com/"):title=question;source=""
-    from discoveries import discovery_records
+    from discovery_lifecycle import enrich as discovery_records
     return render_template("mission.html",discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")

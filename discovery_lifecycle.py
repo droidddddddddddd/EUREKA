@@ -12,13 +12,18 @@ def catalog():
 def enrich(events):
     records=discovery_records(events)
     seen=set()
+    previous=[]
+    from research_intelligence import similarity
     for d in records:
         fingerprint=hashlib.sha256(" ".join(d["answer"].lower().split()).encode()).hexdigest()
         d["duplicate_candidate"]=fingerprint in seen
         seen.add(fingerprint)
+        d["similar_candidates"]=[p["id"] for p in previous if similarity(p["answer"],d["answer"])>=0.7][:5]
+        previous.append(d)
         related=[e for e in events if e["mission"]==d["mission"]]
         d["challenge_recorded"]=any(e["role"]=="Breakthrough challenge" for e in related)
         d["independent_analysis_recorded"]=any(e["role"]=="Independent analysis" for e in related)
+        d["impact"]=next((e["body"] for e in reversed(related) if e["role"]=="Discovery impact"),None)
         d["history"]=[]
         for e in related:
             if e["role"]!="Discovery disposition":continue
