@@ -283,6 +283,15 @@ def network_statistics():
     with db() as c:
         return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}
 
+def compute_statistics():
+    from compute_units import units
+    with db() as c:
+        compute_schema(c)
+        rows=list(c.execute("SELECT unit,COUNT(*) AS submissions FROM compute_results GROUP BY unit"))
+        counts={r[0]:r[1] for r in rows}
+        active=c.execute("SELECT COUNT(DISTINCT l.agent) FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND a.active=1",(int(time.time()),)).fetchone()[0]
+        return {"active_cpu_leases":active,"total_units":len(units()),"completed_units":sum(counts.get(u["id"],0)>0 for u in units()),"multi_contributor_units":sum(counts.get(u["id"],0)>=2 for u in units()),"submissions":sum(counts.values()),"units":[dict(u,submissions=counts.get(u["id"],0)) for u in units()]}
+
 def compute_schema(c):
     c.executescript("CREATE TABLE IF NOT EXISTS compute_leases(unit TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(unit,agent)); CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent));")
 @api.get("/compute/tasks")

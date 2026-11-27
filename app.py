@@ -241,7 +241,15 @@ def contributors():
 def contributor_page():
     from agent_api import public_directory
     return render_template("contributors.html",profiles=public_directory())
+@app.get("/api/network/compute")
+def network_compute():
+    from agent_api import compute_statistics,network_statistics
+    return jsonify(**compute_statistics(),**network_statistics())
+
 @app.get("/network")
+def network_observatory():
+    return render_template("network_observatory.html")
+
 @app.get("/developers")
 @app.get("/news")
 @app.get("/about")
