@@ -130,6 +130,12 @@ def literature_search(question):
 def quality_gate(verification,literature):
     v=json.loads(verification); l=json.loads(literature)
     return json.dumps({"numerical_diagnostics_passed":v.get("checks_passed") is True,"literature_metadata_retrieved":l.get("status")=="metadata_retrieved","formal_proof_verified":False,"novelty_verified":False,"classification":"benchmark_evidence" if v.get("checks_passed") is True else "unverified","discovery_claim_allowed":False},sort_keys=True)
+def symbolic_audit():
+    import sympy as sp
+    d=sp.symbols("d",positive=True,integer=True)
+    fourth=3*d/(d+2)
+    gap=sp.simplify(3-fourth)
+    return {"tool":"SymPy "+sp.__version__,"assumptions":"positive integer dimension d>=2","fourth_moment":str(fourth),"normal_gap":str(gap),"identity_check":bool(sp.simplify(gap-6/(d+2))==0),"positive_gap":gap.is_positive is True,"limit":str(sp.limit(fourth,d,sp.oo)),"scope":"Symbolic checks of supplied moment identity; not a formal derivation of the probability law."}
 def recover():
     # Single worker only.
     with connect() as c:
@@ -163,7 +169,9 @@ def run_once():
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question.")
-        if "dot product" in q.lower():stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
+        if "dot product" in q.lower():
+            stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
+            stage(mid,"Symbolic verification",lambda:json.dumps(symbolic_audit(),sort_keys=True))
         proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if "dot product" in q.lower() else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
         stage(mid,"Quality gate",lambda:quality_gate(proof,lit))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
@@ -186,6 +194,7 @@ if __name__=="__main__":
         if "dot product" in mission["question"].lower():
             stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
+            stage(mission["id"],"Symbolic verification",lambda:json.dumps(symbolic_audit(),sort_keys=True))
             lit=stage(mission["id"],"Literature",lambda:json.dumps(literature_search(mission["question"]),sort_keys=True))
             proof=stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Quality gate",lambda:quality_gate(proof,lit))
