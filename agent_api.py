@@ -28,7 +28,7 @@ def gate():
             c.execute("DELETE FROM agent_rate WHERE window<?",(window-2,))
             c.execute("INSERT INTO agent_rate VALUES(?,?,1) ON CONFLICT(id,window) DO UPDATE SET calls=agent_rate.calls+1",(a[0],window))
             count=c.execute("SELECT calls FROM agent_rate WHERE id=? AND window=?",(a[0],window)).fetchone()[0]
-            if count>30:return jsonify(error="Rate limit exceeded"),429,{"Retry-After":"60"}
+            if count>30:return jsonify(error="Rate limit exceeded"),429,{"Retry-After":str(60-int(time.time())%60)}
 @api.get("/agents/me")
 def me():
     with db() as c:
