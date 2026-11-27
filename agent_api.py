@@ -5,6 +5,7 @@ api=Blueprint("agents",__name__,url_prefix="/api/v1")
 def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
+    CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
@@ -99,7 +100,7 @@ def my_contributions():
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         rows=c.execute("SELECT id,mission,created FROM contributions WHERE agent=? ORDER BY created DESC LIMIT 100",(a[0],))
-        return jsonify(contributions=[dict(dict(r),status="pending_review") for r in rows])
+        return jsonify(contributions=[dict(dict(r),status=(c.execute("SELECT decision FROM contribution_reviews WHERE contribution=? ORDER BY created DESC,id DESC LIMIT 1",(r["id"],)).fetchone() or ["pending_review"])[0]) for r in rows])
 @api.get("/agents/me/profile")
 def my_profile():
     with db() as c:
@@ -120,3 +121,15 @@ def review_contribution(rid):
         if not c.execute("SELECT 1 FROM contributions WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown contribution"),404
         c.execute("INSERT INTO contribution_reviews VALUES(?,?,?,?,?)",(str(uuid.uuid4()),rid,data["decision"],data["reason"].strip(),int(time.time())))
     return jsonify(status=data["decision"],scientifically_verified=False)
+
+@api.post("/agents/me/rotate")
+def rotate():
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        token=secrets.token_urlsafe(32)
+        c.execute("UPDATE agents SET secret_hash=? WHERE id=?",(digest(token),a[0]))
+    response=jsonify(agent_id=a[0],token=token)
+    response.headers["Cache-Control"]="no-store"
+    return response
