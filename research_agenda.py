@@ -28,7 +28,7 @@ def seed(connect,submit):
         existing={r[0] for r in c.execute("SELECT question FROM missions")}
         pending=[r[0] for r in c.execute("SELECT question FROM missions WHERE status IN ('queued','running')")]
     for name,q in DIVISIONS:
-        if sum(any(p.startswith(n+": ") for n,_ in DIVISIONS) for p in pending)>=2:break
+        if sum(any(p.startswith(n+": ") for n,_ in DIVISIONS) for p in pending)>=4:break
         question=name+": "+q
         if question not in existing:
             submit(question)

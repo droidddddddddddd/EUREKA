@@ -53,12 +53,52 @@ def orbital_baseline():
     rows=[run(dt,int(20/dt)) for dt in (.1,.05,.025)]
     return {"experiment":"Two-body symplectic Euler baseline","runs":rows,"method":"Dimensionless circular orbit, GM=1, initial position (1,0), velocity (0,1), kick-drift integration over 20 time units.","limitations":"Floating-point numerical baseline, not a stability proof or physical discovery."}
 
+def transit_baseline():
+    import random
+    rows=[]
+    for noise in (0.001,0.003,0.006):
+        recovered=0
+        for seed in range(32):
+            rng=random.Random(seed)
+            samples=[]
+            red=0.
+            for i in range(600):
+                if rng.random()<0.15:continue
+                t=i/30
+                red=0.7*red+rng.gauss(0,noise)
+                flux=1+red-(0.01 if t%2.5<0.15 else 0)
+                samples.append((t,flux))
+            scores=[]
+            for j in range(21):
+                period=2+j*.05
+                inside=[v for t,v in samples if t%period<.15]
+                outside=[v for t,v in samples if t%period>=.15]
+                scores.append((sum(outside)/len(outside)-sum(inside)/len(inside),j))
+            recovered+=max(scores)[1]==10
+        rows.append({"noise_innovation_sd":noise,"trials":32,"period_recovered":recovered})
+    return {"experiment":"Synthetic transit injection recovery","runs":rows,"method":"Seeded synthetic light curves with missing observations, AR(1) noise and injected 2.5-day period; fixed-phase grid search.","limitations":"Synthetic data, known phase, limited period grid; no real exoplanet detection or false-positive calibration."}
+
+def lattice_baseline():
+    from itertools import product
+    rows=[]
+    for n in (2,3,4):
+        # Exact enumeration of open-boundary square Ising lattices.
+        edges=[(i,i+1) for i in range(n*n) if i%n<n-1]+[(i,i+n) for i in range(n*(n-1))]
+        hist={}
+        for s in product((-1,1),repeat=n*n):
+            energy=-sum(s[i]*s[j] for i,j in edges)
+            hist[energy]=hist.get(energy,0)+1
+        rows.append({"width":n,"states":sum(hist.values()),"ground_energy":min(hist),"ground_degeneracy":hist[min(hist)],"energy_histogram":hist})
+    return {"experiment":"Exact finite Ising lattice enumeration","runs":rows,"method":"Enumerate every spin configuration on open square lattices with unit ferromagnetic nearest-neighbor coupling and zero field.","limitations":"Small idealized lattices; not a material prediction or thermodynamic-limit result."}
+
 def report(question):
     if question.startswith("Collatz conjecture:"):out=collatz()
     elif question.startswith("Collatz refinement:"):out=collatz(16)
     elif question.startswith("Goldbach conjecture:"):out=goldbach()
     elif question.startswith("Physics: orbital integration:"):out=orbital_baseline()
     elif question.startswith("Computer science: sorting networks:"):out=sorting_baseline()
+    elif question.startswith("Astronomy: transit detection:"):out=transit_baseline()
+    elif question.startswith("Materials science: lattice models:"):out=lattice_baseline()
     else:return None
     out.update(formal_proof=False,novelty_verified=False)
     return out
