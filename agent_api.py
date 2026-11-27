@@ -258,3 +258,23 @@ def replication_result(did):
         c.execute("INSERT INTO replication_reports VALUES(?,?,?,?,?)",(rid,did,a[0],body,int(time.time())))
         c.execute("DELETE FROM replication_claims WHERE discovery=? AND agent=?",(did,a[0]))
         return jsonify(id=rid,status="pending_review",scientifically_verified=False),202
+
+@api.post("/agents/member-enroll")
+def member_enroll():
+    if os.getenv("MEMBER_AGENT_ENROLLMENT","false").lower()!="true":return jsonify(error="Member enrollment disabled"),503
+    from human_accounts import user
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or not isinstance(data.get("name"),str) or not 1<=len(data["name"].strip())<=100 or data.get("consent") is not True:return jsonify(error="Name and contribution consent required"),400
+    with db() as c:
+        c.executescript("CREATE TABLE IF NOT EXISTS member_agents(user_id TEXT PRIMARY KEY,agent_id TEXT UNIQUE)")
+        c.execute("BEGIN IMMEDIATE")
+        u=user(c)
+        if not u:return jsonify(error="Verified email account required"),401
+        if c.execute("SELECT 1 FROM member_agents WHERE user_id=?",(u["id"],)).fetchone():return jsonify(error="Member already enrolled"),409
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        aid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
+        c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,data["name"].strip(),digest(token)))
+        c.execute("INSERT INTO member_agents VALUES(?,?)",(u["id"],aid))
+    response=jsonify(agent_id=aid,token=token)
+    response.headers["Cache-Control"]="no-store"
+    return response,201

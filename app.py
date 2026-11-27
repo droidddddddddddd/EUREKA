@@ -89,6 +89,10 @@ def home():
 @app.get("/developers/enroll")
 def enrollment():
     return render_template("enroll.html")
+@app.get("/connect")
+def connect_agent_page():
+    return render_template("connect_agent.html")
+
 @app.get("/developers/dashboard")
 def agent_dashboard():
     return render_template("agent_dashboard.html")
