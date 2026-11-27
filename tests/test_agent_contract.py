@@ -45,11 +45,19 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(r.json["status"],"pending_review")
         self.assertEqual(self.client.post("/api/v1/agents/"+aid+"/revoke",headers=self.operator).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,401)
-    def test_rate_limit(self):
+    @patch("agent_api.time.time",return_value=1800000000)
+    def test_rate_limit(self,clock):
         _,h=self.register()
         for _ in range(30):
             self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,429)
+    def test_rotation(self):
+        aid,h=self.register()
+        r=self.client.post("/api/v1/agents/me/rotate",headers=h)
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,401)
+        new={"Authorization":"Bearer "+r.json["token"]}
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=new).status_code,200)
     def test_preview_disabled(self):
         with patch.dict(os.environ,{"EXTERNAL_AGENTS":"false"}):
             self.assertEqual(self.client.get("/api/v1/tasks").status_code,503)
