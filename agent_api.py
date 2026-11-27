@@ -100,6 +100,9 @@ def results(mid):
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
         report={"schema_valid":True,"distinct_fields":len(set(data[k].strip().lower() for k in fields))==4,"field_lengths":{k:len(data[k].strip()) for k in fields},"scientifically_verified":False,"classification":"requires_independent_review"}
+        from assessment import assess
+        question=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()[0]
+        report["independent_assessment"]=assess(body,question)
         c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM leases WHERE mission=?",(mid,))
         return jsonify(id=rid,status="pending_review"),202
