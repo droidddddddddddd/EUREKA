@@ -66,8 +66,10 @@ def ask(role,context,provider):
 class ProvidersUnavailable(RuntimeError): pass
 cooldown={}
 def provider_event(provider,outcome):
-    with connect() as c:
-        c.execute("INSERT INTO provider_health VALUES(?,?,?,1) ON CONFLICT(provider,day,outcome) DO UPDATE SET count=provider_health.count+1",(provider,datetime.now(timezone.utc).date().isoformat(),outcome))
+    try:
+        with connect() as c:c.execute("INSERT INTO provider_health VALUES(?,?,?,1) ON CONFLICT(provider,day,outcome) DO UPDATE SET count=provider_health.count+1",(provider,datetime.now(timezone.utc).date().isoformat(),outcome))
+    except Exception as exc:
+        print("EUREKA_TELEMETRY_ERROR "+type(exc).__name__,flush=True)
 def free_ask(role,context,preferred):
     order=list(FREE_MODELS)*3
     if preferred=="xai":order.reverse()
