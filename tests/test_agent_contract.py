@@ -52,7 +52,7 @@ class AgentContract(unittest.TestCase):
             self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,429)
     def test_frontier_two_agents(self):
-        with sqlite3.connect(self.path) as c:
+        with agent_api.db() as c:
             c.execute("INSERT INTO missions VALUES('frontier','Collatz conjecture: investigate stopping time bounds','queued')")
         _,a=self.register()
         _,b=self.register()
