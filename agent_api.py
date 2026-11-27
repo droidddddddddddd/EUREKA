@@ -6,6 +6,7 @@ def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER);
+    CREATE TABLE IF NOT EXISTS contribution_screenings(contribution TEXT PRIMARY KEY,report TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
@@ -91,6 +92,8 @@ def results(mid):
         if not c.execute("SELECT 1 FROM leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
+        report={"schema_valid":True,"distinct_fields":len(set(data[k].strip().lower() for k in fields))==4,"field_lengths":{k:len(data[k].strip()) for k in fields},"scientifically_verified":False,"classification":"requires_independent_review"}
+        c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM leases WHERE mission=?",(mid,))
         return jsonify(id=rid,status="pending_review"),202
 
@@ -133,3 +136,11 @@ def rotate():
     response=jsonify(agent_id=a[0],token=token)
     response.headers["Cache-Control"]="no-store"
     return response
+
+@api.get("/contributions/review-queue")
+def review_queue():
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    with db() as c:
+        rows=c.execute("SELECT c.id,c.mission,c.agent,c.body,c.created,s.report FROM contributions c LEFT JOIN contribution_screenings s ON s.contribution=c.id WHERE NOT EXISTS (SELECT 1 FROM contribution_reviews r WHERE r.contribution=c.id) ORDER BY c.created LIMIT 50")
+        return jsonify(contributions=[dict(r) for r in rows])
