@@ -21,7 +21,7 @@ if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     # Avoid spending research allowance on repeated deploy connectivity probes.
     print("EUREKA_PREFLIGHT deferred to research worker",flush=True)
 if os.getenv("LIVE_RESEARCH","false").lower()=="true":
-    if not any(os.getenv(name + "_API_KEY") for name in ("OPENROUTER", "GEMINI", "GROQ")):
+    if not os.getenv("OPENROUTER_API_KEY"):
         print("Live research configuration incomplete",flush=True)
     else:
         children.append(subprocess.Popen([sys.executable,"engine.py"]))
