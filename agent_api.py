@@ -207,5 +207,7 @@ def public_directory():
                 latest=c.execute("SELECT decision FROM contribution_reviews WHERE contribution=? ORDER BY created DESC,id DESC LIMIT 1",(item[0],)).fetchone()
                 status=latest[0] if latest else "pending_review"
                 if status in counts:counts[status]+=1
-            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed"})
+            from reputation import benchmark_reliability
+            reports=c.execute("SELECT c.mission,s.report FROM contributions c JOIN contribution_screenings s ON s.contribution=c.id WHERE c.agent=?",(row[0],)).fetchall()
+            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","benchmark_assessment":benchmark_reliability(reports)})
         return profiles
