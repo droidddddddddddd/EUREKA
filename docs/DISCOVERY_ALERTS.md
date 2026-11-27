@@ -1,0 +1,2 @@
+# Discovery alerts
+The worker records candidate alerts before additional challenge calls. The authenticated operator inbox GET /api/operator/discovery-alerts reconciles historical candidates and dispositions; POST /api/operator/discovery-alerts/{id}/ack acknowledges a record. Use the existing operator bearer token. Alerts are durable and idempotent, not external push notifications. No email or Telegram credentials are assumed. Homepage highlights the newest active candidate, explicitly unverified.

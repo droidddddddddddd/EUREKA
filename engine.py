@@ -180,9 +180,12 @@ def run_once():
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
         from discoveries import assess, candidate
-        if not approved_benchmark(q):
+        from assessment import BENCHMARKS
+        if not approved_benchmark(q) and q not in BENCHMARKS:
             claim=stage(mid,"Discovery assessment",lambda:assess(q,a,blind,s,free_ask))
             if candidate(claim):
+                from discovery_alerts import sync
+                with connect() as c:sync(c)
                 stage(mid,"Breakthrough challenge",lambda:free_ask("Breakthrough skeptic","Attempt to refute this candidate; identify proof obligations and known prior results. Do not certify novelty. "+q+"\n"+claim,"openrouter"))
                 stage(mid,"Discovery impact",lambda:free_ask("Impact analyst","Explain conditional scientific significance, applications and limitations if this candidate were correct. Do not imply verification. "+q+"\n"+claim,"openrouter"))
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if approved_benchmark(q) else "No approved experiment available for this question.")

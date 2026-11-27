@@ -72,7 +72,8 @@ def home():
     from discovery_lifecycle import enrich
     with connect() as c:
         events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
-    return render_template("index.html",discovery_count=sum(d["status"]!="Retracted candidate" for d in enrich(events)))
+    active=[d for d in enrich(events) if d["status"]!="Retracted candidate"]
+    return render_template("index.html",discovery_count=len(active),latest_discovery=active[-1] if active else None)
 @app.get("/developers/enroll")
 def enrollment():
     return render_template("enroll.html")
@@ -115,6 +116,24 @@ def replication_summary(did):
 def verification_capabilities():
     from assessment import BENCHMARKS
     return jsonify(exact_benchmarks=list(BENCHMARKS),sphere_diagnostics=True,arbitrary_formal_proof_checking=False,novelty_certification=False,agent_code_execution=False)
+
+@app.get("/api/operator/discovery-alerts")
+def operator_alerts():
+    from discovery_lifecycle import authorized
+    from discovery_alerts import inbox
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Operator authorization required"),403
+    with connect() as c:return jsonify(alerts=inbox(c),delivery="persistent inbox; external delivery not configured")
+
+@app.post("/api/operator/discovery-alerts/<aid>/ack")
+def acknowledge_alert(aid):
+    from discovery_lifecycle import authorized
+    from discovery_alerts import sync
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Operator authorization required"),403
+    with connect() as c:
+        sync(c)
+        if not c.execute("SELECT 1 FROM discovery_alerts WHERE id=?",(aid,)).fetchone():return jsonify(error="Unknown alert"),404
+        c.execute("UPDATE discovery_alerts SET acknowledged=1 WHERE id=?",(aid,))
+    return jsonify(status="acknowledged")
 
 @app.get("/api/watchtower")
 def watchtower_api():
