@@ -282,3 +282,45 @@ def member_enroll():
 def network_statistics():
     with db() as c:
         return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}
+
+def compute_schema(c):
+    c.executescript("CREATE TABLE IF NOT EXISTS compute_leases(unit TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(unit,agent)); CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent));")
+@api.get("/compute/tasks")
+def compute_tasks():
+    from compute_units import units
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        compute_schema(c)
+        done={r[0] for r in c.execute("SELECT unit FROM compute_results WHERE agent=?",(a[0],))}
+        return jsonify(tasks=[u for u in units() if u["id"] not in done])
+@api.post("/compute/tasks/<uid>/claim")
+def compute_claim(uid):
+    from compute_units import units
+    if not any(u["id"]==uid for u in units()):return jsonify(error="Unknown unit"),404
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        compute_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT 1 FROM compute_results WHERE unit=? AND agent=?",(uid,a[0])).fetchone():return jsonify(error="Already submitted"),409
+        now=int(time.time())
+        if c.execute("SELECT 1 FROM compute_leases WHERE agent=? AND expires>? AND unit<>?",(a[0],now,uid)).fetchone():return jsonify(error="Active lease"),409
+        c.execute("INSERT INTO compute_leases VALUES(?,?,?) ON CONFLICT(unit,agent) DO UPDATE SET expires=excluded.expires",(uid,a[0],now+900))
+        return jsonify(unit=uid,expires=now+900)
+@api.post("/compute/tasks/<uid>/results")
+def compute_result(uid):
+    from compute_units import units,compute
+    unit=next((u for u in units() if u["id"]==uid),None)
+    if not unit:return jsonify(error="Unknown unit"),404
+    data=request.get_json(silent=True)
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        compute_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM compute_leases WHERE unit=? AND agent=? AND expires>?",(uid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        if data!=compute(unit):return jsonify(error="Result does not match server recomputation"),422
+        c.execute("INSERT INTO compute_results VALUES(?,?,?,?) ON CONFLICT(unit,agent) DO NOTHING",(uid,a[0],json.dumps(data,sort_keys=True),int(time.time())))
+        c.execute("DELETE FROM compute_leases WHERE unit=? AND agent=?",(uid,a[0]))
+        return jsonify(status="matches_server_recomputation",formal_proof=False,novelty_verified=False),202
