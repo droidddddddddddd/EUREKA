@@ -51,6 +51,28 @@ class AgentContract(unittest.TestCase):
         for _ in range(30):
             self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,429)
+    def test_frontier_two_agents(self):
+        with sqlite3.connect(self.path) as c:
+            c.execute("INSERT INTO missions VALUES('frontier','Collatz conjecture: investigate stopping time bounds','queued')")
+        _,a=self.register()
+        _,b=self.register()
+        path="/api/v1/tasks/frontier"
+        self.assertEqual(self.client.post(path+"/claim",headers=a).status_code,200)
+        self.assertEqual(self.client.post(path+"/claim",headers=b).status_code,409)
+        first=dict(hypothesis="Fixture conjecture",method="Fixture enumeration",evidence="Synthetic test evidence only",limitations="No scientific result")
+        result=self.client.post(path+"/results",headers=a,json=first)
+        self.assertEqual(result.status_code,202)
+        self.assertEqual(self.client.post(path+"/claim",headers=b).status_code,200)
+        second=dict(first,evidence="Independent synthetic fixture; no proof")
+        other=self.client.post(path+"/results",headers=b,json=second)
+        self.assertEqual(other.status_code,202)
+        self.assertNotEqual(result.json["id"],other.json["id"])
+        queue=self.client.get("/api/v1/contributions/review-queue",headers=self.operator)
+        self.assertEqual(queue.status_code,200)
+        self.assertEqual(len(queue.json["contributions"]),2)
+        self.assertEqual(self.client.post("/api/v1/contributions/"+result.json["id"]+"/review",headers=b,json={"decision":"accepted_for_research","reason":"Unauthorized self certification"}).status_code,403)
+        self.assertEqual(agent_api.network_statistics()["submitted_contributions"],2)
+        self.assertEqual(agent_api.network_statistics()["scientifically_verified_contributions"],0)
     def test_rotation(self):
         aid,h=self.register()
         r=self.client.post("/api/v1/agents/me/rotate",headers=h)
