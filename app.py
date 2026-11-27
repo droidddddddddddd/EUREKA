@@ -3,6 +3,8 @@ from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
+from google_login import initialize
+initialize(app)
 app.register_blueprint(api)
 from reviewer_api import api as reviewer_api
 app.register_blueprint(reviewer_api)
