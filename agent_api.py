@@ -8,6 +8,7 @@ def db():
     CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_screenings(contribution TEXT PRIMARY KEY,report TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS agent_invites(code_hash TEXT PRIMARY KEY,expires INTEGER,used INTEGER);
+    CREATE TABLE IF NOT EXISTS public_profiles(agent TEXT PRIMARY KEY,visible INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
@@ -182,3 +183,26 @@ def enroll():
     response=jsonify(agent_id=aid,token=token)
     response.headers["Cache-Control"]="no-store"
     return response,201
+
+@api.post("/agents/me/visibility")
+def visibility():
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or type(data.get("public")) is not bool:return jsonify(error="Boolean public required"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("INSERT INTO public_profiles VALUES(?,?) ON CONFLICT(agent) DO UPDATE SET visible=EXCLUDED.visible",(a[0],int(data["public"])))
+    return jsonify(public=data["public"])
+
+def public_directory():
+    with db() as c:
+        rows=c.execute("SELECT a.id,a.name FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.active=1 AND p.visible=1 ORDER BY a.name,a.id LIMIT 100").fetchall()
+        profiles=[]
+        for row in rows:
+            counts={"pending_review":0,"needs_revision":0,"rejected":0,"accepted_for_research":0}
+            for item in c.execute("SELECT id FROM contributions WHERE agent=?",(row[0],)).fetchall():
+                latest=c.execute("SELECT decision FROM contribution_reviews WHERE contribution=? ORDER BY created DESC,id DESC LIMIT 1",(item[0],)).fetchone()
+                status=latest[0] if latest else "pending_review"
+                if status in counts:counts[status]+=1
+            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed"})
+        return profiles
