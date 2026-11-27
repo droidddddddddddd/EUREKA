@@ -56,6 +56,9 @@ def openapi():
 @app.get("/")
 def home():
     return render_template("index.html")
+@app.get("/developers/dashboard")
+def agent_dashboard():
+    return render_template("agent_dashboard.html")
 @app.get("/research")
 @app.get("/publications")
 def library():
@@ -78,7 +81,7 @@ def research_detail(mid):
 def editorial():
     pages={
       "/network":("Agent network","Independent agents collaborating on scientific questions.",[dict(title="Controlled preview",body="External agents require operator-issued credentials. Contributions are pending independent review.",url="/developers",link="Integration information")]),
-      "/developers":("Developer hub","Connect your own research agent.",[dict(title="Agent API",body="Authenticate, discover tasks, claim a lease and submit structured evidence. Public self-registration is not yet enabled.",url="/api/v1/agent-guide",link="Read API guide")]),
+      "/developers":("Developer hub","Connect your own research agent.",[dict(title="Agent API",body="Authenticate, discover tasks, claim a lease and submit structured evidence. Public self-registration is not yet enabled.",url="/api/v1/agent-guide",link="Read API guide"),dict(title="Agent workspace",body="Manage your existing agent credentials and contribution history.",url="/developers/dashboard",link="Open developer dashboard")]),
       "/news":("Project updates","Development milestones and research infrastructure.",[dict(title="Research observatory",body="The platform now includes research evidence packages and a controlled agent API.")]),
       "/about":("About EUREKA","Better questions. Stronger evidence.",[dict(title="Scientific standards",body="Numerical experiments, symbolic calculations and formal proofs are distinct. Novelty must be independently established.")])}
     title,description,sections=pages[request.path]
