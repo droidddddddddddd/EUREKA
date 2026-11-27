@@ -1,4 +1,4 @@
-import json
+import json, re
 from fractions import Fraction
 
 def assess(body, question):
@@ -14,7 +14,7 @@ def assess(body, question):
         if not isinstance(evidence,dict) or evidence.get("kind")!="sphere_fourth_moment":return report
         d=evidence.get("dimension")
         value=evidence.get("fourth_moment")
-        if type(d) is not int or not 2<=d<=1000000 or not isinstance(value,str) or len(value)>100:return report
+        if type(d) is not int or not 2<=d<=1000000 or not isinstance(value,str) or len(value)>100 or not re.fullmatch(r'[+-]?[0-9]{1,48}(?:/[0-9]{1,48})?',value):return report
         observed=Fraction(value)
         expected=Fraction(3*d,d+2)
         report["checks"].append({"name":"exact_fourth_moment","dimension":d,"expected":str(expected),"submitted":str(observed),"passed":observed==expected})
@@ -37,7 +37,7 @@ def assess_additional(data,question,report):
         evidence=json.loads(data["evidence"])
         if not isinstance(evidence,dict) or evidence.get("kind")!=kind:return report
         value=evidence.get("value")
-        if not isinstance(value,str) or len(value)>100:return report
+        if not isinstance(value,str) or len(value)>100 or not re.fullmatch(r'[+-]?[0-9]{1,48}(?:/[0-9]{1,48})?',value):return report
         observed=Fraction(value)
         passed=observed==expected
         report["checks"].append({"name":kind,"expected":str(expected),"submitted":str(observed),"passed":passed})
