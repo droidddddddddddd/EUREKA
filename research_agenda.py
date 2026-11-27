@@ -15,7 +15,7 @@ DIVISIONS=(
 def seed(connect,submit):
     with connect() as c:
         existing={r[0] for r in c.execute("SELECT question FROM missions")}
-        active=c.execute("SELECT COUNT(*) FROM missions WHERE status IN ('queued','running')").fetchone()[0]
+        active=sum(any(r[0].startswith(n+": ") for n,_ in AGENDA) for r in c.execute("SELECT question FROM missions WHERE status IN ('queued','running')"))
     for name,q in AGENDA:
         if active>=2:break
         question=name+": "+q

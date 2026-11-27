@@ -219,6 +219,9 @@ def research_detail(mid):
         m=c.execute("SELECT * FROM missions WHERE id=?",(mid,)).fetchone()
         if not m:return "Mission not found",404
         events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
+    with connect() as c:
+        parent=dict(p) if (p:=c.execute("SELECT id,question,status FROM missions WHERE id=?",(m["parent"],)).fetchone()) else None
+        children=[dict(x) for x in c.execute("SELECT id,question,status FROM missions WHERE parent=? ORDER BY rowid LIMIT 50",(mid,))]
     from research_view import summarize
     question=m["question"]
     title,sep,source=question.partition(" Source inspiration: ")
@@ -231,7 +234,7 @@ def research_detail(mid):
                 value=json.loads(event["body"])
                 if isinstance(value,dict):computational_results.append(value)
             except (ValueError,TypeError):pass
-    return render_template("mission.html",computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    return render_template("mission.html",parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
