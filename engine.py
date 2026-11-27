@@ -180,10 +180,11 @@ def run_once():
         stage(mid,"Quality gate",lambda:quality_gate(proof,lit))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
-        if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":
+        if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true" and os.getenv("AUTONOMOUS_RESEARCH","false").lower()=="true":
             with connect() as c:
                 children=c.execute("SELECT COUNT(*) FROM missions WHERE parent IS NOT NULL").fetchone()[0]
-            if children<10 and 10<=len(follow.strip())<=1000:submit(follow,mid)
+            from research_policy import followup_allowed
+            if children<10 and followup_allowed(follow,q):submit(follow,mid)
         with connect() as c:c.execute("UPDATE missions SET status='reviewed_unverified' WHERE id=?",(mid,))
         print("EUREKA_MISSION completed "+mid,flush=True)
     except (BudgetExhausted,ProvidersUnavailable):
