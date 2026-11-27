@@ -1,0 +1,87 @@
+"""Email-first passwordless account foundation. No mail without explicit SMTP configuration."""
+import os,re,secrets,hashlib,time,smtplib,ssl,json
+from email.message import EmailMessage
+from flask import Blueprint,request,jsonify,render_template
+from engine import connect
+api=Blueprint("human_accounts",__name__)
+def digest(s):return hashlib.sha256(s.encode()).hexdigest()
+def db():
+    c=connect()
+    c.executescript("""CREATE TABLE IF NOT EXISTS human_users(id TEXT PRIMARY KEY,email TEXT UNIQUE,created INTEGER,preferences TEXT);
+    CREATE TABLE IF NOT EXISTS human_login_codes(email TEXT PRIMARY KEY,secret_hash TEXT,expires INTEGER,issued INTEGER);
+    CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);""")
+    return c
+def send_code(email,code):
+    msg=EmailMessage()
+    msg["From"]=os.environ["SMTP_FROM"];msg["To"]=email;msg["Subject"]="EUREKA sign-in code"
+    msg.set_content("Your EUREKA sign-in code is "+code+". It expires in 10 minutes. Ignore this email if you did not request it.")
+    with smtplib.SMTP_SSL(os.environ["SMTP_HOST"],int(os.getenv("SMTP_PORT","465")),timeout=15,context=ssl.create_default_context()) as smtp:
+        smtp.login(os.environ["SMTP_USERNAME"],os.environ["SMTP_PASSWORD"]);smtp.send_message(msg)
+def email_value(d):
+    e=d.get("email") if isinstance(d,dict) else None
+    return e.strip().lower() if isinstance(e,str) and len(e)<=254 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",e.strip()) else None
+@api.get("/account")
+def account():return render_template("human_account.html")
+@api.before_request
+def bounded():
+    if request.method=="POST" and (request.content_length is None or request.content_length>16000):return jsonify(error="Invalid payload"),413
+def throttle(c,kind,limit):
+    bucket=digest(kind+":"+(request.remote_addr or "unknown")+":"+str(int(time.time())//3600))
+    c.execute("INSERT INTO human_login_limits VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=human_login_limits.attempts+1",(bucket,))
+    return c.execute("SELECT attempts FROM human_login_limits WHERE bucket=?",(bucket,)).fetchone()[0]<=limit
+@api.post("/api/account/code")
+def code():
+    if os.getenv("HUMAN_ACCOUNTS","false").lower()!="true" or not all(os.getenv(k) for k in ("SMTP_HOST","SMTP_FROM","SMTP_USERNAME","SMTP_PASSWORD")):return jsonify(error="Email sign-in is not configured"),503
+    e=email_value(request.get_json(silent=True))
+    if not e:return jsonify(error="Valid email required"),400
+    now=int(time.time());secret=secrets.token_urlsafe(24)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if not throttle(c,"send",10):return jsonify(error="Try again later"),429
+        old=c.execute("SELECT issued FROM human_login_codes WHERE email=?",(e,)).fetchone()
+        if old and now-old[0]<120:return jsonify(error="Try again later"),429
+        c.execute("INSERT INTO human_login_codes VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET secret_hash=excluded.secret_hash,expires=excluded.expires,issued=excluded.issued",(e,digest(secret),now+600,now))
+    try:send_code(e,secret)
+    except Exception:return jsonify(error="Email delivery unavailable"),503
+    return jsonify(status="code_sent")
+@api.post("/api/account/verify")
+def verify():
+    d=request.get_json(silent=True);e=email_value(d)
+    if not e or not isinstance(d.get("code"),str):return jsonify(error="Email and code required"),400
+    now=int(time.time());token=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if not throttle(c,"verify",30):return jsonify(error="Try again later"),429
+        row=c.execute("SELECT secret_hash FROM human_login_codes WHERE email=? AND expires>?",(e,now)).fetchone()
+        if not row or not secrets.compare_digest(row[0],digest(d["code"].strip())):return jsonify(error="Invalid or expired code"),401
+        c.execute("DELETE FROM human_login_codes WHERE email=?",(e,))
+        c.execute("INSERT INTO human_users VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",(secrets.token_hex(16),e,now,"{}"))
+        uid=c.execute("SELECT id FROM human_users WHERE email=?",(e,)).fetchone()[0]
+        c.execute("INSERT INTO human_sessions VALUES(?,?,?)",(digest(token),uid,now+86400))
+    response=jsonify(status="signed_in");response.set_cookie("eureka_session",token,secure=True,httponly=True,samesite="Strict",max_age=86400);response.headers["Cache-Control"]="no-store";return response
+def user(c):
+    return c.execute("SELECT u.* FROM human_users u JOIN human_sessions s ON u.id=s.user_id WHERE s.secret_hash=? AND s.expires>?",(digest(request.cookies.get("eureka_session","")),int(time.time()))).fetchone()
+@api.get("/api/account/me")
+def me():
+    with db() as c:
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        response=jsonify(email=u["email"],preferences=json.loads(u["preferences"]));response.headers["Cache-Control"]="no-store";return response
+@api.post("/api/account/preferences")
+def preferences():
+    if not request.is_json:return jsonify(error="JSON required"),415
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict):return jsonify(error="Invalid preferences"),400
+    socials=d.get("socials",{})
+    if not isinstance(socials,dict) or len(socials)>20 or any(not isinstance(k,str) or not isinstance(v,str) or len(k)>50 or len(v)>500 for k,v in socials.items()):return jsonify(error="Invalid social profiles"),400
+    p={"discovery_email":d.get("discovery_email") is True,"socials":socials}
+    with db() as c:
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
+    return jsonify(preferences=p)
+@api.post("/api/account/logout")
+def logout():
+    with db() as c:c.execute("DELETE FROM human_sessions WHERE secret_hash=?",(digest(request.cookies.get("eureka_session","")),))
+    response=jsonify(status="signed_out");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response

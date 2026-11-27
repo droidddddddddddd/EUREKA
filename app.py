@@ -6,6 +6,8 @@ app=Flask(__name__)
 app.register_blueprint(api)
 from reviewer_api import api as reviewer_api
 app.register_blueprint(reviewer_api)
+from human_accounts import api as human_accounts
+app.register_blueprint(human_accounts)
 @app.get("/reviewers/dashboard")
 def reviewer_dashboard():
     return render_template("reviewer_dashboard.html")
