@@ -1,5 +1,10 @@
 import os, subprocess, sys, time, signal
 children=[]
+# Offline regression checks run before starting any network-facing process.
+# Tests use isolated temporary databases and do not call inference providers.
+validation=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=90)
+print("EUREKA_RELEASE_VALIDATION "+("PASS" if validation.returncode==0 else "FAIL"),flush=True)
+if validation.returncode!=0:sys.exit(validation.returncode)
 def stop(*args):
     for p in children:
         if p.poll() is None:p.terminate()
