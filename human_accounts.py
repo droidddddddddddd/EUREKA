@@ -12,6 +12,7 @@ def db():
     CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);
     CREATE TABLE IF NOT EXISTS telegram_links(user_id TEXT PRIMARY KEY,chat_id TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS telegram_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));
     CREATE TABLE IF NOT EXISTS telegram_codes(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS member_alert_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));""")
     return c
@@ -85,6 +86,8 @@ def preferences():
         if not u:return jsonify(error="Sign in required"),401
         old=json.loads(u["preferences"])
         p["following"]=old.get("following",[])
+        p["telegram_alerts"]=d.get("telegram_alerts") is True
+        if p["telegram_alerts"]:p["telegram_subscribed_at"]=old.get("telegram_subscribed_at",int(time.time())) if old.get("telegram_alerts") else int(time.time())
         if p["discovery_email"]:p["subscribed_at"]=old.get("subscribed_at",int(time.time())) if old.get("discovery_email") else int(time.time())
         c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
     return jsonify(preferences=p)
@@ -104,6 +107,7 @@ def delete_account():
         c.execute("DELETE FROM human_sessions WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_login_codes WHERE email=?",(u["email"],))
         c.execute("DELETE FROM member_alert_delivery WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM telegram_delivery WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM telegram_links WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM telegram_codes WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_users WHERE id=?",(u["id"],))
