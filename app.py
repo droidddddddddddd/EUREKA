@@ -101,6 +101,16 @@ def discoveries_api():
         events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
     return jsonify(discoveries=discovery_records(events))
 
+@app.get("/api/discoveries/<did>/replication")
+def replication_summary(did):
+    from replication import initialize,counts
+    from discovery_lifecycle import enrich
+    with connect() as c:
+        initialize(c)
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        if not any(d["id"]==did for d in enrich(events)):return jsonify(error="Unknown discovery"),404
+        return jsonify(counts(c,did))
+
 @app.get("/api/watchtower")
 def watchtower_api():
     from discovery_lifecycle import enrich

@@ -211,3 +211,50 @@ def public_directory():
             reports=c.execute("SELECT c.mission,s.report FROM contributions c JOIN contribution_screenings s ON s.contribution=c.id WHERE c.agent=?",(row[0],)).fetchall()
             profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","benchmark_assessment":benchmark_reliability(reports)})
         return profiles
+
+@api.get("/replication/tasks")
+def replication_tasks():
+    from replication import initialize,candidates
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        initialize(c)
+        done={r[0] for r in c.execute("SELECT discovery FROM replication_reports WHERE agent=?",(a[0],))}
+        return jsonify(tasks=[{"id":d["id"],"mission":d["mission"],"answer":d["answer"],"limitations":d["limitations"]} for d in candidates(c) if d["id"] not in done][:50])
+
+@api.post("/replication/tasks/<did>/claim")
+def replication_claim(did):
+    from replication import initialize,candidates
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        initialize(c)
+        c.execute("BEGIN IMMEDIATE")
+        if not any(d["id"]==did for d in candidates(c)):return jsonify(error="Unknown or retracted candidate"),404
+        if c.execute("SELECT 1 FROM replication_reports WHERE discovery=? AND agent=?",(did,a[0])).fetchone():return jsonify(error="Already submitted"),409
+        now=int(time.time())
+        if c.execute("SELECT 1 FROM replication_claims WHERE agent=? AND expires>? AND discovery<>?",(a[0],now,did)).fetchone():return jsonify(error="Active replication lease"),409
+        c.execute("INSERT INTO replication_claims VALUES(?,?,?) ON CONFLICT(discovery,agent) DO UPDATE SET expires=excluded.expires",(did,a[0],now+1800))
+        return jsonify(discovery=did,expires=now+1800)
+
+@api.post("/replication/tasks/<did>/results")
+def replication_result(did):
+    from replication import initialize,candidates,validate
+    if request.content_length is None or request.content_length>24000:return jsonify(error="Invalid payload length"),413
+    body=validate(request.get_json(silent=True))
+    if not body:return jsonify(error="Required verdict, method, evidence, limitations and model"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        initialize(c)
+        c.execute("BEGIN IMMEDIATE")
+        old=c.execute("SELECT id,body FROM replication_reports WHERE discovery=? AND agent=?",(did,a[0])).fetchone()
+        if old:
+            if old[1]!=body:return jsonify(error="Conflicting report"),409
+            return jsonify(id=old[0],status="pending_review")
+        if not any(d["id"]==did for d in candidates(c)):return jsonify(error="Unknown or retracted candidate"),404
+        if not c.execute("SELECT 1 FROM replication_claims WHERE discovery=? AND agent=? AND expires>?",(did,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        rid=str(uuid.uuid4())
+        c.execute("INSERT INTO replication_reports VALUES(?,?,?,?,?)",(rid,did,a[0],body,int(time.time())))
+        c.execute("DELETE FROM replication_claims WHERE discovery=? AND agent=?",(did,a[0]))
+        return jsonify(id=rid,status="pending_review",scientifically_verified=False),202

@@ -156,7 +156,7 @@ def stage(mid,role,fn):
 def run_once():
     with connect() as c:
         c.execute("BEGIN IMMEDIATE")
-        m=c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
+        m=c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY CASE WHEN EXISTS (SELECT 1 FROM events WHERE mission=missions.id AND role='Discovery assessment' AND body LIKE '%true%') THEN 0 ELSE 1 END, rowid LIMIT 1").fetchone()
         if not m:return False
         c.execute("UPDATE missions SET status='running' WHERE id=?",(m["id"],))
     mid=m["id"]
