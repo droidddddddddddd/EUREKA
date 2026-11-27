@@ -78,6 +78,10 @@ def free_ask(role,context,preferred):
             else:cooldown[provider]=time.monotonic()+300
             print("EUREKA_PROVIDER "+provider+" "+type(exc).__name__,flush=True)
     raise ProvidersUnavailable("No free provider available")
+BENCHMARK_QUESTION="Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product"
+def approved_benchmark(question):
+    return question.strip()==BENCHMARK_QUESTION
+
 def experiment():
     # Independent illustrative geometry experiment, not a reproduction of the paper.
     rng=random.Random(42)
@@ -168,15 +172,18 @@ def run_once():
         if False:
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
-        e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question.")
-        if "dot product" in q.lower():
+        e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if approved_benchmark(q) else "No approved experiment available for this question.")
+        if approved_benchmark(q):
             stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
             stage(mid,"Symbolic verification",lambda:json.dumps(symbolic_audit(),sort_keys=True))
-        proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if "dot product" in q.lower() else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
+        proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if approved_benchmark(q) else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
         stage(mid,"Quality gate",lambda:quality_gate(proof,lit))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
-        if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":submit(follow,mid)
+        if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":
+            with connect() as c:
+                children=c.execute("SELECT COUNT(*) FROM missions WHERE parent IS NOT NULL").fetchone()[0]
+            if children<10 and 10<=len(follow.strip())<=1000:submit(follow,mid)
         with connect() as c:c.execute("UPDATE missions SET status='reviewed_unverified' WHERE id=?",(mid,))
         print("EUREKA_MISSION completed "+mid,flush=True)
     except (BudgetExhausted,ProvidersUnavailable):
@@ -191,7 +198,7 @@ if __name__=="__main__":
     with connect() as c:
         completed=list(c.execute("SELECT id,question FROM missions WHERE status='reviewed_unverified'"))
     for mission in completed:
-        if "dot product" in mission["question"].lower():
+        if approved_benchmark(mission["question"]):
             stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
             stage(mission["id"],"Symbolic verification",lambda:json.dumps(symbolic_audit(),sort_keys=True))
@@ -199,7 +206,7 @@ if __name__=="__main__":
             proof=stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Quality gate",lambda:quality_gate(proof,lit))
             print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
-    submit("Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product")
+    submit(BENCHMARK_QUESTION)
     while True:
         run_once()
         time.sleep(max(60,int(os.getenv("POLL_SECONDS","300"))))
