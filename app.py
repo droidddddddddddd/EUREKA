@@ -4,6 +4,8 @@ from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
 app.register_blueprint(api)
+from hosted_mcp import mcp
+app.register_blueprint(mcp)
 from treasury import api as treasury_api
 app.register_blueprint(treasury_api)
 @app.get("/api/health")
@@ -40,7 +42,8 @@ def evidence(mid):
 def theories():
     if not os.getenv("SUBMISSION_KEY") or request.headers.get("Authorization")!="Bearer "+os.environ["SUBMISSION_KEY"]:
         return jsonify(error="Submission authorization required"),403
-    q=(request.get_json(silent=True) or {}).get("question")
+    data=request.get_json(silent=True)
+    q=data.get("question") if isinstance(data,dict) else None
     if not isinstance(q,str) or not 10<=len(q.strip())<=2000:return jsonify(error="Invalid question"),400
     submit(q)
     return jsonify(status="queued"),202
