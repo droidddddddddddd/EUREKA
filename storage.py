@@ -22,7 +22,7 @@ class Postgres:
             sql=sql.replace("INSERT OR IGNORE","INSERT",1)+" ON CONFLICT DO NOTHING"
         elif sql.startswith("INSERT OR REPLACE INTO leases"):
             sql=sql.replace("INSERT OR REPLACE","INSERT",1)+" ON CONFLICT(mission) DO UPDATE SET agent=EXCLUDED.agent,expires=EXCLUDED.expires"
-        return self.conn.execute(sql.replace("?","%s"),args)
+        return self.conn.execute(sql.replace("?","%s"),args) if args else self.conn.execute(sql)
     def executescript(self,sql):
         for statement in sql.split(";"):
             if statement.strip():self.execute(statement.strip())
