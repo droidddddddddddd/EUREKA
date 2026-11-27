@@ -4,10 +4,10 @@ from datetime import datetime
 from email.message import EmailMessage
 from engine import connect
 from discovery_alerts import inbox
-from human_accounts import db
+from human_accounts import db,unsubscribe_token
 def deliver(limit=20):
     if os.getenv("DISCOVERY_EMAIL_DELIVERY","false").lower()!="true":return 0
-    if not all(os.getenv(k) for k in ("SMTP_HOST","SMTP_FROM","SMTP_USERNAME","SMTP_PASSWORD","PUBLIC_BASE_URL")):return 0
+    if not all(os.getenv(k) for k in ("SMTP_HOST","SMTP_FROM","SMTP_USERNAME","SMTP_PASSWORD","PUBLIC_BASE_URL","ACCOUNT_SESSION_SECRET")):return 0
     sent=0
     with db() as c:
         c.executescript("CREATE TABLE IF NOT EXISTS member_alert_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));")
@@ -30,6 +30,10 @@ def deliver(limit=20):
             msg=EmailMessage()
             msg["From"]=os.environ["SMTP_FROM"];msg["To"]=u["email"];msg["Subject"]="EUREKA discovery update"
             base=os.environ["PUBLIC_BASE_URL"].rstrip("/")
+            token=unsubscribe_token(u["id"],prefs["subscribed_at"])
+            unsub=base+"/account/unsubscribe/"+u["id"]+"/"+str(prefs["subscribed_at"])+"/"+token
+            msg["List-Unsubscribe"]="<"+unsub+">"
+            msg["List-Unsubscribe-Post"]="List-Unsubscribe=One-Click"
             msg.set_content("A discovery status update has been recorded: "+a["kind"]+". Candidate claims are not verified scientific discoveries. Review the evidence: "+base+"/discoveries\nManage email preferences or unsubscribe: "+base+"/account")
             status="sent"
             try:

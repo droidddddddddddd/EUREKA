@@ -11,6 +11,8 @@ def db():
     CREATE TABLE IF NOT EXISTS human_login_codes(email TEXT PRIMARY KEY,secret_hash TEXT,expires INTEGER,issued INTEGER);
     CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);
+    CREATE TABLE IF NOT EXISTS telegram_links(user_id TEXT PRIMARY KEY,chat_id TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS telegram_codes(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS member_alert_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));""")
     return c
 def send_code(email,code):
@@ -102,6 +104,8 @@ def delete_account():
         c.execute("DELETE FROM human_sessions WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_login_codes WHERE email=?",(u["email"],))
         c.execute("DELETE FROM member_alert_delivery WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM telegram_links WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM telegram_codes WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_users WHERE id=?",(u["id"],))
     response=jsonify(status="deleted");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response
 @api.post("/api/account/follow")
@@ -165,3 +169,63 @@ def dashboard():
     response=make_response(render_template("member_dashboard.html",email=u["email"],prefs=p,missions=missions,saved=saved,updates=updates,following=following))
     response.headers["Cache-Control"]="private, no-store"
     return response
+
+@api.post("/api/account/telegram/link")
+def telegram_link():
+    bot=os.getenv("EUREKA_TELEGRAM_BOT_USERNAME","")
+    if not re.fullmatch(r"[A-Za-z0-9_]{5,32}",bot) or not os.getenv("EUREKA_TELEGRAM_WEBHOOK_SECRET"):return jsonify(error="Telegram not configured"),503
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        if not throttle(c,"telegram",20):return jsonify(error="Try again later"),429
+        token=secrets.token_urlsafe(24)
+        c.execute("DELETE FROM telegram_codes WHERE user_id=?",(u["id"],))
+        c.execute("INSERT INTO telegram_codes VALUES(?,?,?)",(digest(token),u["id"],int(time.time())+600))
+    return jsonify(url="https://t.me/"+bot+"?start="+token)
+@api.post("/api/account/telegram/webhook")
+def telegram_webhook():
+    secret=os.getenv("EUREKA_TELEGRAM_WEBHOOK_SECRET")
+    if not secret or not secrets.compare_digest(secret,request.headers.get("X-Telegram-Bot-Api-Secret-Token","")):return jsonify(error="Forbidden"),403
+    d=request.get_json(silent=True)
+    try:
+        m=d["message"];chat=m["chat"];txt=m["text"]
+        if chat["type"]!="private" or type(chat["id"]) is not int or chat["id"]!=m["from"]["id"] or not re.fullmatch(r"/start [A-Za-z0-9_-]{32}",txt):return jsonify(ok=True)
+    except (KeyError,TypeError):return jsonify(ok=True)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT user_id FROM telegram_codes WHERE secret_hash=? AND expires>?",(digest(txt.split()[1]),int(time.time()))).fetchone()
+        if not row:return jsonify(ok=True)
+        uid=row[0];cid=str(chat["id"])
+        existing=c.execute("SELECT user_id FROM telegram_links WHERE chat_id=?",(cid,)).fetchone()
+        if existing and existing[0]!=uid:return jsonify(ok=True)
+        c.execute("INSERT INTO telegram_links VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET chat_id=excluded.chat_id",(uid,cid))
+        c.execute("DELETE FROM telegram_codes WHERE user_id=?",(uid,))
+    return jsonify(ok=True)
+@api.post("/api/account/telegram/unlink")
+def telegram_unlink():
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        c.execute("DELETE FROM telegram_links WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM telegram_codes WHERE user_id=?",(u["id"],))
+    return jsonify(status="unlinked")
+def unsubscribe_token(uid,stamp):
+    import hmac
+    key=os.getenv("ACCOUNT_SESSION_SECRET")
+    if not key:return None
+    return hmac.new(key.encode(),("unsubscribe:"+uid+":"+str(stamp)).encode(),hashlib.sha256).hexdigest()
+@api.post("/account/unsubscribe/<uid>/<int:stamp>/<token>")
+def unsubscribe(uid,stamp,token):
+    expected=unsubscribe_token(uid,stamp)
+    if not expected or not secrets.compare_digest(expected,token):return jsonify(error="Invalid unsubscribe link"),403
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT preferences FROM human_users WHERE id=?",(uid,)).fetchone()
+        if row:
+            p=json.loads(row[0])
+            if p.get("subscribed_at")==stamp:
+                p["discovery_email"]=False
+                c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),uid))
+    return jsonify(status="unsubscribed")
