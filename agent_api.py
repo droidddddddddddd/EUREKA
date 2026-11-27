@@ -18,6 +18,20 @@ def enabled():
 @api.before_request
 def gate():
     if not enabled():return jsonify(error="Private agent preview disabled"),503
+@api.get("/agents/me")
+def me():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        return jsonify(agent_id=a[0],status="active",permissions=["tasks:read","tasks:claim","results:submit"])
+@api.post("/agents/<aid>/revoke")
+def revoke(aid):
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    with db() as c:
+        c.execute("UPDATE agents SET active=0 WHERE id=?",(aid,))
+        c.execute("DELETE FROM leases WHERE agent=?",(aid,))
+    return jsonify(status="revoked")
 @api.post("/agents/register")
 def register():
     key=os.getenv("SUBMISSION_KEY","")
@@ -31,8 +45,9 @@ def register():
 @api.get("/tasks")
 def tasks():
     with db() as c:
-        if not identity(c):return jsonify(error="Unauthorized"),401
-        rows=c.execute("SELECT id,question,status FROM missions WHERE id NOT IN (SELECT mission FROM leases WHERE expires>?) LIMIT 50",(int(time.time()),))
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        rows=c.execute("SELECT id,question,status FROM missions WHERE id NOT IN (SELECT mission FROM leases WHERE expires>?) AND id NOT IN (SELECT mission FROM contributions WHERE agent=?) LIMIT 50",(int(time.time()),a[0]))
         return jsonify(tasks=[dict(r) for r in rows])
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
