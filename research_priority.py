@@ -24,5 +24,18 @@ def rank(missions,events):
             if isinstance(d,dict) and (d.get("counterexamples") or d.get("failures",0)):
                 score+=4;reasons.append("Reported exception requires investigation")
                 break
+        parent=m.get("parent")
+        if parent:
+            for event in by.get(parent,[]):
+                if event["role"]!="Bounded computational evidence":continue
+                try:d=json.loads(event["body"])
+                except (ValueError,TypeError):continue
+                if not isinstance(d,dict):continue
+                if d.get("counterexamples") or d.get("failures",0):
+                    score+=4;reasons.append("Parent evidence reports an exception")
+                    break
+                if d.get("flags") or d.get("unresolved_classes",0):
+                    score+=2;reasons.append("Parent evidence identifies unresolved observations")
+                    break
         out.append({"id":m["id"],"question":m["question"],"score":score,"reasons":reasons})
     return sorted(out,key=lambda x:-x["score"])
