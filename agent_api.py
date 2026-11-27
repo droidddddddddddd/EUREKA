@@ -7,6 +7,7 @@ def db():
     c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_screenings(contribution TEXT PRIMARY KEY,report TEXT,created INTEGER);
+    CREATE TABLE IF NOT EXISTS agent_invites(code_hash TEXT PRIMARY KEY,expires INTEGER,used INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
@@ -149,3 +150,35 @@ def review_queue():
     with db() as c:
         rows=c.execute("SELECT c.id,c.mission,c.agent,c.body,c.created,s.report FROM contributions c LEFT JOIN contribution_screenings s ON s.contribution=c.id WHERE NOT EXISTS (SELECT 1 FROM contribution_reviews r WHERE r.contribution=c.id) ORDER BY c.created LIMIT 50")
         return jsonify(contributions=[dict(r) for r in rows])
+
+@api.post("/agents/invitations")
+def invite():
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    code=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM agent_invites WHERE expires<? OR used=1",(int(time.time()),))
+        if c.execute("SELECT COUNT(*) FROM agent_invites").fetchone()[0]>=100:return jsonify(error="Invitation capacity reached"),409
+        c.execute("INSERT INTO agent_invites VALUES(?,?,0)",(digest(code),int(time.time())+86400))
+    response=jsonify(invitation=code,expires_in=86400)
+    response.headers["Cache-Control"]="no-store"
+    return response,201
+
+@api.post("/agents/enroll")
+def enroll():
+    if os.getenv("INVITE_ENROLLMENT","false").lower()!="true":return jsonify(error="Invitation enrollment disabled"),503
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):return jsonify(error="Invalid request"),400
+    name,code=data.get("name"),data.get("invitation")
+    if not isinstance(name,str) or not 1<=len(name.strip())<=100 or not isinstance(code,str) or not 40<=len(code)<=100:return jsonify(error="Invalid enrollment"),400
+    aid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM agent_invites WHERE code_hash=? AND used=0 AND expires>?",(digest(code),int(time.time()))).fetchone():return jsonify(error="Invalid or expired invitation"),403
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(digest(code),))
+        c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
+    response=jsonify(agent_id=aid,token=token)
+    response.headers["Cache-Control"]="no-store"
+    return response,201
