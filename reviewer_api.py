@@ -1,5 +1,5 @@
 import os,json,uuid,secrets,hashlib,time,hmac
-from flask import Blueprint,request,jsonify
+from flask import Blueprint,request,jsonify,render_template,make_response
 from engine import connect
 from discovery_lifecycle import authorized,enrich
 from peer_review import validate
@@ -82,6 +82,7 @@ def publish(sid):
         s=c.execute("SELECT * FROM reviewer_submissions WHERE id=?",(sid,)).fetchone()
         if not s:return jsonify(error="Unknown review"),404
         if s["status"]=="published":return jsonify(status="published")
+        if s["status"]!="pending":return jsonify(error="Review is not pending"),409
         d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==s["discovery"]),None)
         if not d or d["status"]=="Retracted candidate":return jsonify(error="Unknown or retracted discovery"),404
         if not c.execute("SELECT 1 FROM reviewers WHERE id=? AND status='approved'",(s["reviewer"],)).fetchone():return jsonify(error="Reviewer no longer approved"),409
@@ -101,3 +102,29 @@ def me():
             a=c.execute("SELECT r.id,r.name,r.expertise,r.status FROM reviewers r JOIN member_reviewers m ON m.reviewer_id=r.id WHERE m.user_id=?",(u["id"],)).fetchone() if u else None
         if not a:return jsonify(error="Unauthorized"),401
         return jsonify(profile=dict(a),submissions=[dict(x) for x in c.execute("SELECT id,discovery,status,created FROM reviewer_submissions WHERE reviewer=?",(a["id"],))])
+
+@api.get("/workspace")
+def workspace():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        submitted={x[0] for x in c.execute("SELECT discovery FROM reviewer_submissions WHERE reviewer=?",(a["id"],))}
+        candidates=[d for d in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if d["status"]!="Retracted candidate" and d["id"] not in submitted][-100:][::-1]
+    response=make_response(render_template("review_workspace.html",candidates=candidates))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+@api.get("/operator")
+def operator():
+    response=make_response(render_template("review_operator.html"))
+    response.headers["Cache-Control"]="no-store"
+    return response
+@api.post("/submissions/<sid>/reject")
+def reject(sid):
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        s=c.execute("SELECT status FROM reviewer_submissions WHERE id=?",(sid,)).fetchone()
+        if not s:return jsonify(error="Unknown review"),404
+        if s[0]!="pending":return jsonify(error="Review is not pending"),409
+        c.execute("UPDATE reviewer_submissions SET status='rejected' WHERE id=?",(sid,))
+    return jsonify(status="rejected")
