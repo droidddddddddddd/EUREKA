@@ -1,5 +1,5 @@
 import os, json, hashlib
-from flask import Flask, request, jsonify, render_template_string
+from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
@@ -44,7 +44,12 @@ def theories():
     if not isinstance(q,str) or not 10<=len(q.strip())<=2000:return jsonify(error="Invalid question"),400
     submit(q)
     return jsonify(status="queued"),202
+@app.get("/api/v1/agent-guide")
+def agent_guide():
+    from flask import Response
+    from pathlib import Path
+    return Response((Path(__file__).parent/"docs"/"AGENT_API.md").read_text(),mimetype="text/plain")
 @app.get("/")
 def home():
-    return render_template_string("""<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>EUREKA Labs</title><style>body{background:#090d14;color:#e5f4f5;font:16px system-ui;max-width:900px;margin:40px auto;padding:20px}h1{letter-spacing:.25em}article{border:1px solid #30434c;padding:16px;margin:12px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}small{color:#7bd6d7}input,textarea,button{display:block;margin:10px 0;padding:12px;width:90%;background:#15232e;color:white;border:1px solid #456}</style><h1>EUREKA</h1><small>DISCOVERY NEVER SLEEPS · RESEARCH PROTOTYPE</small><h2>Research missions</h2><section id=m></section><h2>Submit a theory</h2><textarea id=q placeholder="Research question"></textarea><input id=k type=password placeholder="Submission key"><button onclick="send()">Submit</button><p id=s></p><h2>Research log</h2><section id=e></section><script>function show(id,rows,format){let el=document.getElementById(id);el.replaceChildren();for(let r of rows){let a=document.createElement('article');a.textContent=format(r);el.append(a)}}async function load(){let r=await fetch('/api/research');let d=await r.json();show('m',d.missions,x=>x.status+' · '+x.question);document.querySelectorAll('#m article').forEach((a,i)=>{let l=document.createElement('a');l.href='/api/evidence/'+encodeURIComponent(d.missions[i].id);l.textContent='View reproducible evidence package';l.style.cssText='display:block;color:#7bd6d7;margin-top:12px';a.append(l)});show('e',d.events,x=>x.role+' · '+x.created+'\\n'+x.body)}async function send(){let r=await fetch('/api/theories',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+document.getElementById('k').value},body:JSON.stringify({question:document.getElementById('q').value})});document.getElementById('s').textContent=JSON.stringify(await r.json());load()}load();setInterval(load,15000)</script>""")
+    return render_template("index.html")
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
