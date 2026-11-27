@@ -128,3 +128,17 @@ def reject(sid):
         if s[0]!="pending":return jsonify(error="Review is not pending"),409
         c.execute("UPDATE reviewer_submissions SET status='rejected' WHERE id=?",(sid,))
     return jsonify(status="rejected")
+
+@api.get("/operator/health")
+def operator_health():
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    from human_accounts import db as member_db
+    with member_db() as c:
+        missions={r[0]:r[1] for r in c.execute("SELECT status,COUNT(*) FROM missions GROUP BY status")}
+        delivery={}
+        for channel,table in (("email","member_alert_delivery"),("telegram","telegram_delivery")):
+            delivery[channel]={r[0]:r[1] for r in c.execute("SELECT status,COUNT(*) FROM "+table+" GROUP BY status")}
+            delivery[channel]["stale_reservations"]=c.execute("SELECT COUNT(*) FROM "+table+" WHERE status='reserved' AND created<?",(int(time.time())-900,)).fetchone()[0]
+    response=jsonify(missions=missions,delivery=delivery,configuration={k:os.getenv(k,"false").lower()=="true" for k in ("HUMAN_ACCOUNTS","DISCOVERY_EMAIL_DELIVERY","DISCOVERY_TELEGRAM_DELIVERY","OPEN_REVIEWER_ENROLLMENT")})
+    response.headers["Cache-Control"]="no-store"
+    return response
