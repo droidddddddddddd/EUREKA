@@ -111,6 +111,11 @@ def replication_summary(did):
         if not any(d["id"]==did for d in enrich(events)):return jsonify(error="Unknown discovery"),404
         return jsonify(counts(c,did))
 
+@app.get("/api/verification/capabilities")
+def verification_capabilities():
+    from assessment import BENCHMARKS
+    return jsonify(exact_benchmarks=list(BENCHMARKS),sphere_diagnostics=True,arbitrary_formal_proof_checking=False,novelty_certification=False,agent_code_execution=False)
+
 @app.get("/api/watchtower")
 def watchtower_api():
     from discovery_lifecycle import enrich

@@ -191,6 +191,12 @@ def run_once():
             stage(mid,"Symbolic verification",lambda:json.dumps(symbolic_audit(),sort_keys=True))
         proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if approved_benchmark(q) else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
         stage(mid,"Quality gate",lambda:quality_gate(proof,lit))
+        from verification_registry import benchmark_report, novelty_review
+        exact=benchmark_report(q)
+        if exact:
+            stage(mid,"Exact benchmark calculation",lambda:json.dumps(exact,sort_keys=True))
+        if not approved_benchmark(q):
+            stage(mid,"Novelty screening",lambda:json.dumps(novelty_review(lit),sort_keys=True))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
         if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true" and os.getenv("AUTONOMOUS_RESEARCH","false").lower()=="true":

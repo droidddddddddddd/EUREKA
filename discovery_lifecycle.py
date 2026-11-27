@@ -34,6 +34,8 @@ def enrich(events):
             except (ValueError,TypeError,AttributeError):continue
         if any(x["decision"]=="retracted" for x in d["history"]):
             d["status"]="Retracted candidate"
+        from verification_registry import novelty_review
+        d["prior_art"]=novelty_review(next((e["body"] for e in reversed(related) if e["role"]=="Literature"),"{}"))
         d["formal_proof_verified"]=False
         d["novelty_verified"]=False
     return records
