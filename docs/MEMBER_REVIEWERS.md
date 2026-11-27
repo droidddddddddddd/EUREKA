@@ -1,0 +1,2 @@
+# Member reviewer accounts
+Set REQUIRE_MEMBER_REVIEWERS=true with OPEN_REVIEWER_ENROLLMENT=true after member authentication is configured. Legacy bearer credentials remain supported. Member applications are unique per account and require operator approval. Member sessions can submit reviews through the existing JSON API. Published reviews remain historical records after account deletion. Review submission UI and legacy account migration remain pending.

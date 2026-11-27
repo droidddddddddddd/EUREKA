@@ -11,6 +11,7 @@ def db():
     CREATE TABLE IF NOT EXISTS human_login_codes(email TEXT PRIMARY KEY,secret_hash TEXT,expires INTEGER,issued INTEGER);
     CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);
+    CREATE TABLE IF NOT EXISTS member_reviewers(user_id TEXT PRIMARY KEY,reviewer_id TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS telegram_links(user_id TEXT PRIMARY KEY,chat_id TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS telegram_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));
     CREATE TABLE IF NOT EXISTS telegram_codes(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
@@ -110,6 +111,7 @@ def delete_account():
         c.execute("DELETE FROM telegram_delivery WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM telegram_links WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM telegram_codes WHERE user_id=?",(u["id"],))
+        c.execute("DELETE FROM member_reviewers WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_users WHERE id=?",(u["id"],))
     response=jsonify(status="deleted");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response
 @api.post("/api/account/follow")

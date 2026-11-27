@@ -8,12 +8,16 @@ def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS reviewers(id TEXT PRIMARY KEY,name TEXT,expertise TEXT,profile TEXT,secret_hash TEXT,status TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS reviewer_submissions(id TEXT PRIMARY KEY,reviewer TEXT,discovery TEXT,body TEXT,status TEXT,created INTEGER,UNIQUE(reviewer,discovery));""")
-    c.executescript("CREATE TABLE IF NOT EXISTS reviewer_enrollment_rate(bucket TEXT PRIMARY KEY, attempts INTEGER);")
+    c.executescript("CREATE TABLE IF NOT EXISTS reviewer_enrollment_rate(bucket TEXT PRIMARY KEY, attempts INTEGER); CREATE TABLE IF NOT EXISTS member_reviewers(user_id TEXT PRIMARY KEY,reviewer_id TEXT UNIQUE); CREATE TABLE IF NOT EXISTS human_users(id TEXT PRIMARY KEY,email TEXT UNIQUE,created INTEGER,preferences TEXT); CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);")
     return c
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
     token=request.headers.get("Authorization","")
-    if not token.startswith("Bearer "):return None
+    if not token.startswith("Bearer "):
+        from human_accounts import user
+        u=user(c)
+        if not u:return None
+        return c.execute("SELECT r.* FROM reviewers r JOIN member_reviewers m ON m.reviewer_id=r.id WHERE m.user_id=? AND r.status='approved'",(u["id"],)).fetchone()
     return c.execute("SELECT * FROM reviewers WHERE secret_hash=? AND status='approved'",(digest(token[7:]),)).fetchone()
 @api.before_request
 def gate():
@@ -26,12 +30,17 @@ def enroll():
     rid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        from human_accounts import user
+        u=user(c)
+        if not u and os.getenv("REQUIRE_MEMBER_REVIEWERS","false").lower()=="true":return jsonify(error="Verified member account required"),401
+        if u and c.execute("SELECT 1 FROM member_reviewers WHERE user_id=?",(u["id"],)).fetchone():return jsonify(error="Application already exists"),409
         bucket=digest((request.remote_addr or "unknown")+":"+str(int(time.time())//3600))
         c.execute("INSERT INTO reviewer_enrollment_rate VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=reviewer_enrollment_rate.attempts+1",(bucket,))
         if c.execute("SELECT attempts FROM reviewer_enrollment_rate WHERE bucket=?",(bucket,)).fetchone()[0]>5:return jsonify(error="Enrollment rate limit reached"),429
         if c.execute("SELECT COUNT(*) FROM reviewers WHERE status='pending'").fetchone()[0]>=100:return jsonify(error="Enrollment queue full"),429
         c.execute("INSERT INTO reviewers VALUES(?,?,?,?,?,?,?)",(rid,d["name"].strip(),d["expertise"].strip(),d["profile"].strip(),digest(token),"pending",int(time.time())))
-    response=jsonify(id=rid,token=token,status="pending")
+        if u:c.execute("INSERT INTO member_reviewers VALUES(?,?)",(u["id"],rid))
+    response=jsonify(id=rid,status="pending") if u else jsonify(id=rid,token=token,status="pending")
     response.headers["Cache-Control"]="no-store"
     return response,201
 @api.get("/applications")
@@ -74,7 +83,8 @@ def publish(sid):
         if not s:return jsonify(error="Unknown review"),404
         if s["status"]=="published":return jsonify(status="published")
         d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==s["discovery"]),None)
-        if not d:return jsonify(error="Unknown discovery"),404
+        if not d or d["status"]=="Retracted candidate":return jsonify(error="Unknown or retracted discovery"),404
+        if not c.execute("SELECT 1 FROM reviewers WHERE id=? AND status='approved'",(s["reviewer"],)).fetchone():return jsonify(error="Reviewer no longer approved"),409
         from datetime import datetime,timezone
         c.execute("INSERT INTO events(mission,role,body,created) VALUES(?,?,?,?)",(d["mission"],"Human review submission",json.dumps(dict(json.loads(s["body"]),discovery=d["id"])),datetime.now(timezone.utc).isoformat()))
         c.execute("UPDATE reviewer_submissions SET status='published' WHERE id=?",(sid,))
@@ -83,8 +93,11 @@ def publish(sid):
 @api.get("/me")
 def me():
     token=request.headers.get("Authorization","")
-    if not token.startswith("Bearer "):return jsonify(error="Unauthorized"),401
     with db() as c:
-        a=c.execute("SELECT id,name,expertise,status FROM reviewers WHERE secret_hash=?",(digest(token[7:]),)).fetchone()
+        if token.startswith("Bearer "):a=c.execute("SELECT id,name,expertise,status FROM reviewers WHERE secret_hash=?",(digest(token[7:]),)).fetchone()
+        else:
+            from human_accounts import user
+            u=user(c)
+            a=c.execute("SELECT r.id,r.name,r.expertise,r.status FROM reviewers r JOIN member_reviewers m ON m.reviewer_id=r.id WHERE m.user_id=?",(u["id"],)).fetchone() if u else None
         if not a:return jsonify(error="Unauthorized"),401
         return jsonify(profile=dict(a),submissions=[dict(x) for x in c.execute("SELECT id,discovery,status,created FROM reviewer_submissions WHERE reviewer=?",(a["id"],))])
