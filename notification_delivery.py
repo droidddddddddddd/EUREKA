@@ -1,5 +1,6 @@
 """Explicitly invoked delivery worker; no automatic network calls on import."""
 import os,json,time,smtplib,ssl
+from datetime import datetime
 from email.message import EmailMessage
 from engine import connect
 from discovery_alerts import inbox
@@ -13,8 +14,12 @@ def deliver(limit=20):
         alerts=inbox(c)
         users=[dict(u) for u in c.execute("SELECT * FROM human_users")]
     for u in users:
-        if not json.loads(u["preferences"]).get("discovery_email"):continue
+        prefs=json.loads(u["preferences"])
+        if not prefs.get("discovery_email") or not prefs.get("subscribed_at"):continue
         for a in alerts:
+            try:
+                if datetime.fromisoformat(a["created"]).timestamp()<prefs["subscribed_at"]:continue
+            except (ValueError,TypeError):continue
             if sent>=limit:return sent
             with db() as c:
                 c.execute("BEGIN IMMEDIATE")

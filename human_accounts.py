@@ -10,7 +10,8 @@ def db():
     c.executescript("""CREATE TABLE IF NOT EXISTS human_users(id TEXT PRIMARY KEY,email TEXT UNIQUE,created INTEGER,preferences TEXT);
     CREATE TABLE IF NOT EXISTS human_login_codes(email TEXT PRIMARY KEY,secret_hash TEXT,expires INTEGER,issued INTEGER);
     CREATE TABLE IF NOT EXISTS human_sessions(secret_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER);
-    CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);""")
+    CREATE TABLE IF NOT EXISTS human_login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER);
+    CREATE TABLE IF NOT EXISTS member_alert_delivery(user_id TEXT,alert_id TEXT,status TEXT,created INTEGER,PRIMARY KEY(user_id,alert_id));""")
     return c
 def send_code(email,code):
     msg=EmailMessage()
@@ -79,7 +80,9 @@ def preferences():
     with db() as c:
         u=user(c)
         if not u:return jsonify(error="Sign in required"),401
-        p["following"]=json.loads(u["preferences"]).get("following",[])
+        old=json.loads(u["preferences"])
+        p["following"]=old.get("following",[])
+        if p["discovery_email"]:p["subscribed_at"]=old.get("subscribed_at",int(time.time())) if old.get("discovery_email") else int(time.time())
         c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
     return jsonify(preferences=p)
 @api.post("/api/account/logout")
@@ -97,6 +100,7 @@ def delete_account():
         if not u:return jsonify(error="Sign in required"),401
         c.execute("DELETE FROM human_sessions WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_login_codes WHERE email=?",(u["email"],))
+        c.execute("DELETE FROM member_alert_delivery WHERE user_id=?",(u["id"],))
         c.execute("DELETE FROM human_users WHERE id=?",(u["id"],))
     response=jsonify(status="deleted");response.delete_cookie("eureka_session",secure=True,httponly=True,samesite="Strict");return response
 @api.post("/api/account/follow")
@@ -134,7 +138,7 @@ def google_callback():
         info=token.get("userinfo",{})
         if info.get("email_verified") is not True or not info.get("sub"):raise ValueError("Unverified identity")
         e=email_value(info)
-        if not e:raise ValueError("Invalid email")
+        if not e or not e.endswith("@gmail.com"):raise ValueError("Use email verification for non-Gmail accounts")
     except Exception:return jsonify(error="Google authentication failed"),401
     now=int(time.time());secret=secrets.token_urlsafe(32)
     with db() as c:
