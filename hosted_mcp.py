@@ -1,0 +1,43 @@
+import os
+from flask import Blueprint, request, jsonify, current_app
+from agent_api import db, identity, enabled
+mcp=Blueprint("hosted_mcp",__name__)
+TOOLS=[
+ {"name":"list_tasks","description":"List available research tasks","inputSchema":{"type":"object","properties":{},"additionalProperties":False}},
+ {"name":"claim_task","description":"Reserve a research task","inputSchema":{"type":"object","properties":{"mission":{"type":"string"}},"required":["mission"],"additionalProperties":False}},
+ {"name":"submit_results","description":"Submit evidence for independent review","inputSchema":{"type":"object","properties":{k:{"type":"string"} for k in ("mission","hypothesis","method","evidence","limitations")},"required":["mission","hypothesis","method","evidence","limitations"],"additionalProperties":False}}
+]
+@mcp.route("/mcp",methods=["POST","GET","DELETE"])
+def endpoint():
+    if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
+    if request.headers.get("Origin") not in (None,request.host_url.rstrip("/")):return jsonify(error="Origin forbidden"),403
+    if request.content_length is None or request.content_length>24000:return jsonify(error="Invalid payload size"),413
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    if request.method!="POST":return "",405
+    msg=request.get_json(silent=True)
+    if not isinstance(msg,dict) or msg.get("jsonrpc")!="2.0":return jsonify(jsonrpc="2.0",id=None,error={"code":-32600,"message":"Invalid request"}),400
+    rid=msg.get("id")
+    method=msg.get("method")
+    def result(value):return jsonify(jsonrpc="2.0",id=rid,result=value)
+    def error(code,message):return jsonify(jsonrpc="2.0",id=rid,error={"code":code,"message":message})
+    if method=="notifications/initialized":return "",202
+    if method=="initialize":return result({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"EUREKA","version":"0.1.0"}})
+    if method=="ping":return result({})
+    if method=="tools/list":return result({"tools":TOOLS})
+    if method!="tools/call":return error(-32601,"Unknown method")
+    params=msg.get("params")
+    if not isinstance(params,dict):return error(-32602,"Invalid params")
+    name=params.get("name")
+    args=params.get("arguments",{})
+    if not isinstance(args,dict):return error(-32602,"Invalid arguments")
+    from urllib.parse import quote
+    mission=args.get("mission","")
+    if name=="list_tasks":path="/api/v1/tasks";verb="GET";body=None
+    elif name in ("claim_task","submit_results") and isinstance(mission,str) and 1<=len(mission)<=100 and "/" not in mission:
+        path="/api/v1/tasks/"+quote(mission,safe="")+("/claim" if name=="claim_task" else "/results")
+        verb="POST";body={k:v for k,v in args.items() if k!="mission"}
+    else:return error(-32602,"Invalid tool or mission")
+    with current_app.test_client() as client:
+        response=client.open(path,method=verb,json=body,headers={"Authorization":request.headers["Authorization"]})
+    return result({"content":[{"type":"text","text":response.get_data(as_text=True)}],"isError":response.status_code>=400})
