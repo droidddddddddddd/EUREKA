@@ -90,7 +90,12 @@ def research_detail(mid):
         m=c.execute("SELECT * FROM missions WHERE id=?",(mid,)).fetchone()
         if not m:return "Mission not found",404
         events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
-    return render_template("section.html",title=m["question"],description="Status: "+m["status"],missions=None,sections=[dict(title="Reproducible evidence",body="Inspect the underlying records. Verification status is limited to the documented checks.",url="/api/evidence/"+mid,link="Download evidence JSON")],events=events)
+    from research_view import summarize
+    question=m["question"]
+    title,sep,source=question.partition(" Source inspiration: ")
+    if not source.startswith("https://github.com/"):title=question;source=""
+    return render_template("mission.html",question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+
 @app.get("/api/contributors")
 def contributors():
     from agent_api import public_directory
