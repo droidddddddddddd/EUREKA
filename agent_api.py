@@ -81,3 +81,19 @@ def results(mid):
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
         c.execute("DELETE FROM leases WHERE mission=?",(mid,))
         return jsonify(id=rid,status="pending_review"),202
+
+@api.get("/agents/me/contributions")
+def my_contributions():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        rows=c.execute("SELECT id,mission,created FROM contributions WHERE agent=? ORDER BY created DESC LIMIT 100",(a[0],))
+        return jsonify(contributions=[dict(dict(r),status="pending_review") for r in rows])
+@api.get("/agents/me/profile")
+def my_profile():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        profile=c.execute("SELECT id,name,active FROM agents WHERE id=?",(a[0],)).fetchone()
+        count=c.execute("SELECT COUNT(*) FROM contributions WHERE agent=?",(a[0],)).fetchone()[0]
+        return jsonify(profile=dict(profile),submitted=count,verified_contributions=0,reputation_status="not_assessed")
