@@ -115,6 +115,21 @@ def exact_counterexample_audit():
         fourth=F(3*d,d+2)
         rows.append({"dimension":d,"exact_fourth_moment":str(fourth),"normal_fourth_moment":"3","difference":str(fourth-3),"exact_normality_refuted":fourth!=3,"bounded_support":f"[-sqrt({d}),sqrt({d})]"})
     return {"claim":"Scaled spherical coordinates are exactly standard normal at finite dimension","verdict":"refuted","method":"Exact rational fourth moments and bounded support versus unbounded Gaussian support","cases":rows,"general_argument":"For every finite integer d>=2, 3d/(d+2)<3; also the coordinate is bounded. Thus its law cannot equal the standard normal law.","scope":"Known result, not a novel discovery or machine-checked formal proof."}
+def literature_search(question):
+    from urllib.parse import urlencode
+    query=question.split("Source inspiration:")[0][:250]
+    if "dot product" in query.lower():query="uniform sphere coordinate distribution beta normal approximation"
+    url="https://api.crossref.org/works?"+urlencode({"query.bibliographic":query,"rows":5,"select":"DOI,title,author,published,URL"})
+    try:
+        req=urllib.request.Request(url,headers={"User-Agent":"EUREKA research prototype/1.0"})
+        with urllib.request.urlopen(req,timeout=20) as response:
+            items=json.load(response)["message"]["items"]
+        return {"source":"Crossref","query":query,"retrieved":datetime.now(timezone.utc).isoformat(),"records":items,"status":"metadata_retrieved","limitations":"Search results are candidates, not verified supporting citations or proof of novelty."}
+    except Exception as exc:
+        return {"source":"Crossref","query":query,"status":"unavailable","error":type(exc).__name__}
+def quality_gate(verification,literature):
+    v=json.loads(verification); l=json.loads(literature)
+    return json.dumps({"numerical_diagnostics_passed":v.get("checks_passed") is True,"literature_metadata_retrieved":l.get("status")=="metadata_retrieved","formal_proof_verified":False,"novelty_verified":False,"classification":"benchmark_evidence" if v.get("checks_passed") is True else "unverified","discovery_claim_allowed":False},sort_keys=True)
 def recover():
     # Single worker only.
     with connect() as c:
@@ -137,6 +152,7 @@ def run_once():
     mid=m["id"]
     try:
         q=m["question"]
+        lit=stage(mid,"Literature",lambda:json.dumps(literature_search(q),sort_keys=True))
         a=stage(mid,"Architect",lambda:free_ask("Architect","Develop a testable hypothesis and specify assumptions: "+q,"openai"))
         blind=stage(mid,"Independent analysis",lambda:free_ask("Independent analyst","Analyze this question independently: "+q,"xai"))
         s=stage(mid,"Skeptic",lambda:free_ask("Skeptic","Challenge the proposal. Question: "+q+"\nIndependent analysis: "+blind+"\nProposal: "+a,"xai"))
@@ -149,6 +165,7 @@ def run_once():
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question.")
         if "dot product" in q.lower():stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
         proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if "dot product" in q.lower() else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
+        stage(mid,"Quality gate",lambda:quality_gate(proof,lit))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
         if os.getenv("RESEARCH_SINGLE_MISSION","true").lower()!="true":submit(follow,mid)
@@ -169,6 +186,9 @@ if __name__=="__main__":
         if "dot product" in mission["question"].lower():
             stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
             stage(mission["id"],"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
+            lit=stage(mission["id"],"Literature",lambda:json.dumps(literature_search(mission["question"]),sort_keys=True))
+            proof=stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
+            stage(mission["id"],"Quality gate",lambda:quality_gate(proof,lit))
             print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
     submit("Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product")
     while True:
