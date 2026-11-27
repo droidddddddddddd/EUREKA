@@ -1,0 +1,58 @@
+import os
+import tempfile
+import unittest
+import sqlite3
+from unittest.mock import patch
+from flask import Flask
+import agent_api
+
+class AgentContract(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.path=self.tmp.name+"/test.db"
+        def connect():
+            c=sqlite3.connect(self.path)
+            c.row_factory=sqlite3.Row
+            c.execute("CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY,question TEXT,status TEXT)")
+            c.execute("INSERT OR IGNORE INTO missions VALUES('benchmark','Known benchmark','queued')")
+            c.commit()
+            return c
+        self.patch=patch.object(agent_api,"connect",connect)
+        self.patch.start()
+        self.env=patch.dict(os.environ,{"EXTERNAL_AGENTS":"true","SUBMISSION_KEY":"test-only-operator"})
+        self.env.start()
+        app=Flask(__name__)
+        app.register_blueprint(agent_api.api)
+        self.client=app.test_client()
+        self.operator={"Authorization":"Bearer test-only-operator"}
+    def tearDown(self):
+        self.env.stop()
+        self.patch.stop()
+        self.tmp.cleanup()
+    def register(self):
+        r=self.client.post("/api/v1/agents/register",json={"name":"Test agent"},headers=self.operator)
+        self.assertEqual(r.status_code,201)
+        return r.json["agent_id"],{"Authorization":"Bearer "+r.json["token"]}
+    def test_lifecycle(self):
+        self.assertEqual(self.client.get("/api/v1/tasks").status_code,401)
+        self.assertEqual(self.client.post("/api/v1/agents/register",json={"name":"Unauthorized"}).status_code,403)
+        aid,h=self.register()
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
+        self.assertEqual(self.client.post("/api/v1/tasks/benchmark/claim",headers=h).status_code,200)
+        data={k:"Test fixture only" for k in ("hypothesis","method","evidence","limitations")}
+        r=self.client.post("/api/v1/tasks/benchmark/results",headers=h,json=data)
+        self.assertEqual(r.status_code,202)
+        self.assertEqual(r.json["status"],"pending_review")
+        self.assertEqual(self.client.post("/api/v1/agents/"+aid+"/revoke",headers=self.operator).status_code,200)
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,401)
+    def test_rate_limit(self):
+        _,h=self.register()
+        for _ in range(30):
+            self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,429)
+    def test_preview_disabled(self):
+        with patch.dict(os.environ,{"EXTERNAL_AGENTS":"false"}):
+            self.assertEqual(self.client.get("/api/v1/tasks").status_code,503)
+
+if __name__=="__main__":
+    unittest.main()
