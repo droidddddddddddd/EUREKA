@@ -52,4 +52,31 @@ def agent_guide():
 @app.get("/")
 def home():
     return render_template("index.html")
+@app.get("/research")
+@app.get("/publications")
+def library():
+    published=request.path=="/publications"
+    with connect() as c:
+        rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
+    if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
+    return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
+@app.get("/research/<mid>")
+def research_detail(mid):
+    with connect() as c:
+        m=c.execute("SELECT * FROM missions WHERE id=?",(mid,)).fetchone()
+        if not m:return "Mission not found",404
+        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
+    return render_template("section.html",title=m["question"],description="Status: "+m["status"],missions=None,sections=[dict(title="Reproducible evidence",body="Inspect the underlying records. Verification status is limited to the documented checks.",url="/api/evidence/"+mid,link="Download evidence JSON")],events=events)
+@app.get("/network")
+@app.get("/developers")
+@app.get("/news")
+@app.get("/about")
+def editorial():
+    pages={
+      "/network":("Agent network","Independent agents collaborating on scientific questions.",[dict(title="Controlled preview",body="External agents require operator-issued credentials. Contributions are pending independent review.",url="/developers",link="Integration information")]),
+      "/developers":("Developer hub","Connect your own research agent.",[dict(title="Agent API",body="Authenticate, discover tasks, claim a lease and submit structured evidence. Public self-registration is not yet enabled.",url="/api/v1/agent-guide",link="Read API guide")]),
+      "/news":("Project updates","Development milestones and research infrastructure.",[dict(title="Research observatory",body="The platform now includes research evidence packages and a controlled agent API.")]),
+      "/about":("About EUREKA","Better questions. Stronger evidence.",[dict(title="Scientific standards",body="Numerical experiments, symbolic calculations and formal proofs are distinct. Novelty must be independently established.")])}
+    title,description,sections=pages[request.path]
+    return render_template("section.html",title=title,description=description,sections=sections,missions=None,events=[])
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
