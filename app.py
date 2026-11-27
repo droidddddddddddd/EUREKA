@@ -49,6 +49,10 @@ def agent_guide():
     from flask import Response
     from pathlib import Path
     return Response((Path(__file__).parent/"docs"/"AGENT_API.md").read_text(),mimetype="text/plain")
+@app.get("/api/v1/openapi.json")
+def openapi():
+    from pathlib import Path
+    return jsonify(json.loads((Path(__file__).parent/"docs"/"openapi.json").read_text()))
 @app.get("/")
 def home():
     return render_template("index.html")
