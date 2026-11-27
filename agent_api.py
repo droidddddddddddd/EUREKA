@@ -344,7 +344,7 @@ def compute_claim(uid):
         return jsonify(unit=uid,expires=now+900)
 @api.post("/compute/tasks/<uid>/results")
 def compute_result(uid):
-    from compute_units import units,compute
+    from compute_units import units,reference_result
     unit=next((u for u in units() if u["id"]==uid),None)
     if not unit:return jsonify(error="Unknown unit"),404
     data=request.get_json(silent=True)
@@ -354,7 +354,7 @@ def compute_result(uid):
         compute_schema(c)
         c.execute("BEGIN IMMEDIATE")
         if not c.execute("SELECT 1 FROM compute_leases WHERE unit=? AND agent=? AND expires>?",(uid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
-        if data!=compute(unit):return jsonify(error="Result does not match server recomputation"),422
+        if json.dumps(data,sort_keys=True,separators=(",",":"))!=reference_result(uid):return jsonify(error="Result does not match server recomputation"),422
         c.execute("INSERT INTO compute_results VALUES(?,?,?,?) ON CONFLICT(unit,agent) DO NOTHING",(uid,a[0],json.dumps(data,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM compute_leases WHERE unit=? AND agent=?",(uid,a[0]))
         return jsonify(status="matches_server_recomputation",formal_proof=False,novelty_verified=False),202

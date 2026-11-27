@@ -172,7 +172,9 @@ def run_once():
     try:
         q=m["question"]
         from frontier_experiments import report
-        experiment_report=report(q)
+        with connect() as c:
+            recorded=c.execute("SELECT 1 FROM events WHERE mission=? AND role='Bounded computational evidence'",(mid,)).fetchone()
+        experiment_report=None if recorded else report(q)
         if experiment_report:
             stage(mid,"Bounded computational evidence",lambda:json.dumps(experiment_report,sort_keys=True))
         lit=stage(mid,"Literature",lambda:json.dumps(literature_search(q),sort_keys=True))
@@ -264,7 +266,7 @@ if __name__=="__main__":
             seed(connect,submit)
             from frontier_experiments import report
             with connect() as c:
-                pending=list(c.execute("SELECT id,question FROM missions WHERE status='queued' ORDER BY rowid LIMIT 20"))
+                pending=list(c.execute("SELECT id,question FROM missions WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM events WHERE events.mission=missions.id AND events.role='Bounded computational evidence') ORDER BY rowid LIMIT 20"))
             for mission in pending:
                 result=report(mission["question"])
                 if result:

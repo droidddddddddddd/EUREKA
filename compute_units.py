@@ -24,3 +24,10 @@ def collatz_unit(unit):
         if a<65536:rows.append([r,a,b,max(2,b//(65536-a)+1)])
     tested=unit["end"]-unit["start"]+1
     return {"sha256":hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest(),"tested":tested,"certified_classes":len(rows),"unresolved_classes":tested-len(rows)}
+
+# Process-local bounded cache of trusted reference calculations, never client data.
+from functools import lru_cache
+@lru_cache(maxsize=128)
+def reference_result(uid):
+    unit=next(u for u in units() if u["id"]==uid)
+    return json.dumps(compute(unit),sort_keys=True,separators=(",",":"))
