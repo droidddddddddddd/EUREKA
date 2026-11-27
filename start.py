@@ -13,8 +13,7 @@ children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     subprocess.run([sys.executable,"preflight.py"],check=False)
 if os.getenv("LIVE_RESEARCH","false").lower()=="true":
-    required=["OPENAI_API_KEY","OPENAI_MODEL","XAI_API_KEY","XAI_MODEL","SUBMISSION_KEY"]
-    if not all(os.getenv(k) for k in required):
+    if not any(os.getenv(k) for k in ("GROQ_API_KEY","OPENROUTER_API_KEY")):
         print("Live research configuration incomplete",flush=True)
         stop()
     children.append(subprocess.Popen([sys.executable,"engine.py"]))
