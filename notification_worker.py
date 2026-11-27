@@ -10,7 +10,12 @@ def run():
             result[name]={"ok":False}
     return result
 if __name__=="__main__":
-    import json
+    import json,os,sys,time
+    if "--loop" in sys.argv:
+        interval=max(60,min(3600,int(os.getenv("NOTIFICATION_INTERVAL_SECONDS","300"))))
+        while True:
+            print(json.dumps(run()),flush=True)
+            time.sleep(interval)
     result=run()
     print(json.dumps(result))
     raise SystemExit(0 if all(x["ok"] for x in result.values()) else 1)

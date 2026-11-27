@@ -2,7 +2,9 @@ import os, subprocess, sys, time, signal
 children=[]
 # Offline regression checks run before starting any network-facing process.
 # Tests use isolated temporary databases and do not call inference providers.
-validation=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=90)
+test_env=dict(os.environ)
+test_env.pop("DATABASE_URL",None)
+validation=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=90,env=test_env)
 print("EUREKA_RELEASE_VALIDATION "+("PASS" if validation.returncode==0 else "FAIL"),flush=True)
 if validation.returncode!=0:sys.exit(validation.returncode)
 def stop(*args):
@@ -18,9 +20,16 @@ children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     subprocess.run([sys.executable,"preflight.py"],check=False)
 if os.getenv("LIVE_RESEARCH","false").lower()=="true":
-    if not any(os.getenv(k) for k in ("GROQ_API_KEY","OPENROUTER_API_KEY")):
+    if not os.getenv("OPENROUTER_API_KEY"):
         print("Live research configuration incomplete",flush=True)
-        stop()
-    children.append(subprocess.Popen([sys.executable,"engine.py"]))
-while all(p.poll() is None for p in children):time.sleep(2)
+    else:
+        children.append(subprocess.Popen([sys.executable,"engine.py"]))
+if os.getenv("NOTIFICATION_SCHEDULER","false").lower()=="true":
+    children.append(subprocess.Popen([sys.executable,"-m","notification_worker","--loop"]))
+while children[0].poll() is None:
+    for p in children[1:]:
+        if p.poll() is not None and not getattr(p,"reported",False):
+            print("EUREKA_BACKGROUND_PROCESS_EXIT "+str(p.returncode),flush=True)
+            p.reported=True
+    time.sleep(2)
 stop()
