@@ -8,6 +8,7 @@ def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS reviewers(id TEXT PRIMARY KEY,name TEXT,expertise TEXT,profile TEXT,secret_hash TEXT,status TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS reviewer_submissions(id TEXT PRIMARY KEY,reviewer TEXT,discovery TEXT,body TEXT,status TEXT,created INTEGER,UNIQUE(reviewer,discovery));""")
+    c.executescript("CREATE TABLE IF NOT EXISTS reviewer_enrollment_rate(bucket TEXT PRIMARY KEY, attempts INTEGER);")
     return c
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
@@ -25,6 +26,9 @@ def enroll():
     rid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        bucket=digest((request.remote_addr or "unknown")+":"+str(int(time.time())//3600))
+        c.execute("INSERT INTO reviewer_enrollment_rate VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=reviewer_enrollment_rate.attempts+1",(bucket,))
+        if c.execute("SELECT attempts FROM reviewer_enrollment_rate WHERE bucket=?",(bucket,)).fetchone()[0]>5:return jsonify(error="Enrollment rate limit reached"),429
         if c.execute("SELECT COUNT(*) FROM reviewers WHERE status='pending'").fetchone()[0]>=100:return jsonify(error="Enrollment queue full"),429
         c.execute("INSERT INTO reviewers VALUES(?,?,?,?,?,?,?)",(rid,d["name"].strip(),d["expertise"].strip(),d["profile"].strip(),digest(token),"pending",int(time.time())))
     response=jsonify(id=rid,token=token,status="pending")
@@ -75,3 +79,12 @@ def publish(sid):
         c.execute("INSERT INTO events(mission,role,body,created) VALUES(?,?,?,?)",(d["mission"],"Human review submission",json.dumps(dict(json.loads(s["body"]),discovery=d["id"])),datetime.now(timezone.utc).isoformat()))
         c.execute("UPDATE reviewer_submissions SET status='published' WHERE id=?",(sid,))
     return jsonify(status="published",scientifically_verified=False)
+
+@api.get("/me")
+def me():
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer "):return jsonify(error="Unauthorized"),401
+    with db() as c:
+        a=c.execute("SELECT id,name,expertise,status FROM reviewers WHERE secret_hash=?",(digest(token[7:]),)).fetchone()
+        if not a:return jsonify(error="Unauthorized"),401
+        return jsonify(profile=dict(a),submissions=[dict(x) for x in c.execute("SELECT id,discovery,status,created FROM reviewer_submissions WHERE reviewer=?",(a["id"],))])
