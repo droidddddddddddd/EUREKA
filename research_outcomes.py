@@ -28,6 +28,11 @@ def outcomes(missions,events):
         elif title=="Two-body symplectic Euler baseline":
             summary="Energy error measured at three time steps."
             next_step="Compare integrators and test perturbed orbits."
+        elif title=="Published exoplanet catalog screening":
+            snapshot=r.get("snapshot",{})
+            flags=r.get("flags",[])
+            summary=f'{snapshot.get("row_count",0)} published exoplanet records screened; {len(flags)} statistical flags for review. No new discovery established.'
+            next_step="Check flagged measurements against published uncertainties, selection effects and prior literature."
         else:
             summary="Recorded computational screening result."
             next_step="Review evidence and investigate flagged observations."
