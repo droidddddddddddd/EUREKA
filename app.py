@@ -278,3 +278,11 @@ def research_priorities():
         missions=[dict(x) for x in c.execute("SELECT * FROM missions WHERE status='queued' ORDER BY rowid LIMIT 100")]
         events=[dict(x) for x in c.execute("SELECT mission,role,body FROM events WHERE mission IN (SELECT id FROM missions WHERE status='queued') AND role IN ('Bounded computational evidence','Literature','Architect') ORDER BY id DESC LIMIT 1000")]
     return jsonify(priorities=rank(missions,events),note="Operational heuristic only; scientific impact and novelty not established.")
+
+@app.get("/api/research/outcomes")
+def research_outcomes():
+    from research_outcomes import outcomes
+    with connect() as c:
+        missions=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
+        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Bounded computational evidence' ORDER BY id DESC LIMIT 100")]
+    return jsonify(outcomes=outcomes(missions,events))
