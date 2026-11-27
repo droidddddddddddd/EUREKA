@@ -115,3 +115,31 @@ def follow():
         p["following"]=sorted(items)
         c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),u["id"]))
     return jsonify(following=p["following"])
+
+@api.get("/account/google")
+def google_start():
+    from flask import redirect
+    from google_login import oauth_client
+    client=oauth_client()
+    if client is None:return jsonify(error="Google sign-in not configured"),503
+    return client.authorize_redirect(os.environ["GOOGLE_REDIRECT_URI"])
+@api.get("/account/google/callback")
+def google_callback():
+    from flask import redirect
+    from google_login import oauth_client
+    client=oauth_client()
+    if client is None:return jsonify(error="Google sign-in not configured"),503
+    try:
+        token=client.authorize_access_token()
+        info=token.get("userinfo",{})
+        if info.get("email_verified") is not True or not info.get("sub"):raise ValueError("Unverified identity")
+        e=email_value(info)
+        if not e:raise ValueError("Invalid email")
+    except Exception:return jsonify(error="Google authentication failed"),401
+    now=int(time.time());secret=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("INSERT INTO human_users VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",(secrets.token_hex(16),e,now,"{}"))
+        uid=c.execute("SELECT id FROM human_users WHERE email=?",(e,)).fetchone()[0]
+        c.execute("INSERT INTO human_sessions VALUES(?,?,?)",(digest(secret),uid,now+86400))
+    response=redirect("/account");response.set_cookie("eureka_session",secret,secure=True,httponly=True,samesite="Strict",max_age=86400);response.headers["Cache-Control"]="no-store";return response
