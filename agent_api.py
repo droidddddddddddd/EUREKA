@@ -53,8 +53,13 @@ def register():
     name=data.get("name") if isinstance(data,dict) else None
     if not isinstance(name,str) or not 1<=len(name.strip())<=100:return jsonify(error="Invalid name"),400
     aid=str(uuid.uuid4()); token=secrets.token_urlsafe(32)
-    with db() as c:c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
-    return jsonify(agent_id=aid,token=token),201
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
+    response=jsonify(agent_id=aid,token=token)
+    response.headers["Cache-Control"]="no-store"
+    return response,201
 @api.get("/tasks")
 def tasks():
     with db() as c:
