@@ -108,6 +108,13 @@ def validate_dot_product():
     report={"dimension":d,"exact_even_moments":moments,"derivation":"For a uniform sphere point U, U_1 squared follows Beta(1/2,(d-1)/2) by independent chi-square ratios. The beta moment identity gives E[(sqrt(d) U_1)^(2k)] = d^k product(2j+1)/product(d+2j), j=0,...,k-1. Odd moments vanish by reflection symmetry.","replications":runs,"checks_passed":all(abs(r["mean_z"])<4 and abs(r["second_moment_z"])<4 for r in runs),"scope":"Known mathematical identity; numerical replication is not a formal proof or novel discovery. Thresholds are diagnostic, not a calibrated joint hypothesis test."}
     report["sha256"]=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     return report
+def exact_counterexample_audit():
+    from fractions import Fraction as F
+    rows=[]
+    for d in (2,3,4,8,16,32,64,128):
+        fourth=F(3*d,d+2)
+        rows.append({"dimension":d,"exact_fourth_moment":str(fourth),"normal_fourth_moment":"3","difference":str(fourth-3),"exact_normality_refuted":fourth!=3,"bounded_support":f"[-sqrt({d}),sqrt({d})]"})
+    return {"claim":"Scaled spherical coordinates are exactly standard normal at finite dimension","verdict":"refuted","method":"Exact rational fourth moments and bounded support versus unbounded Gaussian support","cases":rows,"general_argument":"For every finite integer d>=2, 3d/(d+2)<3; also the coordinate is bounded. Thus its law cannot equal the standard normal law.","scope":"Known result, not a novel discovery or machine-checked formal proof."}
 def recover():
     # Single worker only.
     with connect() as c:
@@ -140,6 +147,7 @@ def run_once():
             perspective=stage(mid,"Gemini independent review",lambda:free_ask("Research analyst","Independently identify assumptions, alternative approaches and testable research gaps: "+q,"gemini"))
             s+="\nGemini independent review:\n"+perspective
         e=stage(mid,"Experiment",lambda:json.dumps(experiment()) if "dot product" in q.lower() else "No approved experiment available for this question.")
+        if "dot product" in q.lower():stage(mid,"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
         proof=stage(mid,"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True) if "dot product" in q.lower() else json.dumps({"status":"unverified","reason":"No approved independent verifier for this question"}))
         v=stage(mid,"Reviewer",lambda:free_ask("Reviewer","Assess evidence and limitations. Do not certify a proof. "+q+"\n"+a+"\n"+s+"\n"+e+"\nIndependent verification: "+proof,"openai"))
         follow=stage(mid,"Explorer",lambda:free_ask("Explorer","Propose one specific safe mathematical follow-up question, plain text only. "+q+"\n"+v,"xai"))
@@ -160,6 +168,7 @@ if __name__=="__main__":
     for mission in completed:
         if "dot product" in mission["question"].lower():
             stage(mission["id"],"Verification",lambda:json.dumps(validate_dot_product(),sort_keys=True))
+            stage(mission["id"],"Counterexample audit",lambda:json.dumps(exact_counterexample_audit(),sort_keys=True))
             print("EUREKA_VERIFICATION recorded "+mission["id"],flush=True)
     submit("Dot product mission: investigate the distribution of scaled coordinates of random unit vectors and its limitations. Source inspiration: https://github.com/emad-ii/dot-product")
     while True:
