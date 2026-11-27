@@ -324,7 +324,7 @@ def compute_tasks():
         counts={r[0]:r[1] for r in c.execute("SELECT unit,COUNT(*) FROM compute_results GROUP BY unit")}
         leased={r[0] for r in c.execute("SELECT l.unit FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND l.agent<>? AND a.active=1",(now,a[0]))}
         available=[u for u in units() if u["id"] not in done and u["id"] not in leased and counts.get(u["id"],0)<2]
-        available.sort(key=lambda u:(counts.get(u["id"],0),u["start"]))
+        available.sort(key=lambda u:(counts.get(u["id"],0),not u["id"].startswith("goldbach"),u["start"]))
         return jsonify(tasks=available)
 @api.post("/compute/tasks/<uid>/claim")
 def compute_claim(uid):
