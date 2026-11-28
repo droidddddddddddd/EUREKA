@@ -168,7 +168,9 @@ def task_context(mid):
         from formal_catalog import schema,mission_target
         schema(c)
         formal=mission_target(c,mid)
-        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,disputed_claims=target,prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
+        from research_tree import children
+        subtasks=children(c,mid)
+        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
 
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
