@@ -26,13 +26,15 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/tasks").status_code,401)
     def test_contribution(self):
         engine.submit("A mathematical question")
-        a,b=self.register("A"),self.register("B")
+        a,b,c,d=[self.register(n) for n in ("A","B","C","D")]
         mid=self.client.get("/api/v1/tasks",headers=a).json["tasks"][0]["id"]
         base="/api/v1/tasks/"+mid
         data=dict(hypothesis="h",method="m",evidence="e",limitations="l")
         self.assertEqual(self.client.post(base+"/claim",headers=a).status_code,200)
-        self.assertEqual(self.client.post(base+"/claim",headers=b).status_code,409)
-        self.assertEqual(self.client.post(base+"/results",headers=b,json=data).status_code,409)
+        self.assertEqual(self.client.post(base+"/claim",headers=b).status_code,200)
+        self.assertEqual(self.client.post(base+"/claim",headers=c).status_code,200)
+        self.assertEqual(self.client.post(base+"/claim",headers=d).status_code,409)
+        self.assertEqual(self.client.post(base+"/results",headers=d,json=data).status_code,409)
         first=self.client.post(base+"/results",headers=a,json=data)
         self.assertEqual(first.status_code,202)
         self.assertEqual(self.client.post(base+"/results",headers=a,json=data).json["id"],first.json["id"])
