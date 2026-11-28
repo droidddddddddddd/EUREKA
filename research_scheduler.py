@@ -10,6 +10,8 @@ def schedule():
     created = 0
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        from agent_api import peer_schema
+        peer_schema(c)
         active = c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge:%' AND status IN ('queued','running')").fetchone()[0]
         disputes=c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent dispute:%' AND status IN ('queued','running')").fetchone()[0]
         parents=c.execute("""SELECT DISTINCT c.mission FROM contributions c JOIN scientific_claims s ON s.contribution=c.id ORDER BY c.mission LIMIT 100""").fetchall()
@@ -26,6 +28,23 @@ def schedule():
                 c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent[0]))
                 disputes+=1
                 created+=1
+        peer_active=c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge: peer-%' AND status IN ('queued','running','reviewed_unverified')").fetchone()[0]
+        peer_rows=c.execute("""SELECT c.id,c.mission,m.question,p.decision FROM contributions c JOIN missions m ON m.id=c.mission JOIN agent_peer_reviews p ON p.contribution=c.id
+            WHERE m.parent IS NULL AND (SELECT decision FROM contribution_reviews WHERE contribution=c.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'
+            ORDER BY c.id,p.decision LIMIT 500""").fetchall()
+        grouped={}
+        for row in peer_rows:
+            grouped.setdefault(row[0],(row[1],set()))[1].add(row[3])
+        for rid,(parent,decisions) in grouped.items():
+            if peer_active>=3:break
+            kind="objection" if "refutes" in decisions else ("limitations" if "inconclusive" in decisions else "replication")
+            mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:peer:"+rid+":"+kind))
+            if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
+            instruction={"objection":"Independently reproduce objections and seek counterexamples.","limitations":"Resolve missing evidence and limitations using reproducible tests.","replication":"Independently reproduce the method and assess proof requirements."}[kind]
+            question="Independent challenge: peer-"+kind+" "+rid+". "+instruction+" Consult parent evidence and peer reviews."
+            c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent))
+            peer_active+=1
+            created+=1
         rows = c.execute("""SELECT m.id,m.question,c.id,c.body FROM contributions c JOIN missions m ON m.id=c.mission
             WHERE (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
             ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
