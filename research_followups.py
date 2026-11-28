@@ -18,6 +18,17 @@ def catalog_proposals(question,result):
         candidates.append((abs(z),f"Astronomy anomaly review: {name} — {parameter}. Check the parent catalog evidence, published uncertainties, selection effects and prior literature; distinguish known extreme values from unexplained observations."))
     return list(dict.fromkeys(q for _,q in sorted(candidates,reverse=True)))[:3]
 
+def reviewed_proposals(question, contribution_id, body):
+    """A reviewed report is a lead, never proof."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,100}", contribution_id):
+        return []
+    if not isinstance(body,dict) or any(not isinstance(body.get(k),str) or not body[k].strip() for k in ("hypothesis","limitations")):
+        return []
+    if question.startswith(("Benchmark:","Dot product mission:","Independent challenge:")):
+        return []
+    return [f"Independent challenge: contribution {contribution_id}. For the parent mission, examine the hypothesis and limitations, identify one falsifiable claim, and specify a reproducible counterexample search or replication protocol. Do not claim a completed experiment without evidence."]
+
 def seed_followups(connect,submit):
     with connect() as c:
         rows=list(c.execute("SELECT m.id,m.question,e.body FROM missions m JOIN events e ON e.mission=m.id WHERE e.role='Bounded computational evidence' ORDER BY e.id LIMIT 100"))
