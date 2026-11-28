@@ -106,7 +106,10 @@ def revoke_connection(aid):
         c.execute("BEGIN IMMEDIATE")
         if not c.execute("SELECT 1 FROM connector_grants WHERE agent=? AND uid=?",(aid,uid)).fetchone():return jsonify(error="Unknown connection"),404
         c.execute("UPDATE agents SET active=0 WHERE id=?",(aid,))
-        c.execute("DELETE FROM leases WHERE agent=?",(aid,))
+        c.execute("DELETE FROM research_leases WHERE agent=?",(aid,))
+        from agent_api import presence_schema
+        presence_schema(c)
+        c.execute("DELETE FROM agent_presence WHERE agent=?",(aid,))
         c.execute("DELETE FROM connector_refresh WHERE agent=?",(aid,))
     return jsonify(status="revoked"),200,{"Cache-Control":"no-store"}
 
