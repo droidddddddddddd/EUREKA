@@ -4,13 +4,35 @@ function poly(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach((
 function block(x,y,w,d,h,c="#475575"){poly([iso(x,y),iso(x+w,y),iso(x+w,y,h),iso(x,y,h)],"#27334e");poly([iso(x+w,y),iso(x+w,y+d),iso(x+w,y+d,h),iso(x+w,y,h)],"#202b45");poly([iso(x,y,h),iso(x+w,y,h),iso(x+w,y+d,h),iso(x,y+d,h)],c)}
 function screen(x,y,z){let [a,b]=iso(x,y,z);ctx.fillStyle="#15263d";ctx.fillRect(a-17,b-24,34,25);ctx.fillStyle="#50d9ef";ctx.fillRect(a-15,b-22,30,20);ctx.fillStyle="#174b66";for(let i=0;i<4;i++)ctx.fillRect(a-12,b-19+i*4,10+(i%3)*5,2)}
 const stations=[[2,2],[5,2],[8,2],[11,2],[2,6],[5,6],[8,6],[11,6],[2,10],[5,10],[8,10],[11,10]];
-function robot(x,y,i,t,screenSpace=false,working=false){let [a,b]=screenSpace?[x,y]:iso(x,y);a=Math.round(a);b=Math.round(b);ctx.fillStyle="#17243b";ctx.fillRect(a-9,b-2,18,4);ctx.fillStyle="#9caec8";ctx.fillRect(a-7,b-19,14,12);ctx.fillRect(a-6,b-7,4,7);ctx.fillRect(a+2,b-7,4,7);ctx.fillStyle="#d3e3ed";ctx.fillRect(a-9,b-33,18,14);ctx.fillStyle="#182d46";ctx.fillRect(a-7,b-30,14,8);ctx.fillStyle=["#69f0d0","#a1ef91","#b79af7"][i%3];ctx.fillRect(a-4,b-28,3,3);ctx.fillRect(a+2,b-28,3,3);ctx.fillRect(a-2,b-15,4,4);ctx.fillStyle="#7186a3";ctx.fillRect(a-11,b-18,4,10);ctx.fillRect(a+7,b-18+(working?t%2:0),4,10);ctx.fillStyle="#eef5ff";ctx.fillRect(a-7,b-33,13,2);ctx.fillStyle="#526783";ctx.fillRect(a+6,b-29,3,9)}
+// Original pixel-art avatar, rendered as independent transparent poses.
+function robot(x,y,i,t,screenSpace=false,working=false,moving=false){
+ let [a,b]=screenSpace?[x,y]:iso(x,y);ctx.save();ctx.translate(Math.round(a),Math.round(b));
+ const ink="#101522",white="#f6f8ff",shade="#a5b0c6",joint="#68768e",cyan="#70eaff";
+ function shape(p,c){ctx.beginPath();p.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=1.4;ctx.stroke()}
+ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+ ctx.fillStyle="#10152255";ctx.fillRect(-10,-2,20,4);
+ const step=moving?(t%4===0?2:t%4===2?-2:0):0;
+ shape([[-6,-12],[-1,-12],[-1,-7],[-3+step,-1],[-9+step,-1],[-9+step,-4],[-6,-7]],white);
+ shape([[1,-12],[6,-12],[6,-7],[9-step,-4],[9-step,-1],[3-step,-1],[1,-7]],white);
+ rect(-5,-11,3,4,joint);rect(2,-11,3,4,joint);
+ shape([[-7,-23],[7,-23],[8,-15],[5,-10],[-5,-10],[-8,-15]],white);
+ rect(-6,-15,12,3,shade);rect(-3,-20,6,3,cyan);
+ const arm=working?(t%2?2:0):step;
+ shape([[-7,-22],[-11,-21],[-14,-16+arm],[-12,-13+arm],[-9,-14+arm],[-7,-18]],white);
+ shape([[7,-22],[11,-21],[14,-16-arm],[12,-13-arm],[9,-14-arm],[7,-18]],white);
+ rect(-10,-21,3,3,joint);rect(7,-21,3,3,joint);
+ shape([[-8,-38],[6,-38],[10,-34],[10,-25],[7,-22],[-8,-22],[-11,-25],[-11,-34]],white);
+ rect(-10,-33,3,9,shade);rect(-7,-37,12,2,"#ffffff");
+ shape([[-5,-33],[7,-33],[8,-31],[8,-26],[-5,-26],[-6,-28]],"#172438");
+ rect(-3,-31,3,3,cyan);rect(3,-31,3,3,cyan);
+ ctx.restore();
+}
 function equipment(){for(let i=2;i<12;i+=3){block(1,i,1,1,28,"#66748b");let [a,b]=iso(1.5,i+.5,30);ctx.fillStyle="#19344e";ctx.fillRect(a-12,b-18,24,18);ctx.fillStyle="#78e9e2";ctx.fillRect(a-9,b-15,18,9);ctx.fillStyle="#a1ef91";ctx.fillRect(a-7,b-12,5,3)}for(let i=0;i<3;i++){let [a,b]=iso(3+i*3,.5,75);ctx.fillStyle="#15263d";ctx.fillRect(a-30,b-25,60,30);ctx.strokeStyle="#62b7c6";ctx.strokeRect(a-29,b-24,58,28);for(let j=0;j<7;j++){ctx.fillStyle=j%2?"#5b87b4":"#87dcb9";ctx.fillRect(a-25+j*7,b+1-(j*7%18),4,j*7%18+2)}}}
 const artStations=[[460,580],[1290,540],[1280,800],[550,390],[1090,370],[570,760],[1080,740],[850,850],[470,810],[1150,570],[590,480],[1010,430]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
 for(let i=1;i<13;i+=2){block(i,.8,1,1,49,"#404d69");let [x,y]=iso(i+.5,1.8,42);for(let j=0;j<6;j++){ctx.fillStyle="#16253c";ctx.fillRect(x-8,y+j*6,16,4);ctx.fillStyle=(frame+j)%9===0?"#a1ef91":"#387c91";ctx.fillRect(x-6,y+j*6+1,3,2)}}
 equipment();for(const [x,y] of stations){block(x,y,1.6,1,17,"#65748c");screen(x+.8,y+.3,20);block(x+.5,y+1.35,.55,.55,7,"#495775")}
-}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id))positions.delete(id);agents.slice(0,12).forEach((a,i)=>{const [x,y]=stations[i%stations.length];const [tx,ty]=detailed?artStations[i]:[x+.8,y+1.1];let p=positions.get(a.id)||[tx,ty];if(detailed)p=[tx,ty];else p=paused?[tx,ty]:[p[0]+(tx-p[0])*.18,p[1]+(ty-p[1])*.18];positions.set(a.id,p);if(detailed){ctx.save();ctx.translate(p[0],p[1]);ctx.scale(2.5,2.5);robot(0,0,i,frame,true,a.working);ctx.restore()}else robot(p[0],p[1],i,frame,false,a.working);hits.push({a,xy:detailed?p:iso(p[0],p[1])})});
+}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id))positions.delete(id);agents.slice(0,12).forEach((a,i)=>{const [x,y]=stations[i%stations.length];const [tx,ty]=detailed?artStations[i].map((v,j)=>v*(j?H/928:W/1648)):[x+.8,y+1.1];let p=positions.get(a.id)||[tx,ty];if(detailed)p=[tx,ty];else p=paused?[tx,ty]:[p[0]+(tx-p[0])*.18,p[1]+(ty-p[1])*.18];positions.set(a.id,p);if(detailed){ctx.save();ctx.translate(p[0],p[1]);ctx.scale(W/660,W/660);robot(0,0,i,frame,true,a.working);ctx.restore()}else robot(p[0],p[1],i,frame,false,a.working);hits.push({a,xy:detailed?p:iso(p[0],p[1])})});
 if(!detailed){ctx.fillStyle="#b4c6dc";ctx.font="12px monospace";ctx.fillText("Fallback laboratory",20,25)}}
 async function refresh(){try{const r=await fetch("/api/lab",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();agents=Array.isArray(d.agents)?d.agents:[];document.getElementById("lab-status").textContent=agents.length?agents.length+" publicly visible researchers recently connected":"No publicly visible researchers currently online";const list=document.getElementById("lab-agents");list.replaceChildren();for(const a of agents){const li=document.createElement("li");li.textContent=a.name+" · "+(a.working?"Assignment held":"Recently connected");list.append(li)}draw()}catch{agents=[];document.getElementById("lab-agents").replaceChildren();document.getElementById("lab-status").textContent="Live researcher data unavailable";draw()}}
 canvas.addEventListener("click",e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;const hit=hits.slice().reverse().find(h=>Math.abs(h.xy[0]-x)<30&&y>h.xy[1]-85&&y<h.xy[1]+4);if(hit)document.getElementById("lab-status").textContent=hit.a.name+" · "+(hit.a.working?"Assignment held":"Recently connected")});document.getElementById("lab-motion").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume animation":"Pause animation"};draw();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);setInterval(()=>{if(!paused&&!document.hidden){frame++;draw()}},250);
