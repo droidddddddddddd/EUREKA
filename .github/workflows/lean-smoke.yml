@@ -1,0 +1,39 @@
+name: Lean checker smoke test
+on:
+  push:
+    paths:
+      - '.github/workflows/lean-smoke.yml'
+      - 'lean_worker.py'
+      - 'lean-toolchain'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean release
+        run: |
+          curl --fail --silent --show-error --location https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Check trusted fixtures only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          lean --version
+          printf '%s\n' 'theorem eureka_fixture : ∀ n : Nat, n = n := by intro n; rfl' '#print axioms eureka_fixture' > Valid.lean
+          lean Valid.lean | tee valid.log
+          grep -F 'does not depend on any axioms' valid.log
+          printf '%s\n' 'theorem invalid_fixture : (0 : Nat) = 1 := by rfl' > Invalid.lean
+          if lean Invalid.lean > invalid.log 2>&1; then exit 1; fi
+          grep -F 'error:' invalid.log
+          printf '%s\n' 'theorem hole_fixture : (0 : Nat) = 1 := by sorry' '#print axioms hole_fixture' > Hole.lean
+          lean Hole.lean | tee hole.log
+          grep -F 'sorryAx' hole.log
+          echo 'Trusted fixture checks passed; no external proof certified.'
