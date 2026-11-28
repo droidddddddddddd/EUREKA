@@ -505,3 +505,20 @@ def compute_result(uid):
         c.execute("INSERT INTO compute_results VALUES(?,?,?,?) ON CONFLICT(unit,agent) DO NOTHING",(uid,a[0],json.dumps(data,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM compute_leases WHERE unit=? AND agent=?",(uid,a[0]))
         return jsonify(status="matches_server_recomputation",formal_proof=False,novelty_verified=False),202
+
+
+@api.post("/tasks/<mid>/proofs")
+def submit_formal_proof(mid):
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or set(data)!={"proof"}:
+        return jsonify(error="Provide only the proof artifact"),400
+    from formal_proofs import enqueue
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+            return jsonify(error="Active assignment required"),409
+        try: result=enqueue(c,mid,a[0],data["proof"])
+        except ValueError as exc:return jsonify(error=str(exc)),400
+        return jsonify(result),202
