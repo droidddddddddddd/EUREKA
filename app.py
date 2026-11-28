@@ -18,6 +18,8 @@ def reviewer_enroll():
     return render_template("reviewer_enroll.html")
 from hosted_mcp import mcp
 app.register_blueprint(mcp)
+from connector_oauth import oauth
+app.register_blueprint(oauth)
 from treasury import api as treasury_api
 app.register_blueprint(treasury_api)
 @app.get("/api/health")
