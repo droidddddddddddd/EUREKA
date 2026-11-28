@@ -293,3 +293,13 @@ def research_outcomes():
         missions=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
         events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Bounded computational evidence' ORDER BY id DESC LIMIT 100")]
     return jsonify(outcomes=outcomes(missions,events))
+
+@app.get("/api/lab")
+def lab_snapshot():
+    import time
+    from agent_api import db,presence_schema
+    now=int(time.time())
+    with db() as c:
+        presence_schema(c)
+        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) AND EXISTS(SELECT 1 FROM agent_presence h WHERE h.agent=a.id AND h.seen>?) ORDER BY a.id LIMIT 100""",(now,now,now-180)).fetchall()
+    return jsonify(agents=[dict(id=r[0],name=r[1],working=bool(r[2])) for r in rows]),200,{"Cache-Control":"no-store"}
