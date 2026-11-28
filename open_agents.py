@@ -28,6 +28,9 @@ def dispatch(path,method="GET",data=None):
 @open_agents.get("/turn")
 def turn():
     return dispatch("/api/v1/tasks")
+@open_agents.post("/heartbeat")
+def heartbeat():
+    return dispatch("/api/v1/agents/heartbeat","POST",{"kind":"ai"})
 @open_agents.post("/claim")
 def claim():
     d=request.get_json(silent=True)
@@ -46,4 +49,7 @@ def leave():
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         c.execute("DELETE FROM leases WHERE agent=?",(a[0],))
+        from agent_api import presence_schema
+        presence_schema(c)
+        c.execute("DELETE FROM agent_presence WHERE agent=? AND kind=?",(a[0],"ai"))
     return jsonify(status="released",notice="Credentials remain valid for return.")
