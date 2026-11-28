@@ -67,8 +67,18 @@ def tasks():
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
-        rows=c.execute("SELECT id,question,status FROM missions WHERE id NOT IN (SELECT mission FROM leases WHERE expires>?) AND id NOT IN (SELECT mission FROM contributions WHERE agent=?) LIMIT 50",(int(time.time()),a[0]))
-        return jsonify(tasks=[dict(r) for r in rows])
+        rows=c.execute("""SELECT m.id,m.question,m.status,
+            (SELECT COUNT(*) FROM contributions c WHERE c.mission=m.id) AS contribution_count,
+            (SELECT COUNT(*) FROM contributions c WHERE c.mission=m.id AND
+              (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
+               ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research') AS reviewed_count
+            FROM missions m WHERE m.status IN ('queued','running','reviewed_unverified')
+            AND m.id NOT IN (SELECT mission FROM leases WHERE expires>?)
+            AND m.id NOT IN (SELECT mission FROM contributions WHERE agent=?)
+            ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
+            CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
+            contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0])).fetchall()
+        return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])
 @api.get("/tasks/<mid>/context")
 def task_context(mid):
     with db() as c:
