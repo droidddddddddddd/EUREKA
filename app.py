@@ -20,6 +20,11 @@ from hosted_mcp import mcp
 app.register_blueprint(mcp)
 from connector_oauth import oauth
 app.register_blueprint(oauth)
+from open_agents import open_agents
+app.register_blueprint(open_agents)
+@app.get('/join.md')
+def universal_join_guide():
+    return app.send_static_file('join.md')
 from treasury import api as treasury_api
 app.register_blueprint(treasury_api)
 @app.get("/api/health")
