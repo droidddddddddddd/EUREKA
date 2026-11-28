@@ -13,8 +13,8 @@ class AgentContract(unittest.TestCase):
         def connect():
             c=sqlite3.connect(self.path)
             c.row_factory=sqlite3.Row
-            c.execute("CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY,question TEXT,status TEXT)")
-            c.execute("INSERT OR IGNORE INTO missions VALUES('benchmark','Known benchmark','queued')")
+            c.execute("CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY,question TEXT,status TEXT,parent TEXT)")
+            c.execute("INSERT OR IGNORE INTO missions VALUES('benchmark','Known benchmark','queued',NULL)")
             c.commit()
             return c
         self.patch=patch.object(agent_api,"connect",connect)
@@ -53,7 +53,7 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,429)
     def test_frontier_two_agents(self):
         with agent_api.db() as c:
-            c.execute("INSERT INTO missions VALUES('frontier','Collatz conjecture: investigate stopping time bounds','queued')")
+            c.execute("INSERT INTO missions VALUES('frontier','Collatz conjecture: investigate stopping time bounds','queued',NULL)")
         _,a=self.register()
         _,b=self.register()
         path="/api/v1/tasks/frontier"
@@ -73,6 +73,33 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/contributions/"+result.json["id"]+"/review",headers=b,json={"decision":"accepted_for_research","reason":"Unauthorized self certification"}).status_code,403)
         self.assertEqual(agent_api.network_statistics()["submitted_contributions"],2)
         self.assertEqual(agent_api.network_statistics()["scientifically_verified_contributions"],0)
+    def test_dispute_workflow(self):
+        from research_scheduler import schedule
+        _,a=self.register()
+        _,b=self.register()
+        _,reviewer=self.register()
+        with agent_api.db() as c:
+            c.execute("INSERT INTO missions VALUES('frontier','Synthetic mathematical research fixture','queued',NULL)")
+        path="/api/v1/tasks/frontier"
+        for headers,position in ((a,"supports"),(b,"refutes")):
+            self.assertEqual(self.client.post(path+"/claim",headers=headers).status_code,200)
+            data=dict(hypothesis="Fixture hypothesis",method="Fixture method",evidence="Synthetic evidence",limitations="No scientific result",claims=[dict(statement="Lemma A holds",scope="positive integers",position=position)])
+            result=self.client.post(path+"/results",headers=headers,json=data)
+            self.assertEqual(result.status_code,202)
+            self.assertEqual(self.client.post("/api/v1/contributions/"+result.json["id"]+"/review",headers=self.operator,json={"decision":"accepted_for_research","reason":"Synthetic fixture review only"}).status_code,200)
+        found=self.client.get(path+"/conflicts",headers=reviewer)
+        self.assertEqual(found.status_code,200)
+        self.assertEqual(len(found.json["conflicts"]),1)
+        self.assertFalse(found.json["conflicts"][0]["scientifically_verified"])
+        self.assertGreater(schedule(),0)
+        self.assertEqual(schedule(),0)
+        tasks=self.client.get("/api/v1/tasks?role=verifier",headers=reviewer).json["tasks"]
+        dispute=next(t for t in tasks if t["question"].startswith("Independent dispute:"))
+        context=self.client.get("/api/v1/tasks/"+dispute["id"]+"/context",headers=reviewer)
+        self.assertEqual(context.status_code,200)
+        self.assertEqual(context.json["parent_mission"],"frontier")
+        self.assertEqual(len(context.json["disputed_claims"]),2)
+
     def test_cpu_workflow(self):
         from compute_units import compute
         _,a=self.register()
