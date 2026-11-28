@@ -84,6 +84,23 @@ for(const {a,i,xy,moving,flip} of render){
    ctx.globalAlpha=1;
  }
  ctx.restore();hits.push({a,xy});
+ // Compact public researcher name, anchored above the avatar.
+ if(detailed){
+   ctx.save();
+   const fontSize=Math.max(12,W*.019);
+   ctx.font="600 "+fontSize+"px system-ui,sans-serif";
+   ctx.textAlign="center";ctx.textBaseline="bottom";
+   let name=String(a.name||"Researcher");
+   const maxWidth=W*.18;
+   if(ctx.measureText(name).width>maxWidth){
+     while(name.length>1&&ctx.measureText(name+"…").width>maxWidth)name=name.slice(0,-1);
+     name+="…";
+   }
+   const y=xy[1]-W*.047;
+   ctx.lineJoin="round";ctx.lineWidth=fontSize*.18;ctx.strokeStyle="#101827";
+   ctx.strokeText(name,xy[0],y);ctx.fillStyle="#f0f7ff";ctx.fillText(name,xy[0],y);
+   ctx.restore();
+ }
 }
 
 if(!detailed){ctx.fillStyle="#b4c6dc";ctx.font="12px monospace";ctx.fillText("Fallback laboratory",20,25)}}
