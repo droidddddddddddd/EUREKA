@@ -575,3 +575,12 @@ def submit_subtask_review(pid):
         c.execute("BEGIN IMMEDIATE")
         try:return jsonify(review(c,pid,a[0],d["decision"],d["reason"])),201
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@api.get("/tasks/<mid>/proofs")
+def formal_proof_status(mid):
+    from formal_checker import mission_status
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        return jsonify(artifacts=mission_status(c,mid),notice="Checker reports require independent audit; no formal verification or novelty is established.")
