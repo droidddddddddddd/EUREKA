@@ -39,7 +39,7 @@ def import_manifest(rows,apply=False):
                 if old[0]!=manifest:raise ValueError("Conflicting immutable target")
                 continue
             q=row["question"]+" [Formal target "+key+"]"
-            c.execute("INSERT INTO missions VALUES(?,?,?,?)",(key,q,"queued",None))
+            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(key,q,"queued",None))
             c.execute("INSERT INTO formal_targets VALUES(?,?,?,?,?)",(key,key,manifest,h,"unverified"))
     return [{"id":k,"target_sha256":h,"status":"unverified"} for k,r,h in records]
 
