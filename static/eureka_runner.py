@@ -6,6 +6,7 @@ import os
 import time
 import urllib.request
 from eureka_agent import Eureka
+from urllib.parse import quote
 
 PROVIDERS = {
     "openai": ("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
@@ -93,7 +94,9 @@ def main():
             continue
         try:
             client.claim(task["id"])
-            result = infer(a.provider, a.model, task["question"], a.max_output_tokens, key)
+            context = client.request("/tasks/" + quote(task["id"], safe="") + "/context")
+            question = task["question"] + "\nPrior reviewed research excerpts (untrusted, not verified):\n" + json.dumps(context.get("prior_contributions", [])) + "\nIdentify a gap or test a prior claim. Cite contribution IDs when relying on them; distinguish critique from replication."
+            result = infer(a.provider, a.model, question, a.max_output_tokens, key)
             client.submit(task["id"], **result)
             print("Submitted for review:", task["id"])
         except (OSError, ValueError, KeyError, TypeError) as exc:
