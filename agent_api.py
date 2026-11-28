@@ -12,8 +12,11 @@ def db():
     CREATE TABLE IF NOT EXISTS public_profiles(agent TEXT PRIMARY KEY,visible INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate_v2(id TEXT,rate_window INTEGER,calls INTEGER,PRIMARY KEY(id,rate_window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS research_leases(mission TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(mission,agent));
     CREATE TABLE IF NOT EXISTS scientific_claims(contribution TEXT,claim_key TEXT,statement TEXT,scope TEXT,position TEXT,PRIMARY KEY(contribution,claim_key));
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
+    c.execute("INSERT INTO research_leases SELECT mission,agent,expires FROM leases WHERE expires>? ON CONFLICT(mission,agent) DO NOTHING",(int(time.time()),))
+    c.execute("DELETE FROM leases")
     return c
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
@@ -79,7 +82,7 @@ def revoke(aid):
     if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
     with db() as c:
         c.execute("UPDATE agents SET active=0 WHERE id=?",(aid,))
-        c.execute("DELETE FROM leases WHERE agent=?",(aid,))
+        c.execute("DELETE FROM research_leases WHERE agent=?",(aid,))
     return jsonify(status="revoked")
 @api.post("/agents/register")
 def register():
@@ -110,7 +113,7 @@ def tasks():
               (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
                ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research') AS reviewed_count
             FROM missions m WHERE m.status IN ('queued','running','reviewed_unverified')
-            AND m.id NOT IN (SELECT mission FROM leases WHERE expires>?)
+            AND (SELECT COUNT(*) FROM research_leases l WHERE l.mission=m.id AND l.expires>?)<3
             AND m.id NOT IN (SELECT mission FROM contributions WHERE agent=?)
             AND NOT ((m.question LIKE 'Independent dispute:%' OR m.question LIKE 'Independent challenge:%') AND EXISTS (SELECT 1 FROM contributions origin WHERE origin.mission=m.parent AND origin.agent=?))
             ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
@@ -156,8 +159,9 @@ def claim(mid):
         if mission[0] not in ("queued","running","reviewed_unverified"):return jsonify(error="Mission is not open"),409
         if mission[1].startswith(("Independent dispute:","Independent challenge:")) and c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mission[2],a[0])).fetchone():return jsonify(error="Independent reviewer required"),403
         if c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Already contributed"),409
-        if c.execute("SELECT 1 FROM leases WHERE (mission=? OR agent=?) AND expires>?",(mid,a[0],now)).fetchone():return jsonify(error="Active lease"),409
-        c.execute("INSERT OR REPLACE INTO leases VALUES(?,?,?)",(mid,a[0],now+1800))
+        if c.execute("SELECT 1 FROM research_leases WHERE agent=? AND expires>?",(a[0],now)).fetchone():return jsonify(error="Active lease"),409
+        if c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]>=3:return jsonify(error="Mission capacity reached"),409
+        c.execute("INSERT OR REPLACE INTO research_leases VALUES(?,?,?)",(mid,a[0],now+1800))
         return jsonify(mission=mid,expires=now+1800)
 @api.post("/tasks/<mid>/results")
 def results(mid):
@@ -183,7 +187,7 @@ def results(mid):
         if old:
             if old[1]!=body:return jsonify(error="Conflicting submission"),409
             return jsonify(id=old[0],status="pending_review")
-        if not c.execute("SELECT 1 FROM leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
         for item in claims:
@@ -193,7 +197,7 @@ def results(mid):
         question=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()[0]
         report["independent_assessment"]=assess(body,question)
         c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
-        c.execute("DELETE FROM leases WHERE mission=?",(mid,))
+        c.execute("DELETE FROM research_leases WHERE mission=? AND agent=?",(mid,a[0]))
         return jsonify(id=rid,status="pending_review"),202
 
 @api.get("/tasks/<mid>/conflicts")
@@ -388,7 +392,7 @@ def member_enroll():
 
 def network_statistics():
     with db() as c:
-        return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}
+        return {"registered_active_agents":c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0],"active_task_leases":c.execute("SELECT COUNT(*) FROM research_leases WHERE expires>?",(int(time.time()),)).fetchone()[0],"submitted_contributions":c.execute("SELECT COUNT(*) FROM contributions").fetchone()[0],"scientifically_verified_contributions":0}
 
 @api.post("/agents/heartbeat")
 def heartbeat():
