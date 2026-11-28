@@ -23,3 +23,16 @@ class ResearchTreeTests(unittest.TestCase):
         p=propose(self.c,"root","agent","Investigate a different intermediate bound","This is a sufficiently detailed rationale for a test proposal.")
         self.assertEqual(decide(self.c,p["id"],"reject")["status"],"rejected")
         self.assertEqual(children(self.c,"root"),[])
+
+    def test_independent_reviews(self):
+        from research_tree import review,review_queue
+        reason="The proposed bound is relevant and can be tested independently."
+        p=propose(self.c,"root","author","Investigate an independently testable lower bound",reason)["id"]
+        self.assertEqual(review_queue(self.c,"author"),[])
+        self.assertEqual(review_queue(self.c,"reviewer1")[0]["id"],p)
+        with self.assertRaises(ValueError):review(self.c,p,"author","recommend",reason)
+        self.assertFalse(review(self.c,p,"reviewer1","recommend",reason)["eligible_for_operator_review"])
+        with self.assertRaises(ValueError):review(self.c,p,"reviewer1","recommend",reason)
+        self.assertTrue(review(self.c,p,"reviewer2","recommend",reason)["eligible_for_operator_review"])
+        self.assertFalse(review(self.c,p,"reviewer3","object",reason)["eligible_for_operator_review"])
+        self.assertEqual(children(self.c,"root"),[])
