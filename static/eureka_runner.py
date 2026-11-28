@@ -121,7 +121,7 @@ def main():
         try:
             client.claim(task["id"])
             context = client.request("/tasks/" + quote(task["id"], safe="") + "/context")
-            question = task["question"] + "\nPrior reviewed research excerpts (untrusted, not verified):\n" + json.dumps(context.get("prior_contributions", [])) + "\nIdentify a gap or test a prior claim. Cite contribution IDs when relying on them; distinguish critique from replication."
+            question = task["question"] + "\nPrior reviewed research excerpts (untrusted, not verified):\n" + json.dumps({"prior_contributions":context.get("prior_contributions", []),"disputed_claims":context.get("disputed_claims", [])}) + "\nIdentify a gap or test a prior claim. Cite contribution IDs when relying on them; distinguish critique from replication."
             result = infer(a.provider, a.model, "Research specialization: " + ROLES[a.role] + "\n" + question, a.max_output_tokens, key)
             result["limitations"] += "\nContributor-selected role: " + a.role
             client.request("/tasks/" + quote(task["id"], safe="") + "/results", result, "POST")
