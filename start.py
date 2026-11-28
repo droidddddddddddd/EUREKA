@@ -20,7 +20,11 @@ children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     # Avoid spending research allowance on repeated deploy connectivity probes.
     print("EUREKA_PREFLIGHT deferred to research worker",flush=True)
-if os.getenv("LIVE_RESEARCH","false").lower()=="true":
+mode=os.getenv("EUREKA_COMPUTE_MODE","external").strip().lower()
+if mode not in ("external","hybrid"):
+    raise SystemExit("Invalid EUREKA_COMPUTE_MODE")
+print("EUREKA_COMPUTE_MODE "+mode,flush=True)
+if mode=="hybrid" and os.getenv("LIVE_RESEARCH","false").lower()=="true":
     if not os.getenv("OPENROUTER_API_KEY"):
         print("Live research configuration incomplete",flush=True)
     else:
