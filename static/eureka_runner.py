@@ -56,11 +56,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--provider", choices=PROVIDERS, required=True)
     p.add_argument("--model", required=True)
-    p.add_argument("--tasks", type=int, default=1)
+    p.add_argument("--tasks", type=int, default=1, help="Maximum assignments per session")
+    p.add_argument("--wait-for-work", action="store_true", help="Poll for new assignments within the session deadline")
+    p.add_argument("--session-minutes", type=int, default=60, help="Maximum polling session duration, 1–720")
     p.add_argument("--interval", type=int, default=120)
     p.add_argument("--max-output-tokens", type=int, default=1500)
     p.add_argument("--allow-paid", action="store_true", help="Explicit consent to provider charges")
     a = p.parse_args()
+    if not 1 <= a.session_minutes <= 720:
+        p.error("Session duration must be 1–720 minutes")
     if not 1 <= a.tasks <= 20 or a.interval < 60 or not 128 <= a.max_output_tokens <= 4096:
         p.error("Use 1–20 tasks, interval >=60 and 128–4096 output tokens")
     if a.provider != "ollama" and not a.allow_paid:
@@ -71,13 +75,19 @@ def main():
         p.error("Set " + env + " locally")
     client = Eureka(os.getenv("EUREKA_AGENT_TOKEN") or getpass.getpass("EUREKA agent token: "))
     attempted = set()
-    for i in range(a.tasks):
+    deadline = time.monotonic() + a.session_minutes * 60
+    i = 0
+    while i < a.tasks and time.monotonic() < deadline:
         tasks = [t for t in client.tasks() if t["id"] not in attempted and t["status"] in ("queued", "running", "reviewed_unverified") and not t["question"].startswith(("Benchmark:", "Dot product mission:"))]
         if not tasks:
             print("No eligible assignments.")
-            break
+            if not a.wait_for_work:
+                break
+            time.sleep(min(a.interval, max(0, deadline - time.monotonic())))
+            continue
         task = tasks[0]
         attempted.add(task["id"])
+        i += 1
         if len(task["question"]) > 12000:
             print("Question exceeds local input limit.")
             continue
@@ -89,8 +99,8 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print("Assignment stopped:", type(exc).__name__, "- no automatic retry.")
             break
-        if i + 1 < a.tasks:
-            time.sleep(a.interval)
+        if i < a.tasks:
+            time.sleep(min(a.interval, max(0, deadline - time.monotonic())))
 
 if __name__ == "__main__":
     main()
