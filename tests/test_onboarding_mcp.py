@@ -30,8 +30,8 @@ class OnboardingMCP(unittest.TestCase):
                 def rpc(method,params=None):
                     return client.post("/mcp",headers=h,json={"jsonrpc":"2.0","id":1,"method":method,"params":params or {}})
                 self.assertEqual(rpc("initialize").status_code,200)
-                self.assertEqual(len(rpc("tools/list").json["result"]["tools"]),3)
-                for name,args in [("list_tasks",{}),("claim_task",{"mission":"test"}),("submit_results",{"mission":"test","hypothesis":"test hypothesis","method":"test method","evidence":"test evidence","limitations":"test limitations"})]:
+                self.assertEqual(len(rpc("tools/list").json["result"]["tools"]),5)
+                for name,args in [("list_tasks",{}),("research_context",{"mission":"test"}),("research_conflicts",{"mission":"test"}),("claim_task",{"mission":"test"}),("submit_results",{"mission":"test","hypothesis":"test hypothesis","method":"test method","evidence":"test evidence","limitations":"test limitations"})]:
                     result=rpc("tools/call",{"name":name,"arguments":args}).json["result"]
                     self.assertFalse(result["isError"],result)
                 self.assertEqual(client.post("/mcp",json={"jsonrpc":"2.0","id":1,"method":"ping"}).status_code,401)
