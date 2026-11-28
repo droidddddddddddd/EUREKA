@@ -13,6 +13,14 @@ def validate(row):
     if not 10<=len(row["question"])<=1600: raise ValueError("Invalid question")
     return dict(row)
 
+def schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS formal_targets(id TEXT PRIMARY KEY,mission TEXT UNIQUE,manifest TEXT,target_sha256 TEXT,status TEXT)")
+
+def mission_target(c,mid):
+    row=c.execute("SELECT manifest,target_sha256 FROM formal_targets WHERE mission=?",(mid,)).fetchone()
+    if not row:return None
+    return {"source":json.loads(row[0]),"target_sha256":row[1],"formal_proof_verified":False,"novelty_verified":False}
+
 def import_manifest(rows,apply=False):
     if not isinstance(rows,list) or not 1<=len(rows)<=25: raise ValueError("Batch must contain 1 to 25 targets")
     records=[]
@@ -22,7 +30,7 @@ def import_manifest(rows,apply=False):
         records.append((key,row,hashlib.sha256(row["target"].encode()).hexdigest()))
     if not apply:return [{"id":k,"target_sha256":h,"question":r["question"]} for k,r,h in records]
     with connect() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS formal_targets(id TEXT PRIMARY KEY,mission TEXT UNIQUE,manifest TEXT,target_sha256 TEXT,status TEXT)")
+        schema(c)
         c.execute("BEGIN IMMEDIATE")
         for key,row,h in records:
             old=c.execute("SELECT manifest FROM formal_targets WHERE id=?",(key,)).fetchone()
