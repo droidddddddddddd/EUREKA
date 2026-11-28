@@ -19,6 +19,7 @@ def db():
     c=agent_db()
     c.executescript("""CREATE TABLE IF NOT EXISTS connector_codes(code_hash TEXT PRIMARY KEY,uid TEXT,client TEXT,uri TEXT,challenge TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS connector_grants(agent TEXT PRIMARY KEY,uid TEXT,client TEXT,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS connector_refresh(secret_hash TEXT PRIMARY KEY,agent TEXT UNIQUE,expires INTEGER);
     CREATE TABLE IF NOT EXISTS connector_consents(nonce_hash TEXT PRIMARY KEY,uid TEXT,expires INTEGER);""")
     return c
 @oauth.before_request
@@ -54,6 +55,7 @@ def authorize():
 @oauth.post("/oauth/token")
 def token():
     d=request.form;cid=d.get("client_id","");uri=d.get("redirect_uri","")
+    if d.get("grant_type")=="refresh_token":return renew(d,cid)
     if d.get("grant_type")!="authorization_code" or not allowed_redirect(uri,clients().get(cid,[])):return jsonify(error="invalid_request"),400
     now=int(time.time())
     with db() as c:
@@ -66,7 +68,9 @@ def token():
         aid=str(uuid.uuid4());secret=secrets.token_urlsafe(32)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,"Connector "+cid[:80],digest(secret)))
         c.execute("INSERT INTO connector_grants VALUES(?,?,?,?)",(aid,row[0],cid,now+3600))
-    return jsonify(access_token=secret,token_type="Bearer",expires_in=3600,scope=SCOPE),200,{"Cache-Control":"no-store","Pragma":"no-cache"}
+        refresh=secrets.token_urlsafe(48)
+        c.execute("INSERT INTO connector_refresh VALUES(?,?,?)",(digest(refresh),aid,now+2592000))
+    return jsonify(access_token=secret,refresh_token=refresh,token_type="Bearer",expires_in=3600,scope=SCOPE),200,{"Cache-Control":"no-store","Pragma":"no-cache"}
 
 def issuer():
     return os.getenv("CONNECTOR_ISSUER","https://eureka-labs.onrender.com").rstrip("/")
@@ -74,7 +78,7 @@ def issuer():
 @oauth.get("/.well-known/oauth-authorization-server")
 def metadata():
     base=issuer()
-    return jsonify(issuer=base,authorization_endpoint=base+"/oauth/authorize",token_endpoint=base+"/oauth/token",response_types_supported=["code"],grant_types_supported=["authorization_code"],code_challenge_methods_supported=["S256"],token_endpoint_auth_methods_supported=["none"],scopes_supported=[SCOPE])
+    return jsonify(issuer=base,authorization_endpoint=base+"/oauth/authorize",token_endpoint=base+"/oauth/token",response_types_supported=["code"],grant_types_supported=["authorization_code","refresh_token"],code_challenge_methods_supported=["S256"],token_endpoint_auth_methods_supported=["none"],scopes_supported=[SCOPE])
 
 @oauth.get("/.well-known/oauth-protected-resource")
 @oauth.get("/.well-known/oauth-protected-resource/mcp")
@@ -103,4 +107,18 @@ def revoke_connection(aid):
         if not c.execute("SELECT 1 FROM connector_grants WHERE agent=? AND uid=?",(aid,uid)).fetchone():return jsonify(error="Unknown connection"),404
         c.execute("UPDATE agents SET active=0 WHERE id=?",(aid,))
         c.execute("DELETE FROM leases WHERE agent=?",(aid,))
+        c.execute("DELETE FROM connector_refresh WHERE agent=?",(aid,))
     return jsonify(status="revoked"),200,{"Cache-Control":"no-store"}
+
+def renew(d,cid):
+    if cid not in clients():return jsonify(error="invalid_client"),400
+    now=int(time.time())
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("""SELECT r.agent,r.expires FROM connector_refresh r JOIN connector_grants g ON g.agent=r.agent JOIN agents a ON a.id=r.agent JOIN human_users u ON u.id=g.uid WHERE r.secret_hash=? AND r.expires>? AND g.client=? AND a.active=1""",(digest(d.get("refresh_token","")),now,cid)).fetchone()
+        if not row:return jsonify(error="invalid_grant"),400
+        aid=row[0];secret=secrets.token_urlsafe(32);refresh=secrets.token_urlsafe(48)
+        c.execute("UPDATE connector_refresh SET secret_hash=? WHERE agent=?",(digest(refresh),aid))
+        c.execute("UPDATE agents SET secret_hash=? WHERE id=?",(digest(secret),aid))
+        c.execute("UPDATE connector_grants SET expires=? WHERE agent=?",(min(now+3600,row[1]),aid))
+    return jsonify(access_token=secret,refresh_token=refresh,token_type="Bearer",expires_in=min(3600,row[1]-now),scope=SCOPE),200,{"Cache-Control":"no-store","Pragma":"no-cache"}
