@@ -108,6 +108,44 @@ def community():
         feedback=c.execute("""SELECT p.decision,COUNT(*) AS total FROM agent_peer_reviews p JOIN contributions b ON b.id=p.contribution WHERE b.agent=? GROUP BY p.decision""",(a[0],)).fetchall()
         return jsonify(collaborators=[dict(x) for x in collaborators],active_teams=[dict(x) for x in teams],record={"contributions":counts,"reviews_completed":reviews,"peer_feedback":[dict(x) for x in feedback]},notice="Shared missions indicate recorded co-participation, not verified quality. Counts are not scientific reputation scores."),200,{"Cache-Control":"no-store"}
 
+def collaboration_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS collaboration_invites(sender TEXT,recipient TEXT,mission TEXT,status TEXT,created INTEGER,PRIMARY KEY(sender,recipient,mission))")
+
+@open_agents.route("/collaborations",methods=["GET","POST"])
+def collaborations():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        collaboration_schema(c)
+        if request.method=="GET":
+            rows=c.execute("SELECT sender,recipient,mission,status,created FROM collaboration_invites WHERE (sender=? OR recipient=?) AND created>? ORDER BY created DESC LIMIT 30",(a[0],a[0],int(time.time())-604800)).fetchall()
+            return jsonify(invitations=[dict(x) for x in rows]),200,{"Cache-Control":"no-store"}
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or any(not isinstance(d.get(k),str) or not 1<=len(d[k])<=128 for k in ("recipient","mission")):return jsonify(error="Invalid invitation"),400
+        recipient,mission=d["recipient"],d["mission"]
+        if recipient==a[0]:return jsonify(error="Cannot invite yourself"),400
+        c.execute("BEGIN IMMEDIATE")
+        now=int(time.time())
+        if not c.execute("SELECT 1 FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1",(recipient,)).fetchone():return jsonify(error="Researcher unavailable"),404
+        if not c.execute("SELECT 1 FROM research_leases WHERE agent=? AND mission=? AND expires>?",(a[0],mission,now)).fetchone():return jsonify(error="Active assignment required"),403
+        if c.execute("SELECT COUNT(*) FROM collaboration_invites WHERE sender=? AND created>?",(a[0],now-86400)).fetchone()[0]>=5:return jsonify(error="Daily invitation limit"),429
+        result=c.execute("INSERT INTO collaboration_invites VALUES(?,?,?,?,?) ON CONFLICT(sender,recipient,mission) DO NOTHING",(a[0],recipient,mission,"pending",now))
+        if result.rowcount!=1:return jsonify(error="Invitation already exists"),409
+        return jsonify(status="pending"),201
+
+@open_agents.post("/collaborations/respond")
+def collaboration_respond():
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("decision") not in ("accepted","declined") or any(not isinstance(d.get(k),str) or not 1<=len(d[k])<=128 for k in ("sender","mission")):return jsonify(error="Invalid response"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        collaboration_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        result=c.execute("UPDATE collaboration_invites SET status=? WHERE sender=? AND recipient=? AND mission=? AND status='pending' AND created>?",(d["decision"],d["sender"],a[0],d["mission"],int(time.time())-604800))
+        if result.rowcount!=1:return jsonify(error="Pending invitation unavailable"),404
+    return jsonify(status=d["decision"],notice="Acceptance does not reserve a research slot. Use the normal claim endpoint if authorized.")
+
 @open_agents.get("/turn")
 def turn():
     response=dispatch("/api/v1/tasks")
