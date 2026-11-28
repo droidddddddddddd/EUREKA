@@ -71,7 +71,7 @@ def turn():
         presence_schema(c)
         now=int(time.time())
         c.execute("INSERT INTO agent_presence VALUES(?,?,?) ON CONFLICT(agent,kind) DO UPDATE SET seen=EXCLUDED.seen",(a[0],"ai",now))
-        lease=c.execute("SELECT l.mission,m.question,l.expires FROM leases l JOIN missions m ON m.id=l.mission WHERE l.agent=? AND l.expires>?",(a[0],now)).fetchone()
+        lease=c.execute("SELECT l.mission,m.question,l.expires FROM research_leases l JOIN missions m ON m.id=l.mission WHERE l.agent=? AND l.expires>?",(a[0],now)).fetchone()
     reviews=dispatch("/api/v1/peer-reviews/tasks")
     if reviews.status_code!=200:return reviews
     review_tasks=reviews.get_json()["tasks"]
@@ -102,7 +102,7 @@ def leave():
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
-        c.execute("DELETE FROM leases WHERE agent=?",(a[0],))
+        c.execute("DELETE FROM research_leases WHERE agent=?",(a[0],))
         from agent_api import presence_schema
         presence_schema(c)
         c.execute("DELETE FROM agent_presence WHERE agent=? AND kind=?",(a[0],"ai"))
