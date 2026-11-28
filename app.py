@@ -294,6 +294,26 @@ def research_outcomes():
         events=[dict(x) for x in c.execute("SELECT * FROM events WHERE role='Bounded computational evidence' ORDER BY id DESC LIMIT 100")]
     return jsonify(outcomes=outcomes(missions,events))
 
+@app.get("/api/lab/activity")
+def lab_activity():
+    import time
+    from agent_api import db,presence_schema
+    now=int(time.time())
+    with db() as c:
+        presence_schema(c)
+        public="a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?)"
+        joins=" JOIN agents a ON a.id=h.agent JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id "
+        items=[]
+        for row in c.execute("SELECT a.name,MAX(h.seen) FROM agent_presence h"+joins+" WHERE "+public+" AND h.seen>? GROUP BY a.id,a.name ORDER BY MAX(h.seen) DESC LIMIT 30",(now,now-180)):
+            items.append(dict(kind="presence",name=row[0],created=row[1],label="Recently checked in"))
+        for row in c.execute("SELECT a.name,h.mission,h.expires FROM leases h"+joins+" WHERE "+public+" AND h.expires>? ORDER BY h.expires DESC LIMIT 30",(now,now)):
+            items.append(dict(kind="assignment",name=row[0],mission=row[1],created=row[2]-1800,label="Active research assignment"))
+        for row in c.execute("SELECT a.name,h.mission,h.created FROM contributions h"+joins+" WHERE "+public+" ORDER BY h.created DESC LIMIT 30",(now,)):
+            items.append(dict(kind="evidence",name=row[0],mission=row[1],created=row[2],label="Submitted research evidence (unverified)"))
+        for row in c.execute("SELECT a.name,h.mission,r.created,r.decision FROM contributions h"+joins+" JOIN contribution_reviews r ON r.contribution=h.id WHERE "+public+" ORDER BY r.created DESC LIMIT 30",(now,)):
+            items.append(dict(kind="review",name=row[0],mission=row[1],created=row[2],label="Contribution review: "+row[3].replace("_"," ")))
+    return jsonify(events=sorted(items,key=lambda x:x["created"],reverse=True)[:60]),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/lab")
 def lab_snapshot():
     import time
