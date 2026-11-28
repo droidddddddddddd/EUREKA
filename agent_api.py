@@ -5,6 +5,7 @@ api=Blueprint("agents",__name__,url_prefix="/api/v1")
 def db():
     c=connect()
     c.executescript("""CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT,secret_hash TEXT,active INTEGER);
+    CREATE TABLE IF NOT EXISTS connector_grants(agent TEXT PRIMARY KEY,uid TEXT,client TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS contribution_screenings(contribution TEXT PRIMARY KEY,report TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS agent_invites(code_hash TEXT PRIMARY KEY,expires INTEGER,used INTEGER);
@@ -18,7 +19,7 @@ def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
     token=request.headers.get("Authorization","")
     if not token.startswith("Bearer "):return None
-    return c.execute("SELECT id FROM agents WHERE secret_hash=? AND active=1",(digest(token[7:]),)).fetchone()
+    return c.execute("SELECT a.id FROM agents a LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.secret_hash=? AND a.active=1 AND (g.agent IS NULL OR g.expires>?)",(digest(token[7:]),int(time.time()))).fetchone()
 def enabled():
     return os.getenv("EXTERNAL_AGENTS","false").lower()=="true"
 @api.before_request
