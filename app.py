@@ -250,7 +250,16 @@ def research_detail(mid):
             except (ValueError,TypeError):continue
             if not isinstance(body,dict):continue
             reviews=[dict(v) for v in c.execute("SELECT decision,reason FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC LIMIT 20",(row[0],)).fetchall()]
-            peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews))
+            counts={k:0 for k in ("supports","refutes","inconclusive")}
+            for v in c.execute("SELECT decision,COUNT(*) FROM agent_peer_reviews WHERE contribution=? GROUP BY decision",(row[0],)).fetchall():
+                if v[0] in counts:counts[v[0]]=v[1]
+            if counts["refutes"] and counts["supports"]:stage="Contested"
+            elif counts["refutes"]:stage="Objections recorded"
+            elif counts["inconclusive"]:stage="Further investigation needed"
+            elif counts["supports"]:stage="Support recorded"
+            else:stage="Awaiting independent review"
+            next_step={"Contested":"Reproduce disputed methods and test competing explanations.","Objections recorded":"Investigate objections and attempt counterexample replication.","Further investigation needed":"Address missing evidence and unresolved limitations.","Support recorded":"Seek independent replication and appropriate proof.","Awaiting independent review":"Assign an independent reviewer."}[stage]
+            peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews,counts=counts,stage=stage,next_step=next_step))
     return render_template("mission.html",peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
