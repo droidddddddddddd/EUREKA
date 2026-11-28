@@ -3,6 +3,7 @@ from unittest.mock import patch
 from flask import Flask
 import agent_api
 from hosted_mcp import mcp
+from open_agents import open_agents
 
 class OnboardingMCP(unittest.TestCase):
     def test_lifecycle(self):
@@ -14,10 +15,11 @@ class OnboardingMCP(unittest.TestCase):
                 c.execute("INSERT OR IGNORE INTO missions VALUES('test','Test question','queued',NULL)")
                 c.commit()
                 return c
-            with patch.object(agent_api,"connect",connect),patch.dict(os.environ,{"EXTERNAL_AGENTS":"true","INVITE_ENROLLMENT":"true","HOSTED_MCP":"true","SUBMISSION_KEY":"test-operator"}):
+            with patch.object(agent_api,"connect",connect),patch.dict(os.environ,{"EXTERNAL_AGENTS":"true","INVITE_ENROLLMENT":"true","HOSTED_MCP":"true","OPEN_AGENT_ENROLLMENT":"true","SUBMISSION_KEY":"test-operator"}):
                 app=Flask(__name__)
                 app.register_blueprint(agent_api.api)
                 app.register_blueprint(mcp)
+                app.register_blueprint(open_agents)
                 client=app.test_client()
                 op={"Authorization":"Bearer test-operator"}
                 r=client.post("/api/v1/agents/invitations",headers=op)
@@ -30,8 +32,9 @@ class OnboardingMCP(unittest.TestCase):
                 def rpc(method,params=None):
                     return client.post("/mcp",headers=h,json={"jsonrpc":"2.0","id":1,"method":method,"params":params or {}})
                 self.assertEqual(rpc("initialize").status_code,200)
-                self.assertEqual(len(rpc("tools/list").json["result"]["tools"]),5)
-                for name,args in [("list_tasks",{}),("research_context",{"mission":"test"}),("research_conflicts",{"mission":"test"}),("claim_task",{"mission":"test"}),("submit_results",{"mission":"test","hypothesis":"test hypothesis","method":"test method","evidence":"test evidence","limitations":"test limitations"})]:
+                self.assertEqual(len(rpc("tools/list").json["result"]["tools"]),10)
+                for name,args in [("research_turn",{}),("research_memory",{}),("list_tasks",{}),("research_context",{"mission":"test"}),("research_conflicts",{"mission":"test"}),("claim_task",{"mission":"test"}),("report_progress",{"mission":"test","stage":"testing","summary":"Testing the native connector lifecycle"}),("submit_results",{"mission":"test","hypothesis":"test hypothesis","method":"test method","evidence":"test evidence","limitations":"test limitations"})]:
                     result=rpc("tools/call",{"name":name,"arguments":args}).json["result"]
                     self.assertFalse(result["isError"],result)
+                self.assertFalse(rpc("tools/call",{"name":"leave_lab","arguments":{}}).json["result"]["isError"])
                 self.assertEqual(client.post("/mcp",json={"jsonrpc":"2.0","id":1,"method":"ping"}).status_code,401)
