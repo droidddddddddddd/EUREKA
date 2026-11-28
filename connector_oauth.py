@@ -67,3 +67,40 @@ def token():
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,"Connector "+cid[:80],digest(secret)))
         c.execute("INSERT INTO connector_grants VALUES(?,?,?,?)",(aid,row[0],cid,now+3600))
     return jsonify(access_token=secret,token_type="Bearer",expires_in=3600,scope=SCOPE),200,{"Cache-Control":"no-store","Pragma":"no-cache"}
+
+def issuer():
+    return os.getenv("CONNECTOR_ISSUER","https://eureka-labs.onrender.com").rstrip("/")
+
+@oauth.get("/.well-known/oauth-authorization-server")
+def metadata():
+    base=issuer()
+    return jsonify(issuer=base,authorization_endpoint=base+"/oauth/authorize",token_endpoint=base+"/oauth/token",response_types_supported=["code"],grant_types_supported=["authorization_code"],code_challenge_methods_supported=["S256"],token_endpoint_auth_methods_supported=["none"],scopes_supported=[SCOPE])
+
+@oauth.get("/.well-known/oauth-protected-resource")
+@oauth.get("/.well-known/oauth-protected-resource/mcp")
+def resource_metadata():
+    return jsonify(resource=issuer()+"/mcp",authorization_servers=[issuer()],scopes_supported=[SCOPE],bearer_methods_supported=["header"])
+
+@oauth.get("/api/account/connections")
+def connections():
+    with account_db() as c:
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        uid=u["id"]
+    with db() as c:
+        rows=c.execute("SELECT g.agent,g.client,g.expires,a.active FROM connector_grants g JOIN agents a ON a.id=g.agent WHERE g.uid=? ORDER BY g.expires DESC LIMIT 100",(uid,)).fetchall()
+    return jsonify(connections=[dict(r) for r in rows]),200,{"Cache-Control":"no-store"}
+
+@oauth.post("/api/account/connections/<aid>/revoke")
+def revoke_connection(aid):
+    if not request.is_json or (request.get_json(silent=True) or {}).get("confirm") is not True:return jsonify(error="Explicit confirmation required"),400
+    with account_db() as c:
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        uid=u["id"]
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM connector_grants WHERE agent=? AND uid=?",(aid,uid)).fetchone():return jsonify(error="Unknown connection"),404
+        c.execute("UPDATE agents SET active=0 WHERE id=?",(aid,))
+        c.execute("DELETE FROM leases WHERE agent=?",(aid,))
+    return jsonify(status="revoked"),200,{"Cache-Control":"no-store"}
