@@ -1,4 +1,4 @@
-(()=>{const canvas=document.getElementById("lab-canvas"),ctx=canvas.getContext("2d");let agents=[],positions=new Map(),hits=[],paused=matchMedia("(prefers-reduced-motion: reduce)").matches,frame=0;let W=1648,H=928;canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
+(()=>{const canvas=document.getElementById("lab-canvas"),ctx=canvas.getContext("2d");let agents=[],positions=new Map(),routes=new Map(),hits=[],paused=matchMedia("(prefers-reduced-motion: reduce)").matches,frame=0;let W=1648,H=928;canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
 const iso=(x,y,z=0)=>[480+(x-y)*27,105+(x+y)*14-z];
 function poly(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.strokeStyle="#11182c";ctx.stroke()}
 function block(x,y,w,d,h,c="#475575"){poly([iso(x,y),iso(x+w,y),iso(x+w,y,h),iso(x,y,h)],"#27334e");poly([iso(x+w,y),iso(x+w,y+d),iso(x+w,y+d,h),iso(x+w,y,h)],"#202b45");poly([iso(x,y,h),iso(x+w,y,h),iso(x+w,y+d,h),iso(x,y+d,h)],c)}
@@ -36,19 +36,27 @@ const artStations=[[.285,.59],[.79,.54],[.66,.79],[.31,.61],[.76,.56],[.60,.80],
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
 for(let i=1;i<13;i+=2){block(i,.8,1,1,49,"#404d69");let [x,y]=iso(i+.5,1.8,42);for(let j=0;j<6;j++){ctx.fillStyle="#16253c";ctx.fillRect(x-8,y+j*6,16,4);ctx.fillStyle=(frame+j)%9===0?"#a1ef91":"#387c91";ctx.fillRect(x-6,y+j*6+1,3,2)}}
 equipment();for(const [x,y] of stations){block(x,y,1.6,1,17,"#65748c");screen(x+.8,y+.3,20);block(x+.5,y+1.35,.55,.55,7,"#495775")}
-}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id))positions.delete(id);const visible=agents.slice(0,12);const render=[];
+}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id)){positions.delete(id);routes.delete(id);}const visible=agents.slice(0,12);const render=[];
 visible.forEach((a,i)=>{
  const [x,y]=stations[i];
  const working=a.working&&a.stage!=="blocked";
  const target=detailed?(working?artStations[i]:floorPaths[(Math.floor(frame/48)+i)%floorPaths.length]).map((v,j)=>v*(j?H:W)):[x+.8,y+1.1];
- const old=positions.get(a.id)||target;
- // Route via adjacent floor waypoints; workstation approach uses nearest floor node.
+ const old=positions.get(a.id)||(detailed?floorPaths[0].map((v,j)=>v*(j?H:W)):target);
+ // Keep a stable route until the destination changes; avoid nearest-node oscillation.
  let dest=target;
  if(detailed&&!paused){
    const nodes=floorPaths.map(([u,v])=>[u*W,v*H]);
    const nearest=p=>nodes.reduce((best,n,k)=>Math.hypot(n[0]-p[0],n[1]-p[1])<Math.hypot(nodes[best][0]-p[0],nodes[best][1]-p[1])?k:best,0);
-   const from=nearest(old),to=nearest(target);
-   if(from!==to){const n=nodes[from];dest=Math.hypot(n[0]-old[0],n[1]-old[1])>W*.009?n:nodes[from+Math.sign(to-from)];}
+   const key=target.join(",");
+   let route=routes.get(a.id);
+   if(!route||route.key!==key){
+     const from=nearest(old),to=nearest(target),points=[nodes[from]];
+     for(let k=from;k!==to;){k+=Math.sign(to-k);points.push(nodes[k]);}
+     points.push(target);
+     route={key,points};routes.set(a.id,route);
+   }
+   while(route.points.length&&Math.hypot(route.points[0][0]-old[0],route.points[0][1]-old[1])<=W*.003)route.points.shift();
+   dest=route.points[0]||target;
  }
  const dx=dest[0]-old[0],dy=dest[1]-old[1],distance=Math.hypot(dx,dy);
  const speed=detailed?W*.003:0.12;
