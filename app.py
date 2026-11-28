@@ -241,7 +241,17 @@ def research_detail(mid):
                 value=json.loads(event["body"])
                 if isinstance(value,dict):computational_results.append(value)
             except (ValueError,TypeError):pass
-    return render_template("mission.html",parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    from agent_api import db as agent_db, peer_schema
+    peer_evidence=[]
+    with agent_db() as c:
+        peer_schema(c)
+        for row in c.execute("SELECT c.id,c.body,c.created FROM contributions c WHERE c.mission=? AND (SELECT decision FROM contribution_reviews WHERE contribution=c.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research' ORDER BY c.created DESC LIMIT 30",(mid,)).fetchall():
+            try: body=json.loads(row[1])
+            except (ValueError,TypeError):continue
+            if not isinstance(body,dict):continue
+            reviews=[dict(v) for v in c.execute("SELECT decision,reason FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC LIMIT 20",(row[0],)).fetchall()]
+            peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews))
+    return render_template("mission.html",peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
