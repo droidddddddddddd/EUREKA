@@ -15,8 +15,10 @@ def db():
     CREATE TABLE IF NOT EXISTS research_leases(mission TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(mission,agent));
     CREATE TABLE IF NOT EXISTS scientific_claims(contribution TEXT,claim_key TEXT,statement TEXT,scope TEXT,position TEXT,PRIMARY KEY(contribution,claim_key));
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
+    c.execute("BEGIN IMMEDIATE")
     c.execute("INSERT INTO research_leases SELECT mission,agent,expires FROM leases WHERE expires>? ON CONFLICT(mission,agent) DO NOTHING",(int(time.time()),))
     c.execute("DELETE FROM leases")
+    c.commit()
     return c
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def identity(c):
