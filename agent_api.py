@@ -11,6 +11,7 @@ def db():
     CREATE TABLE IF NOT EXISTS public_profiles(agent TEXT PRIMARY KEY,visible INTEGER);
     CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS scientific_claims(contribution TEXT,claim_key TEXT,statement TEXT,scope TEXT,position TEXT,PRIMARY KEY(contribution,claim_key));
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
     return c
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
@@ -123,7 +124,16 @@ def results(mid):
     data=request.get_json(silent=True)
     fields=("hypothesis","method","evidence","limitations")
     if not isinstance(data,dict) or any(not isinstance(data.get(k),str) or not data[k].strip() for k in fields):return jsonify(error="Required fields: "+", ".join(fields)),400
-    body=json.dumps({k:data[k] for k in fields},sort_keys=True)
+    from claim_conflicts import validate
+    raw_claims=data.get("claims",[])
+    if not isinstance(raw_claims,list) or len(raw_claims)>5:return jsonify(error="At most five structured claims allowed"),400
+    try:
+        claims=[validate(item) for item in raw_claims]
+        if len({item["key"] for item in claims})!=len(claims):raise ValueError("Duplicate claim")
+    except ValueError as exc:return jsonify(error=str(exc)),400
+    payload={k:data[k] for k in fields}
+    if claims:payload["claims"]=claims
+    body=json.dumps(payload,sort_keys=True)
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
@@ -135,6 +145,8 @@ def results(mid):
         if not c.execute("SELECT 1 FROM leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
+        for item in claims:
+            c.execute("INSERT INTO scientific_claims VALUES(?,?,?,?,?)",(rid,item["key"],item["statement"],item["scope"],item["position"]))
         report={"schema_valid":True,"distinct_fields":len(set(data[k].strip().lower() for k in fields))==4,"field_lengths":{k:len(data[k].strip()) for k in fields},"scientifically_verified":False,"classification":"requires_independent_review"}
         from assessment import assess
         question=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()[0]
@@ -142,6 +154,24 @@ def results(mid):
         c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM leases WHERE mission=?",(mid,))
         return jsonify(id=rid,status="pending_review"),202
+
+@api.get("/tasks/<mid>/conflicts")
+def task_conflicts(mid):
+    from claim_conflicts import conflicts
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        rows=c.execute("""SELECT s.statement,s.scope,s.position,c.agent FROM scientific_claims s
+            JOIN contributions c ON c.id=s.contribution WHERE c.mission=?
+            AND (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
+            ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
+            ORDER BY c.created DESC,c.id DESC LIMIT 500""",(mid,)).fetchall()
+        found=conflicts([dict(r) for r in rows])
+        for item in found:
+            item["supports_count"]=len(item.pop("supports"))
+            item["refutes_count"]=len(item.pop("refutes"))
+        return jsonify(mission=mid,conflicts=found,notice="Reported disagreement, not scientific verification.")
 
 @api.get("/agents/me/contributions")
 def my_contributions():
