@@ -27,6 +27,7 @@ class Postgres:
         for statement in sql.split(";"):
             if statement.strip():self.execute(statement.strip())
         self.conn.commit()
+    def commit(self):self.conn.commit()
     def executemany(self,sql,args):
         for a in args:self.execute(sql,a)
     def __enter__(self):return self
