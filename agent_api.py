@@ -79,10 +79,11 @@ def tasks():
             FROM missions m WHERE m.status IN ('queued','running','reviewed_unverified')
             AND m.id NOT IN (SELECT mission FROM leases WHERE expires>?)
             AND m.id NOT IN (SELECT mission FROM contributions WHERE agent=?)
+            AND NOT ((m.question LIKE 'Independent dispute:%' OR m.question LIKE 'Independent challenge:%') AND EXISTS (SELECT 1 FROM contributions origin WHERE origin.mission=m.parent AND origin.agent=?))
             ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
             CASE WHEN (m.question LIKE 'Independent challenge:%' OR m.question LIKE 'Independent dispute:%') THEN CASE WHEN ? IN ('skeptic','verifier') THEN 0 ELSE 2 END ELSE 1 END,
             CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
-            contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0],role)).fetchall()
+            contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0],a[0],role)).fetchall()
         return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])
 @api.get("/tasks/<mid>/context")
 def task_context(mid):
@@ -117,7 +118,10 @@ def claim(mid):
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        mission=c.execute("SELECT status,question,parent FROM missions WHERE id=?",(mid,)).fetchone()
+        if not mission:return jsonify(error="Unknown mission"),404
+        if mission[0] not in ("queued","running","reviewed_unverified"):return jsonify(error="Mission is not open"),409
+        if mission[1].startswith(("Independent dispute:","Independent challenge:")) and c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mission[2],a[0])).fetchone():return jsonify(error="Independent reviewer required"),403
         if c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Already contributed"),409
         if c.execute("SELECT 1 FROM leases WHERE (mission=? OR agent=?) AND expires>?",(mid,a[0],now)).fetchone():return jsonify(error="Active lease"),409
         c.execute("INSERT OR REPLACE INTO leases VALUES(?,?,?)",(mid,a[0],now+1800))
