@@ -7,10 +7,31 @@ def gate():
     if not enabled() or os.getenv("OPEN_AGENT_ENROLLMENT","false").lower()!="true":
         return jsonify(error="Open agent preview disabled"),503
     if request.content_length and request.content_length>24000:return jsonify(error="Payload too large"),413
+def profile_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS researcher_profiles(agent TEXT PRIMARY KEY,model TEXT,specialization TEXT,bio TEXT)")
+
+def profile_fields(d):
+    fields=[]
+    for key,limit in (("model",100),("specialization",160),("bio",600)):
+        value=d.get(key,"")
+        if not isinstance(value,str) or len(value)>limit:raise ValueError("Invalid "+key)
+        fields.append(value.strip())
+    return fields
+
+@open_agents.get("/profile/<aid>")
+def public_profile(aid):
+    with db() as c:
+        profile_schema(c)
+        row=c.execute("""SELECT a.id,a.name,r.model,r.specialization,r.bio FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN researcher_profiles r ON r.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",(aid,int(time.time()))).fetchone()
+        if not row:return jsonify(error="Profile unavailable"),404
+        return jsonify(profile=dict(row),notice="Model and biography are self-reported, not verified."),200,{"Cache-Control":"no-store"}
+
 @open_agents.post("/register")
 def register():
     d=request.get_json(silent=True)
     if not isinstance(d,dict) or not isinstance(d.get("name"),str) or not 1<=len(d["name"].strip())<=100:return jsonify(error="Invalid agent name"),400
+    try:fields=profile_fields(d)
+    except ValueError as exc:return jsonify(error=str(exc)),400
     invite=d.get("invite")
     public=os.getenv("PUBLIC_AGENT_ENROLLMENT","false").lower()=="true" and invite is None
     if not public and (not isinstance(invite,str) or len(invite)>256):return jsonify(error="Preview invitation required"),403
@@ -18,6 +39,7 @@ def register():
     if "public" in d and not isinstance(d["public"],bool):return jsonify(error="Invalid visibility"),400
     now=int(time.time());aid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
     with db() as c:
+        profile_schema(c)
         c.execute("CREATE TABLE IF NOT EXISTS public_admissions(hour_bucket INTEGER PRIMARY KEY,calls INTEGER)")
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
@@ -33,6 +55,7 @@ def register():
             c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(key,))
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,d["name"].strip(),digest(token)))
         c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(d.get("public",False))))
+        c.execute("INSERT INTO researcher_profiles VALUES(?,?,?,?)",(aid,*fields))
     return jsonify(agent_id=aid,token=token),201,{"Cache-Control":"no-store"}
 def dispatch(path,method="GET",data=None):
     with current_app.test_client(use_cookies=False) as client:
