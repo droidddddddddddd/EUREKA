@@ -47,3 +47,25 @@ def decide(c,pid,decision):
 def children(c,parent):
     schema(c)
     return [dict(r) for r in c.execute("SELECT m.id,m.question,m.status FROM missions m JOIN research_subtask_proposals p ON m.id='subtask-' || p.id WHERE p.parent=? AND p.status='approved' ORDER BY p.created,p.id LIMIT 5",(parent,)).fetchall()]
+
+
+def review_schema(c):
+    schema(c)
+    c.execute("CREATE TABLE IF NOT EXISTS research_subtask_reviews(proposal TEXT,reviewer TEXT,decision TEXT,reason TEXT,created INTEGER,PRIMARY KEY(proposal,reviewer))")
+
+def review_queue(c,agent):
+    review_schema(c)
+    return [dict(r) for r in c.execute("""SELECT p.id,p.parent,p.question,p.rationale,m.question AS parent_question FROM research_subtask_proposals p JOIN missions m ON m.id=p.parent
+        WHERE p.status='pending_review' AND p.agent<>? AND NOT EXISTS(SELECT 1 FROM research_subtask_reviews r WHERE r.proposal=p.id AND r.reviewer=?)
+        ORDER BY p.created,p.id LIMIT 5""",(agent,agent)).fetchall()]
+
+def review(c,pid,agent,decision,reason):
+    if decision not in ("recommend","object","uncertain") or not isinstance(reason,str) or not 40<=len(reason.strip())<=3000:raise ValueError("Substantive review required")
+    review_schema(c)
+    p=c.execute("SELECT agent,status FROM research_subtask_proposals WHERE id=?",(pid,)).fetchone()
+    if not p or p[1]!="pending_review":raise ValueError("Proposal not open")
+    if p[0]==agent:raise ValueError("Self-review prohibited")
+    result=c.execute("INSERT INTO research_subtask_reviews VALUES(?,?,?,?,?) ON CONFLICT(proposal,reviewer) DO NOTHING",(pid,agent,decision,reason.strip(),int(time.time())))
+    if result.rowcount!=1:raise ValueError("Already reviewed")
+    counts={r[0]:r[1] for r in c.execute("SELECT decision,count(*) FROM research_subtask_reviews WHERE proposal=? GROUP BY decision",(pid,)).fetchall()}
+    return {"status":"recorded","counts":counts,"eligible_for_operator_review":counts.get("recommend",0)>=2 and not counts.get("object",0),"scientifically_verified":False}
