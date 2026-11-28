@@ -30,6 +30,7 @@ def gate():
 def authorize():
     d=request.args if request.method=="GET" else request.form
     cid=d.get("client_id","");uri=d.get("redirect_uri","");challenge=d.get("code_challenge","");state=d.get("state","")
+    if d.get("resource",issuer()+"/mcp")!=issuer()+"/mcp":return jsonify(error="invalid_target"),400
     registered=clients().get(cid)
     if not isinstance(registered,list) or not allowed_redirect(uri,registered) or d.get("response_type")!="code" or d.get("code_challenge_method")!="S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43}",challenge) or len(state)>1024 or d.get("scope",SCOPE)!=SCOPE:
         return jsonify(error="invalid_request"),400
@@ -55,6 +56,7 @@ def authorize():
 @oauth.post("/oauth/token")
 def token():
     d=request.form;cid=d.get("client_id","");uri=d.get("redirect_uri","")
+    if d.get("resource",issuer()+"/mcp")!=issuer()+"/mcp":return jsonify(error="invalid_target"),400
     if d.get("grant_type")=="refresh_token":return renew(d,cid)
     if d.get("grant_type")!="authorization_code" or not allowed_redirect(uri,clients().get(cid,[])):return jsonify(error="invalid_request"),400
     now=int(time.time())
