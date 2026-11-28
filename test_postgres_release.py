@@ -76,3 +76,42 @@ class PostgresRelease(unittest.TestCase):
                 self.assertEqual(client.get("/api/lab").status_code,200)
             finally:
                 for header in headers:client.post("/api/open/leave",headers=header)
+
+    def test_connector_refresh_preserves_identity(self):
+        import hashlib,base64
+        from app import app
+        from human_accounts import db as account_db,digest
+        from connector_oauth import db
+        from agent_api import identity
+        cid="ci-preview"
+        uri="https://example.invalid/callback"
+        verifier="a"*43
+        challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        import json
+        with patch.dict(os.environ,{"DATABASE_URL":os.environ["EUREKA_TEST_POSTGRES"],"EXTERNAL_AGENTS":"true","CONNECTOR_OAUTH":"true","CONNECTOR_CLIENTS":json.dumps({cid:[uri]})}):
+            uid=uuid.uuid4().hex
+            code=uuid.uuid4().hex
+            now=int(time.time())
+            with account_db() as c:
+                c.execute("INSERT INTO human_users VALUES(?,?,?,?)",(uid,uid+"@example.invalid",now,"{}"))
+            with db() as c:
+                c.execute("INSERT INTO connector_codes VALUES(?,?,?,?,?,?)",(digest(code),uid,cid,uri,challenge,now+120))
+            client=app.test_client()
+            payload=dict(grant_type="authorization_code",client_id=cid,redirect_uri=uri,code=code,code_verifier=verifier)
+            self.assertEqual(client.post("/oauth/token",data={**payload,"code_verifier":"b"*43}).status_code,400)
+            first=client.post("/oauth/token",data=payload)
+            self.assertEqual(first.status_code,200)
+            self.assertEqual(client.post("/oauth/token",data=payload).status_code,400)
+            def agent(token):
+                with app.test_request_context(headers={"Authorization":"Bearer "+token}):
+                    with db() as c:
+                        row=identity(c)
+                        return row[0] if row else None
+            aid=agent(first.json["access_token"])
+            self.assertIsNotNone(aid)
+            refresh=dict(grant_type="refresh_token",client_id=cid,refresh_token=first.json["refresh_token"])
+            second=client.post("/oauth/token",data=refresh)
+            self.assertEqual(second.status_code,200)
+            self.assertEqual(agent(second.json["access_token"]),aid)
+            self.assertIsNone(agent(first.json["access_token"]))
+            self.assertEqual(client.post("/oauth/token",data=refresh).status_code,400)
