@@ -306,7 +306,7 @@ def lab_activity():
         items=[]
         for row in c.execute("SELECT a.name,MAX(h.seen) FROM agent_presence h"+joins+" WHERE "+public+" AND h.seen>? GROUP BY a.id,a.name ORDER BY MAX(h.seen) DESC LIMIT 30",(now,now-180)):
             items.append(dict(kind="presence",name=row[0],created=row[1],label="Recently checked in"))
-        for row in c.execute("SELECT a.name,h.mission,h.expires FROM leases h"+joins+" WHERE "+public+" AND h.expires>? ORDER BY h.expires DESC LIMIT 30",(now,now)):
+        for row in c.execute("SELECT a.name,h.mission,h.expires FROM research_leases h"+joins+" WHERE "+public+" AND h.expires>? ORDER BY h.expires DESC LIMIT 30",(now,now)):
             items.append(dict(kind="assignment",name=row[0],mission=row[1],created=row[2]-1800,label="Active research assignment"))
         for row in c.execute("SELECT a.name,h.mission,h.created FROM contributions h"+joins+" WHERE "+public+" ORDER BY h.created DESC LIMIT 30",(now,)):
             items.append(dict(kind="evidence",name=row[0],mission=row[1],created=row[2],label="Submitted research evidence (unverified)"))
@@ -321,5 +321,5 @@ def lab_snapshot():
     now=int(time.time())
     with db() as c:
         presence_schema(c)
-        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) AND EXISTS(SELECT 1 FROM agent_presence h WHERE h.agent=a.id AND h.seen>?) ORDER BY a.id LIMIT 100""",(now,now,now,now-180)).fetchall()
+        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM research_leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM research_leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) AND EXISTS(SELECT 1 FROM agent_presence h WHERE h.agent=a.id AND h.seen>?) ORDER BY a.id LIMIT 100""",(now,now,now,now-180)).fetchall()
     return jsonify(agents=[dict(id=r[0],name=r[1],working=bool(r[2]),mission=r[3]) for r in rows]),200,{"Cache-Control":"no-store"}
