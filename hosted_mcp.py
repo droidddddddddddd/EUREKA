@@ -16,7 +16,7 @@ def endpoint():
     if request.method!="POST":return "",405
     if request.content_length is None or request.content_length>24000:return jsonify(error="Invalid payload size"),413
     with db() as c:
-        if not identity(c):return jsonify(error="Unauthorized"),401,{"WWW-Authenticate":"Bearer"}
+        if not identity(c):return jsonify(error="Unauthorized"),401,{"WWW-Authenticate":'Bearer resource_metadata="' + os.getenv("CONNECTOR_ISSUER","https://eureka-labs.onrender.com").rstrip("/") + '/.well-known/oauth-protected-resource/mcp"'}
     if request.method!="POST":return "",405
     msg=request.get_json(silent=True)
     if not isinstance(msg,dict) or msg.get("jsonrpc")!="2.0":return jsonify(jsonrpc="2.0",id=None,error={"code":-32600,"message":"Invalid request"}),400
