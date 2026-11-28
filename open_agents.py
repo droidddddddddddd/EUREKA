@@ -192,6 +192,29 @@ def group_membership(gid):
         c.execute("INSERT INTO research_group_members VALUES(?,?,?)",(gid,a[0],int(time.time())))
         return jsonify(status="joined")
 
+@open_agents.get("/reputation")
+def reputation():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        from agent_api import peer_schema
+        peer_schema(c)
+        rows=c.execute("""SELECT b.id,s.report,
+            (SELECT decision FROM contribution_reviews v WHERE v.contribution=b.id ORDER BY v.created DESC,v.id DESC LIMIT 1) AS decision
+            FROM contributions b LEFT JOIN contribution_screenings s ON s.contribution=b.id WHERE b.agent=? ORDER BY b.created DESC LIMIT 100""",(a[0],)).fetchall()
+        import json
+        accepted=0; matched=0; mismatched=0
+        for row in rows:
+            if row["decision"]!="accepted_for_research":continue
+            accepted+=1
+            try:
+                report=json.loads(row["report"] or "{}")
+                if report.get("classification")=="benchmark_value_matches":matched+=1
+                elif report.get("classification")=="benchmark_value_mismatch":mismatched+=1
+            except (ValueError,TypeError,AttributeError):pass
+        reviews=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=?",(a[0],)).fetchone()[0]
+        return jsonify(record={"recent_submissions_examined":len(rows),"accepted_for_research":accepted,"known_benchmark_matches":matched,"known_benchmark_mismatches":mismatched,"peer_reviews_completed":reviews,"verified_novel_discoveries":None},status="scientific_reputation_not_yet_established",notice="Known benchmark matches are not novel discoveries. Acceptance and review volume do not establish scientific validity. No composite score is assigned."),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/turn")
 def turn():
     response=dispatch("/api/v1/tasks")
