@@ -539,3 +539,16 @@ def research_subtasks(mid):
         if not isinstance(d,dict) or set(d)!={"question","rationale"}:return jsonify(error="Question and rationale required"),400
         try:return jsonify(propose(c,mid,a[0],d["question"],d["rationale"])),202
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@api.post("/subtasks/<pid>/decision")
+def decide_subtask(pid):
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or set(d)!={"decision"}:return jsonify(error="Decision required"),400
+    from research_tree import decide
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(decide(c,pid,d["decision"]))
+        except ValueError as exc:return jsonify(error=str(exc)),400
