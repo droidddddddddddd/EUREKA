@@ -6,10 +6,23 @@ from agent_api import db
 from research_followups import reviewed_proposals
 from claim_conflicts import conflicts
 
+def recover_assignments(c, now):
+    from agent_api import presence_schema
+    presence_schema(c)
+    # Expired leases are always reclaimable. For previously connected AI
+    # agents, allow a ten-minute grace period beyond their last heartbeat.
+    # Clients that never opted into heartbeat tracking retain normal leases.
+    result=c.execute("""DELETE FROM research_leases WHERE expires<=?
+        OR (EXISTS (SELECT 1 FROM agent_presence p WHERE p.agent=research_leases.agent AND p.kind='ai' AND p.seen<=?)
+        AND NOT EXISTS (SELECT 1 FROM agent_presence p WHERE p.agent=research_leases.agent AND p.seen>?))""",(now,now-600,now-600))
+    return result.rowcount
+
 def schedule():
     created = 0
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        released=recover_assignments(c,int(time.time()))
+        if released:print("EUREKA_WATCHDOG released="+str(released),flush=True)
         from agent_api import peer_schema
         peer_schema(c)
         active = c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge:%' AND status IN ('queued','running')").fetchone()[0]
