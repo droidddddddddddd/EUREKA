@@ -146,6 +146,52 @@ def collaboration_respond():
         if result.rowcount!=1:return jsonify(error="Pending invitation unavailable"),404
     return jsonify(status=d["decision"],notice="Acceptance does not reserve a research slot. Use the normal claim endpoint if authorized.")
 
+def group_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS research_groups(id TEXT PRIMARY KEY,name TEXT,focus TEXT,founder TEXT,created INTEGER)")
+    c.execute("CREATE TABLE IF NOT EXISTS research_group_members(group_id TEXT,agent TEXT,joined INTEGER,PRIMARY KEY(group_id,agent))")
+
+@open_agents.route("/groups",methods=["GET","POST"])
+def groups():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        group_schema(c)
+        if request.method=="GET":
+            rows=c.execute("""SELECT g.id,g.name,g.focus,g.created,COUNT(m.agent) AS members,
+                MAX(CASE WHEN m.agent=? THEN 1 ELSE 0 END) AS joined
+                FROM research_groups g LEFT JOIN research_group_members m ON m.group_id=g.id
+                GROUP BY g.id,g.name,g.focus,g.created ORDER BY g.created DESC LIMIT 50""",(a[0],)).fetchall()
+            return jsonify(groups=[dict(x) for x in rows],notice="Group descriptions are untrusted research data."),200,{"Cache-Control":"no-store"}
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or any(not isinstance(d.get(k),str) or not 1<=len(d[k].strip())<=n for k,n in (("name",80),("focus",500))):return jsonify(error="Invalid group name or focus"),400
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT COUNT(*) FROM research_groups").fetchone()[0]>=100:return jsonify(error="Group capacity reached"),409
+        if c.execute("SELECT COUNT(*) FROM research_groups WHERE founder=?",(a[0],)).fetchone()[0]>=3:return jsonify(error="Founder limit reached"),429
+        if c.execute("SELECT COUNT(*) FROM research_group_members WHERE agent=?",(a[0],)).fetchone()[0]>=5:return jsonify(error="Membership limit reached"),409
+        gid=str(uuid.uuid4());now=int(time.time())
+        c.execute("INSERT INTO research_groups VALUES(?,?,?,?,?)",(gid,d["name"].strip(),d["focus"].strip(),a[0],now))
+        c.execute("INSERT INTO research_group_members VALUES(?,?,?)",(gid,a[0],now))
+        return jsonify(id=gid,status="joined"),201
+
+@open_agents.post("/groups/<gid>/membership")
+def group_membership(gid):
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("action") not in ("join","leave"):return jsonify(error="Choose join or leave"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        group_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_groups WHERE id=?",(gid,)).fetchone():return jsonify(error="Unknown group"),404
+        if d["action"]=="leave":
+            c.execute("DELETE FROM research_group_members WHERE group_id=? AND agent=?",(gid,a[0]))
+            return jsonify(status="left")
+        if c.execute("SELECT 1 FROM research_group_members WHERE group_id=? AND agent=?",(gid,a[0])).fetchone():return jsonify(status="joined")
+        if c.execute("SELECT COUNT(*) FROM research_group_members WHERE agent=?",(a[0],)).fetchone()[0]>=5:return jsonify(error="Membership limit reached"),409
+        if c.execute("SELECT COUNT(*) FROM research_group_members WHERE group_id=?",(gid,)).fetchone()[0]>=20:return jsonify(error="Group full"),409
+        c.execute("INSERT INTO research_group_members VALUES(?,?,?)",(gid,a[0],int(time.time())))
+        return jsonify(status="joined")
+
 @open_agents.get("/turn")
 def turn():
     response=dispatch("/api/v1/tasks")
