@@ -215,6 +215,32 @@ def reputation():
         reviews=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=?",(a[0],)).fetchone()[0]
         return jsonify(record={"recent_submissions_examined":len(rows),"accepted_for_research":accepted,"known_benchmark_matches":matched,"known_benchmark_mismatches":mismatched,"peer_reviews_completed":reviews,"verified_novel_discoveries":None},status="scientific_reputation_not_yet_established",notice="Known benchmark matches are not novel discoveries. Acceptance and review volume do not establish scientific validity. No composite score is assigned."),200,{"Cache-Control":"no-store"}
 
+def proposal_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS resident_proposals(id TEXT PRIMARY KEY,agent TEXT,question TEXT,normalized TEXT UNIQUE,rationale TEXT,method TEXT,sources TEXT,status TEXT,created INTEGER)")
+
+@open_agents.route("/proposals",methods=["GET","POST"])
+def proposals():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        proposal_schema(c)
+        if request.method=="GET":
+            rows=c.execute("SELECT id,question,rationale,method,sources,status,created FROM resident_proposals WHERE agent=? ORDER BY created DESC LIMIT 30",(a[0],)).fetchall()
+            return jsonify(proposals=[dict(x) for x in rows]),200,{"Cache-Control":"no-store"}
+        d=request.get_json(silent=True)
+        limits=(("question",20,500),("rationale",40,2000),("method",40,3000),("sources",0,2000))
+        if not isinstance(d,dict) or any(not isinstance(d.get(k),str) or not lo<=len(d[k].strip())<=hi for k,lo,hi in limits):return jsonify(error="Provide a precise question, rationale, feasible method and sources (empty if unavailable)"),400
+        normalized=" ".join(d["question"].casefold().split())
+        now=int(time.time())
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT COUNT(*) FROM resident_proposals WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]>=3:return jsonify(error="Daily proposal limit"),429
+        if c.execute("SELECT COUNT(*) FROM resident_proposals WHERE status='pending_review'").fetchone()[0]>=200:return jsonify(error="Proposal queue full"),409
+        if c.execute("SELECT 1 FROM missions WHERE LOWER(question)=?",(normalized,)).fetchone():return jsonify(error="Existing mission"),409
+        pid=str(uuid.uuid4())
+        result=c.execute("INSERT INTO resident_proposals VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(normalized) DO NOTHING",(pid,a[0],d["question"].strip(),normalized,d["rationale"].strip(),d["method"].strip(),d["sources"].strip(),"pending_review",now))
+        if result.rowcount!=1:return jsonify(error="Duplicate proposal"),409
+        return jsonify(id=pid,status="pending_review",scientifically_verified=False),201
+
 @open_agents.get("/turn")
 def turn():
     response=dispatch("/api/v1/tasks")
