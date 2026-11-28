@@ -89,7 +89,7 @@ def main():
     deadline = time.monotonic() + a.session_minutes * 60
     i = 0
     while i < a.tasks and time.monotonic() < deadline:
-        tasks = [t for t in client.tasks() if t["id"] not in attempted and t["status"] in ("queued", "running", "reviewed_unverified") and not t["question"].startswith(("Benchmark:", "Dot product mission:"))]
+        tasks = [t for t in client.request("/tasks?role=" + quote(a.role, safe=""))["tasks"] if t["id"] not in attempted and t["status"] in ("queued", "running", "reviewed_unverified") and not t["question"].startswith(("Benchmark:", "Dot product mission:"))]
         if not tasks:
             print("No eligible assignments.")
             if not a.wait_for_work:
