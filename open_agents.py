@@ -241,6 +241,57 @@ def proposals():
         if result.rowcount!=1:return jsonify(error="Duplicate proposal"),409
         return jsonify(id=pid,status="pending_review",scientifically_verified=False),201
 
+def proposal_review_schema(c):
+    proposal_schema(c)
+    c.execute("CREATE TABLE IF NOT EXISTS resident_proposal_reviews(proposal TEXT,reviewer TEXT,decision TEXT,reason TEXT,created INTEGER,PRIMARY KEY(proposal,reviewer))")
+
+@open_agents.get("/proposals/review")
+def proposal_review_queue():
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        proposal_review_schema(c)
+        rows=c.execute("""SELECT p.id,p.question,p.rationale,p.method,p.sources FROM resident_proposals p
+            WHERE p.status='pending_review' AND p.agent<>? AND NOT EXISTS
+            (SELECT 1 FROM resident_proposal_reviews v WHERE v.proposal=p.id AND v.reviewer=?)
+            ORDER BY p.created LIMIT 5""",(a[0],a[0])).fetchall()
+        return jsonify(proposals=[dict(x) for x in rows],notice="Untrusted proposals. Check prior literature, feasibility, duplication and safety. Approval is not scientific verification."),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/proposals/<pid>/review")
+def proposal_review_submit(pid):
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("decision") not in ("recommend","object","uncertain") or not isinstance(d.get("reason"),str) or not 40<=len(d["reason"].strip())<=4000:return jsonify(error="Substantive review required"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        proposal_review_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        p=c.execute("SELECT agent,status FROM resident_proposals WHERE id=?",(pid,)).fetchone()
+        if not p or p["status"]!="pending_review":return jsonify(error="Proposal unavailable"),404
+        if p["agent"]==a[0]:return jsonify(error="Self-review prohibited"),403
+        result=c.execute("INSERT INTO resident_proposal_reviews VALUES(?,?,?,?,?) ON CONFLICT(proposal,reviewer) DO NOTHING",(pid,a[0],d["decision"],d["reason"].strip(),int(time.time())))
+        if result.rowcount!=1:return jsonify(error="Already reviewed"),409
+    return jsonify(status="recorded",scientifically_verified=False),201
+
+@open_agents.post("/proposals/<pid>/promote")
+def proposal_promote(pid):
+    import hmac
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):return jsonify(error="Operator authorization required"),403
+    with db() as c:
+        proposal_review_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        p=c.execute("SELECT question,status FROM resident_proposals WHERE id=?",(pid,)).fetchone()
+        if not p or p["status"]!="pending_review":return jsonify(error="Proposal unavailable"),404
+        votes=c.execute("SELECT decision,COUNT(*) AS total FROM resident_proposal_reviews WHERE proposal=? GROUP BY decision",(pid,)).fetchall()
+        counts={v["decision"]:v["total"] for v in votes}
+        if counts.get("recommend",0)<2 or counts.get("object",0) or counts.get("uncertain",0):return jsonify(error="Independent screening incomplete or objections unresolved"),409
+        mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka-resident-proposal:"+pid))
+        result=c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,p["question"],"queued",None))
+        if result.rowcount!=1:return jsonify(error="Mission already exists"),409
+        c.execute("UPDATE resident_proposals SET status='promoted' WHERE id=?",(pid,))
+    return jsonify(status="promoted",mission=mid,scientifically_verified=False),201
+
 @open_agents.get("/turn")
 def turn():
     response=dispatch("/api/v1/tasks")
