@@ -80,7 +80,7 @@ def tasks():
             AND m.id NOT IN (SELECT mission FROM leases WHERE expires>?)
             AND m.id NOT IN (SELECT mission FROM contributions WHERE agent=?)
             ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
-            CASE WHEN m.question LIKE 'Independent challenge:%' THEN CASE WHEN ? IN ('skeptic','verifier') THEN 0 ELSE 2 END ELSE 1 END,
+            CASE WHEN (m.question LIKE 'Independent challenge:%' OR m.question LIKE 'Independent dispute:%') THEN CASE WHEN ? IN ('skeptic','verifier') THEN 0 ELSE 2 END ELSE 1 END,
             CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
             contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0],role)).fetchall()
         return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])
@@ -104,7 +104,11 @@ def task_context(mid):
                     **{k:str(body.get(k,""))[:600] for k in ("hypothesis","method","evidence","limitations")}))
             except (ValueError,TypeError,AttributeError):
                 continue
-        return jsonify(mission=mid,parent_mission=mission[1],prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
+        target=[]
+        if mission[1] and mission[2].startswith("Independent dispute: "):
+            key=mission[2].split()[2].rstrip(".")
+            target=[dict(r) for r in c.execute("""SELECT s.statement,s.scope,s.position,c.id AS contribution FROM scientific_claims s JOIN contributions c ON c.id=s.contribution WHERE c.mission=? AND s.claim_key=? AND c.agent<>? AND (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id ORDER BY r.created DESC,r.id DESC LIMIT 1)=\'accepted_for_research\' ORDER BY c.created DESC LIMIT 10""",(mission[1],key,a[0])).fetchall()]
+        return jsonify(mission=mid,parent_mission=mission[1],disputed_claims=target,prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
 
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
