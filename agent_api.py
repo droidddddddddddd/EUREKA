@@ -100,7 +100,7 @@ def task_context(mid):
         for row in rows:
             try:
                 body=json.loads(row[1])
-                prior.append(dict(id=row[0],status="accepted_for_research",scientifically_verified=False,
+                prior.append(dict(id=row[0],status="accepted_for_research",scientifically_verified=False,claims=[dict(x) for x in c.execute("SELECT statement,scope,position FROM scientific_claims WHERE contribution=? ORDER BY claim_key LIMIT 5",(row[0],)).fetchall()],
                     **{k:str(body.get(k,""))[:600] for k in ("hypothesis","method","evidence","limitations")}))
             except (ValueError,TypeError,AttributeError):
                 continue
