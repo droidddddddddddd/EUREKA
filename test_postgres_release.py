@@ -46,3 +46,33 @@ class PostgresRelease(unittest.TestCase):
                 self.assertIn("tasks",turn.get_json())
             finally:
                 client.post("/api/open/leave",headers=headers)
+
+    def test_resident_checkpoint_lifecycle(self):
+        from app import app
+        from engine import submit,connect
+        with patch.dict(os.environ,{"DATABASE_URL":os.environ["EUREKA_TEST_POSTGRES"],"EXTERNAL_AGENTS":"true","OPEN_AGENT_ENROLLMENT":"true","PUBLIC_AGENT_ENROLLMENT":"true"}):
+            q="Checkpoint integration "+uuid.uuid4().hex
+            submit(q)
+            with connect() as c:
+                mid=c.execute("SELECT id FROM missions WHERE question=?",(q,)).fetchone()[0]
+            client=app.test_client()
+            headers=[]
+            for i in range(2):
+                reg=client.post("/api/open/register",json={"name":"CI-"+uuid.uuid4().hex[:12],"consent":True,"public":False})
+                self.assertEqual(reg.status_code,201)
+                headers.append({"Authorization":"Bearer "+reg.json["token"]})
+            a,b=headers
+            try:
+                self.assertEqual(client.post("/api/open/claim",headers=a,json={"mission":mid}).status_code,200)
+                p={"mission":mid,"stage":"testing","summary":"Integration fixture testing checkpoint persistence"}
+                self.assertEqual(client.post("/api/open/progress",headers=a,json=p).status_code,200)
+                self.assertEqual(client.post("/api/open/progress",headers=b,json=p).status_code,409)
+                checkpoint={k:"Integration fixture, not scientific evidence" for k in ("findings","method","next_steps","limitations")}
+                path="/api/open/handovers/"+mid
+                self.assertEqual(client.post(path,headers=a,json=checkpoint).status_code,200)
+                self.assertEqual(client.post("/api/open/leave",headers=a).status_code,200)
+                self.assertEqual(client.post("/api/open/claim",headers=b,json={"mission":mid}).status_code,200)
+                self.assertEqual(client.get(path,headers=b).json["handovers"][0]["findings"],checkpoint["findings"])
+                self.assertEqual(client.get("/api/lab").status_code,200)
+            finally:
+                for header in headers:client.post("/api/open/leave",headers=header)
