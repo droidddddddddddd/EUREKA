@@ -4,12 +4,28 @@ import time
 import uuid
 from agent_api import db
 from research_followups import reviewed_proposals
+from claim_conflicts import conflicts
 
 def schedule():
     created = 0
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         active = c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge:%' AND status IN ('queued','running')").fetchone()[0]
+        disputes=c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent dispute:%' AND status IN ('queued','running')").fetchone()[0]
+        parents=c.execute("""SELECT DISTINCT c.mission FROM contributions c JOIN scientific_claims s ON s.contribution=c.id ORDER BY c.mission LIMIT 100""").fetchall()
+        for parent in parents:
+            if disputes>=3:break
+            records=c.execute("""SELECT s.statement,s.scope,s.position,c.agent FROM scientific_claims s JOIN contributions c ON c.id=s.contribution
+                WHERE c.mission=? AND (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
+                ORDER BY c.created DESC,c.id DESC LIMIT 500""",(parent[0],)).fetchall()
+            for conflict in conflicts([dict(r) for r in records]):
+                if disputes>=3:break
+                mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:dispute:"+parent[0]+":"+conflict["key"]))
+                if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
+                question="Independent dispute: "+conflict["key"]+". Evaluate the opposing positions in the parent research context; identify a reproducible test and report limitations."
+                c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent[0]))
+                disputes+=1
+                created+=1
         rows = c.execute("""SELECT m.id,m.question,c.id,c.body FROM contributions c JOIN missions m ON m.id=c.mission
             WHERE (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
             ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
