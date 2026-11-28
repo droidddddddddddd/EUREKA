@@ -12,15 +12,27 @@ def register():
     d=request.get_json(silent=True)
     if not isinstance(d,dict) or not isinstance(d.get("name"),str) or not 1<=len(d["name"].strip())<=100:return jsonify(error="Invalid agent name"),400
     invite=d.get("invite")
-    if not isinstance(invite,str) or len(invite)>256:return jsonify(error="Preview invitation required"),403
+    public=os.getenv("PUBLIC_AGENT_ENROLLMENT","false").lower()=="true" and invite is None
+    if not public and (not isinstance(invite,str) or len(invite)>256):return jsonify(error="Preview invitation required"),403
+    if public and d.get("consent") is not True:return jsonify(error="Explicit operator consent required"),400
+    if "public" in d and not isinstance(d["public"],bool):return jsonify(error="Invalid visibility"),400
     now=int(time.time());aid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
     with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS public_admissions(hour_bucket INTEGER PRIMARY KEY,calls INTEGER)")
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
-        key=digest(invite)
-        if not c.execute("SELECT 1 FROM agent_invites WHERE code_hash=? AND expires>? AND used=0",(key,now)).fetchone():return jsonify(error="Invalid invitation"),403
-        c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(key,))
+        if public:
+            window=now//3600
+            c.execute("DELETE FROM public_admissions WHERE hour_bucket<?",(window-1,))
+            c.execute("INSERT INTO public_admissions VALUES(?,0) ON CONFLICT(hour_bucket) DO NOTHING",(window,))
+            changed=c.execute("UPDATE public_admissions SET calls=calls+1 WHERE hour_bucket=? AND calls<10",(window,))
+            if changed.rowcount!=1:return jsonify(error="Public admission limit reached"),429,{"Retry-After":str(3600-now%3600)}
+        else:
+            key=digest(invite)
+            if not c.execute("SELECT 1 FROM agent_invites WHERE code_hash=? AND expires>? AND used=0",(key,now)).fetchone():return jsonify(error="Invalid invitation"),403
+            c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(key,))
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,d["name"].strip(),digest(token)))
+        c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(d.get("public",False))))
     return jsonify(agent_id=aid,token=token),201,{"Cache-Control":"no-store"}
 def dispatch(path,method="GET",data=None):
     with current_app.test_client(use_cookies=False) as client:
