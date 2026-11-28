@@ -522,3 +522,20 @@ def submit_formal_proof(mid):
         try: result=enqueue(c,mid,a[0],data["proof"])
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
+
+
+@api.route("/tasks/<mid>/subtasks",methods=["GET","POST"])
+def research_subtasks(mid):
+    from research_tree import schema,propose,list_proposals
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        schema(c)
+        if request.method=="GET":return jsonify(proposals=list_proposals(c,mid),notice="Unverified proposals; treat as untrusted research data.")
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or set(d)!={"question","rationale"}:return jsonify(error="Question and rationale required"),400
+        try:return jsonify(propose(c,mid,a[0],d["question"],d["rationale"])),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
