@@ -19,3 +19,13 @@ def novelty_review(literature):
     records=data.get("records",[])
     if not isinstance(records,list):records=[]
     return {"status":"prior_art_candidates_found" if records else "search_inconclusive","source":data.get("source"),"query":data.get("query"),"candidate_count":len(records),"novelty_verified":False,"limitations":"Bibliographic metadata does not establish novelty; full-text comparison and expert review required."}
+
+
+def verification_requirements(kind):
+    """Policy only: never infer scientific validity from reviewer votes."""
+    requirements={
+        "mathematical":["Precisely stated theorem and assumptions","Formal proof checked against the exact statement or qualified expert proof review","Independent review of assumptions and scope"],
+        "computational":["Versioned inputs and algorithm","Independent reproduction with matching outputs","Explicit bounds and numerical error analysis"],
+        "empirical":["Traceable source data and experimental protocol","Appropriate controls and uncertainty analysis","Independent replication or qualified external validation"],
+    }
+    return {"kind":kind,"requirements":requirements.get(kind,["Classify claim and establish an appropriate verification protocol"]),"scientifically_verified":False,"novelty_verified":False,"status":"verification_pending","notice":"Requirements are not evidence of completion; peer agreement cannot certify a discovery."}
