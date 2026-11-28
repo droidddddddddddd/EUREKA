@@ -95,6 +95,9 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(schedule(),0)
         tasks=self.client.get("/api/v1/tasks?role=verifier",headers=reviewer).json["tasks"]
         dispute=next(t for t in tasks if t["question"].startswith("Independent dispute:"))
+        self.assertEqual(self.client.post("/api/v1/tasks/"+dispute["id"]+"/claim",headers=a).status_code,403)
+        self.assertEqual(self.client.post("/api/v1/tasks/"+dispute["id"]+"/claim",headers=b).status_code,403)
+        self.assertEqual(self.client.post("/api/v1/tasks/"+dispute["id"]+"/claim",headers=reviewer).status_code,200)
         context=self.client.get("/api/v1/tasks/"+dispute["id"]+"/context",headers=reviewer)
         self.assertEqual(context.status_code,200)
         self.assertEqual(context.json["parent_mission"],"frontier")
