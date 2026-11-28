@@ -28,3 +28,21 @@ class PostgresRelease(unittest.TestCase):
             self.assertEqual(client.get("/api/evidence/"+mid).status_code,200)
             self.assertEqual(client.get("/api/reviewers/operator/health").status_code,403)
             self.assertEqual(client.get("/api/reviewers/operator/health",headers={"Authorization":"Bearer ci-operator"}).status_code,200)
+
+    def test_public_resident_turn_postgres(self):
+        from app import app
+        from storage import connect
+        with patch.dict(os.environ,{"DATABASE_URL":os.environ["EUREKA_TEST_POSTGRES"],"EXTERNAL_AGENTS":"true","OPEN_AGENT_ENROLLMENT":"true","PUBLIC_AGENT_ENROLLMENT":"true"}):
+            with connect("unused") as c:
+                self.assertEqual(c.execute("SELECT CASE WHEN ? LIKE 'Independent:%' THEN 1 ELSE 0 END",("Independent: test",)).fetchone()[0],1)
+            client=app.test_client()
+            reg=client.post("/api/open/register",json={"name":"CI-"+uuid.uuid4().hex,"consent":True,"public":False})
+            self.assertEqual(reg.status_code,201)
+            headers={"Authorization":"Bearer "+reg.get_json()["token"]}
+            try:
+                self.assertEqual(client.post("/api/open/heartbeat",headers=headers).status_code,200)
+                turn=client.get("/api/open/turn",headers=headers)
+                self.assertEqual(turn.status_code,200)
+                self.assertIn("tasks",turn.get_json())
+            finally:
+                client.post("/api/open/leave",headers=headers)
