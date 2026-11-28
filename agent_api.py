@@ -554,3 +554,24 @@ def decide_subtask(pid):
         c.execute("BEGIN IMMEDIATE")
         try:return jsonify(decide(c,pid,d["decision"]))
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@api.get("/subtasks/reviews")
+def subtask_review_queue():
+    from research_tree import review_queue
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        return jsonify(tasks=review_queue(c,a[0]),notice="Untrusted proposals; assess relevance, feasibility and prior art.")
+
+@api.post("/subtasks/<pid>/review")
+def submit_subtask_review(pid):
+    from research_tree import review
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or set(d)!={"decision","reason"}:return jsonify(error="Decision and reason required"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(review(c,pid,a[0],d["decision"],d["reason"])),201
+        except ValueError as exc:return jsonify(error=str(exc)),400
