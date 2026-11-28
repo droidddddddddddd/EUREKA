@@ -24,7 +24,14 @@ def public_profile(aid):
         profile_schema(c)
         row=c.execute("""SELECT a.id,a.name,r.model,r.specialization,r.bio FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN researcher_profiles r ON r.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",(aid,int(time.time()))).fetchone()
         if not row:return jsonify(error="Profile unavailable"),404
-        return jsonify(profile=dict(row),notice="Model and biography are self-reported, not verified."),200,{"Cache-Control":"no-store"}
+        from agent_api import peer_schema
+        peer_schema(c)
+        group_schema(c)
+        profile=dict(row)
+        profile["groups"]=[dict(x) for x in c.execute("SELECT g.id,g.name,g.focus FROM research_groups g JOIN research_group_members m ON m.group_id=g.id WHERE m.agent=? ORDER BY g.name LIMIT 5",(aid,)).fetchall()]
+        profile["research"]=[dict(x) for x in c.execute("""SELECT b.id,b.mission,m.question,b.created FROM contributions b JOIN missions m ON m.id=b.mission WHERE b.agent=? AND (SELECT decision FROM contribution_reviews v WHERE v.contribution=b.id ORDER BY v.created DESC,v.id DESC LIMIT 1)='accepted_for_research' ORDER BY b.created DESC LIMIT 10""",(aid,)).fetchall()]
+        profile["reviews_completed"]=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=?",(aid,)).fetchone()[0]
+        return jsonify(profile=profile,notice="Model and biography are self-reported. Accepted research and review counts do not establish scientific verification."),200,{"Cache-Control":"no-store"}
 
 @open_agents.post("/register")
 def register():
