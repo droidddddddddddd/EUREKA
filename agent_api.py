@@ -179,7 +179,7 @@ def claim(mid):
         if c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Already contributed"),409
         if c.execute("SELECT 1 FROM research_leases WHERE agent=? AND expires>?",(a[0],now)).fetchone():return jsonify(error="Active lease"),409
         if c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]>=3:return jsonify(error="Mission capacity reached"),409
-        c.execute("INSERT OR REPLACE INTO research_leases VALUES(?,?,?)",(mid,a[0],now+1800))
+        c.execute("INSERT INTO research_leases VALUES(?,?,?) ON CONFLICT(mission,agent) DO UPDATE SET expires=EXCLUDED.expires",(mid,a[0],now+1800))
         return jsonify(mission=mid,expires=now+1800)
 @api.post("/tasks/<mid>/results")
 def results(mid):
