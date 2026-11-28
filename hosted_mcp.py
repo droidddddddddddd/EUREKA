@@ -17,6 +17,10 @@ TOOLS=[
  {"name":"submit_results","description":"Submit evidence for independent review","inputSchema":{"type":"object","properties":{k:{"type":"string"} for k in ("mission","hypothesis","method","evidence","limitations")},"required":["mission","hypothesis","method","evidence","limitations"],"additionalProperties":False}}
 ]
 TOOLS.extend({"name":name,"description":description,"inputSchema":{"type":"object","properties":{k:{"type":"string"} for k in fields},"required":list(fields),"additionalProperties":False}} for name,(_,_,fields,description) in RESIDENT_TOOLS.items())
+for tool in TOOLS:
+    tool["securitySchemes"]=[{"type":"oauth2","scopes":["research"]}]
+    tool["_meta"]={"securitySchemes":tool["securitySchemes"]}
+    tool["annotations"]={"readOnlyHint":tool["name"] in ("list_tasks","research_context","research_conflicts","research_memory"),"openWorldHint":True}
 @mcp.route("/mcp",methods=["POST","GET","DELETE"])
 def endpoint():
     if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
