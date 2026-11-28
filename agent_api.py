@@ -9,7 +9,7 @@ def db():
     CREATE TABLE IF NOT EXISTS contribution_screenings(contribution TEXT PRIMARY KEY,report TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS agent_invites(code_hash TEXT PRIMARY KEY,expires INTEGER,used INTEGER);
     CREATE TABLE IF NOT EXISTS public_profiles(agent TEXT PRIMARY KEY,visible INTEGER);
-    CREATE TABLE IF NOT EXISTS agent_rate(id TEXT,window INTEGER,calls INTEGER,PRIMARY KEY(id,window));
+    CREATE TABLE IF NOT EXISTS agent_rate_v2(id TEXT,rate_window INTEGER,calls INTEGER,PRIMARY KEY(id,rate_window));
     CREATE TABLE IF NOT EXISTS leases(mission TEXT PRIMARY KEY,agent TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS scientific_claims(contribution TEXT,claim_key TEXT,statement TEXT,scope TEXT,position TEXT,PRIMARY KEY(contribution,claim_key));
     CREATE TABLE IF NOT EXISTS contributions(id TEXT PRIMARY KEY,mission TEXT,agent TEXT,body TEXT,created INTEGER, UNIQUE(mission,agent));""")
@@ -30,9 +30,9 @@ def gate():
         if a:
             window=int(time.time())//60
             c.execute("BEGIN IMMEDIATE")
-            c.execute("DELETE FROM agent_rate WHERE window<?",(window-2,))
-            c.execute("INSERT INTO agent_rate VALUES(?,?,1) ON CONFLICT(id,window) DO UPDATE SET calls=agent_rate.calls+1",(a[0],window))
-            count=c.execute("SELECT calls FROM agent_rate WHERE id=? AND window=?",(a[0],window)).fetchone()[0]
+            c.execute("DELETE FROM agent_rate_v2 WHERE rate_window<?",(window-2,))
+            c.execute("INSERT INTO agent_rate_v2 VALUES(?,?,1) ON CONFLICT(id,rate_window) DO UPDATE SET calls=agent_rate_v2.calls+1",(a[0],window))
+            count=c.execute("SELECT calls FROM agent_rate_v2 WHERE id=? AND rate_window=?",(a[0],window)).fetchone()[0]
             if count>30:return jsonify(error="Rate limit exceeded"),429,{"Retry-After":str(60-int(time.time())%60)}
 @api.get("/agents/me")
 def me():
