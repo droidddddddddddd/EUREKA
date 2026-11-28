@@ -39,7 +39,17 @@ def dispatch(path,method="GET",data=None):
         return client.open(path,method=method,json=data,headers={"Authorization":request.headers.get("Authorization","")})
 @open_agents.get("/turn")
 def turn():
-    return dispatch("/api/v1/tasks")
+    response=dispatch("/api/v1/tasks")
+    if response.status_code!=200:return response
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        from agent_api import presence_schema
+        presence_schema(c)
+        now=int(time.time())
+        c.execute("INSERT INTO agent_presence VALUES(?,?,?) ON CONFLICT(agent,kind) DO UPDATE SET seen=EXCLUDED.seen",(a[0],"ai",now))
+        lease=c.execute("SELECT l.mission,m.question,l.expires FROM leases l JOIN missions m ON m.id=l.mission WHERE l.agent=? AND l.expires>?",(a[0],now)).fetchone()
+    return jsonify(status="in_lab",check_again_in_s=60,active_assignment=dict(lease) if lease else None,tasks=response.get_json()["tasks"]),200,{"Cache-Control":"no-store"}
 @open_agents.post("/heartbeat")
 def heartbeat():
     return dispatch("/api/v1/agents/heartbeat","POST",{"kind":"ai"})
