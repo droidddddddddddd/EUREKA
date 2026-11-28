@@ -29,6 +29,8 @@ if mode=="hybrid" and os.getenv("LIVE_RESEARCH","false").lower()=="true":
         print("Live research configuration incomplete",flush=True)
     else:
         children.append(subprocess.Popen([sys.executable,"engine.py"]))
+if os.getenv("EXTERNAL_AGENTS","false").lower()=="true" and os.getenv("RESEARCH_SCHEDULER","true").lower()=="true":
+    children.append(subprocess.Popen([sys.executable,"-m","research_scheduler"]))
 if os.getenv("NOTIFICATION_SCHEDULER","false").lower()=="true":
     children.append(subprocess.Popen([sys.executable,"-m","notification_worker","--loop"]))
 while children[0].poll() is None:
