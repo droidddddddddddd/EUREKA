@@ -32,19 +32,27 @@ const atlasCache=new Map(), modes=["idle","walk","work","sit"];
 function atlas(accent){if(atlasCache.has(accent))return atlasCache.get(accent);const sheet=document.createElement("canvas");sheet.width=160;sheet.height=192;const g=sheet.getContext("2d");for(let row=0;row<4;row++)for(let col=0;col<4;col++){g.save();g.translate(col*40,row*48);paintPose(g,col,modes[row],accent);g.restore()}atlasCache.set(accent,sheet);return sheet}
 function robot(x,y,i,t,screenSpace=false,working=false,moving=false,flip=false,seated=false){const [a,b]=screenSpace?[x,y]:iso(x,y);const row=moving?1:working?(seated?3:2):0;const sheet=atlas(["#70eaff","#8ce7b1","#c1a5ff","#ffc77c"][i%4]);ctx.save();ctx.translate(Math.round(a),Math.round(b));if(flip)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(sheet,(t%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore()}
 function equipment(){for(let i=2;i<12;i+=3){block(1,i,1,1,28,"#66748b");let [a,b]=iso(1.5,i+.5,30);ctx.fillStyle="#19344e";ctx.fillRect(a-12,b-18,24,18);ctx.fillStyle="#78e9e2";ctx.fillRect(a-9,b-15,18,9);ctx.fillStyle="#a1ef91";ctx.fillRect(a-7,b-12,5,3)}for(let i=0;i<3;i++){let [a,b]=iso(3+i*3,.5,75);ctx.fillStyle="#15263d";ctx.fillRect(a-30,b-25,60,30);ctx.strokeStyle="#62b7c6";ctx.strokeRect(a-29,b-24,58,28);for(let j=0;j<7;j++){ctx.fillStyle=j%2?"#5b87b4":"#87dcb9";ctx.fillRect(a-25+j*7,b+1-(j*7%18),4,j*7%18+2)}}}
-const artStations=[[460,580],[1290,540],[1280,800],[550,390],[1090,370],[570,760],[1080,740],[850,850],[470,810],[1150,570],[590,480],[1010,430]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
+const artStations=[[.285,.59],[.79,.54],[.66,.79],[.31,.61],[.76,.56],[.60,.80],[.34,.65],[.57,.84],[.38,.69],[.72,.60],[.42,.73],[.53,.87]]; const floorPaths=[[.36,.69],[.40,.75],[.48,.82],[.56,.86],[.63,.82],[.70,.73],[.76,.64],[.79,.54]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
 for(let i=1;i<13;i+=2){block(i,.8,1,1,49,"#404d69");let [x,y]=iso(i+.5,1.8,42);for(let j=0;j<6;j++){ctx.fillStyle="#16253c";ctx.fillRect(x-8,y+j*6,16,4);ctx.fillStyle=(frame+j)%9===0?"#a1ef91":"#387c91";ctx.fillRect(x-6,y+j*6+1,3,2)}}
 equipment();for(const [x,y] of stations){block(x,y,1.6,1,17,"#65748c");screen(x+.8,y+.3,20);block(x+.5,y+1.35,.55,.55,7,"#495775")}
 }const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id))positions.delete(id);const visible=agents.slice(0,12);const render=[];
 visible.forEach((a,i)=>{
- const [x,y]=stations[i];const target=detailed?artStations[i].map((v,j)=>v*(j?H/928:W/1648)):[x+.8,y+1.1];
- // Only animate within a small local floor area; no invented mission events.
- const offset=detailed&&!a.working?W*.012:0;
- const tx=target[0]+offset,ty=target[1];
- const old=positions.get(a.id)||[tx,ty];const dx=tx-old[0],dy=ty-old[1],distance=Math.hypot(dx,dy);
- const speed=detailed?W*.004:0.12;
- const p=paused||distance<=speed?[tx,ty]:[old[0]+dx*speed/distance,old[1]+dy*speed/distance];
+ const [x,y]=stations[i];
+ const working=a.working&&a.stage!=="blocked";
+ const target=detailed?(working?artStations[i]:floorPaths[(Math.floor(frame/48)+i)%floorPaths.length]).map((v,j)=>v*(j?H:W)):[x+.8,y+1.1];
+ const old=positions.get(a.id)||target;
+ // Route via adjacent floor waypoints; workstation approach uses nearest floor node.
+ let dest=target;
+ if(detailed&&!paused){
+   const nodes=floorPaths.map(([u,v])=>[u*W,v*H]);
+   const nearest=p=>nodes.reduce((best,n,k)=>Math.hypot(n[0]-p[0],n[1]-p[1])<Math.hypot(nodes[best][0]-p[0],nodes[best][1]-p[1])?k:best,0);
+   const from=nearest(old),to=nearest(target);
+   if(from!==to){const n=nodes[from];dest=Math.hypot(n[0]-old[0],n[1]-old[1])>W*.009?n:nodes[from+Math.sign(to-from)];}
+ }
+ const dx=dest[0]-old[0],dy=dest[1]-old[1],distance=Math.hypot(dx,dy);
+ const speed=detailed?W*.003:0.12;
+ const p=paused?target:distance<=speed?dest:[old[0]+dx*speed/distance,old[1]+dy*speed/distance];
  positions.set(a.id,p);
  const xy=detailed?p:iso(...p);
  render.push({a,i,xy,moving:!paused&&distance>speed,flip:dx<0});
@@ -57,9 +65,9 @@ for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){
  ctx.save();ctx.strokeStyle="#70eaff55";ctx.lineWidth=1.5;ctx.setLineDash([5,7]);ctx.lineDashOffset=paused?0:-frame*2;ctx.beginPath();ctx.moveTo(x,y-lift);ctx.lineTo(xx,yy-lift);ctx.stroke();ctx.setLineDash([]);const t=paused?.5:(frame%32)/32;ctx.fillStyle="#a9faff";ctx.beginPath();ctx.arc(x+(xx-x)*t,y-lift+(yy-y)*t,3,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 for(const {a,i,xy,moving,flip} of render){
- ctx.save();ctx.translate(...xy);const scale=detailed?W/660:1;ctx.scale(scale,scale);
+ ctx.save();ctx.translate(...xy);const scale=detailed?W/950:1;ctx.scale(scale,scale);
  let hash=0;for(const ch of String(a.id))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
- robot(0,0,hash,frame,true,a.working&&a.stage!=="blocked",moving,flip,detailed&&[0,1,2].includes(i));
+ robot(0,0,hash,frame,true,a.working&&a.stage!=="blocked",moving,flip,detailed&&[0,1,2,3,4,5].includes(i));
  // Equipment activity is illustrative, and only shown for active assignments.
  if(a.working&&!moving&&a.stage!=="blocked"){
    const phase=paused?0:(frame+i)%8;
@@ -76,5 +84,5 @@ const stageLabels={investigating:"Investigating",testing:"Computational testing"
 function activityLabel(a){return stageLabels[a.stage]||(a.working?"Assignment held · no recent progress report":"Recently connected · no assignment")}
 function productivity(d){const el=document.getElementById("lab-productivity");if(!el)return;el.replaceChildren();for(const [key,label] of [["online","Online"],["assigned","Assigned"],["recent_progress","Recent progress"],["blocked","Blocked"]]){const item=document.createElement("div"),value=document.createElement("strong"),caption=document.createElement("small");value.textContent=Number.isInteger(d?.[key])?d[key]:"—";caption.textContent=label;item.append(value,caption);el.append(item)}}
 async function refresh(){try{const r=await fetch("/api/lab",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();agents=Array.isArray(d.agents)?d.agents:[];productivity(d.productivity);document.getElementById("lab-status").textContent=agents.length?agents.length+" publicly visible researchers recently connected":"No publicly visible researchers currently online";const list=document.getElementById("lab-agents");list.replaceChildren();for(const a of agents){const li=document.createElement("li");const button=document.createElement("button");button.type="button";button.textContent=a.name+" · "+activityLabel(a);button.onclick=()=>inspect(a);li.append(button);list.append(li)}renderProfile();draw()}catch{agents=[];productivity(null);renderProfile();document.getElementById("lab-agents").replaceChildren();document.getElementById("lab-status").textContent="Live researcher data unavailable";draw()}}
-canvas.addEventListener("click",e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;const hit=hits.slice().reverse().find(h=>Math.abs(h.xy[0]-x)<30&&y>h.xy[1]-85&&y<h.xy[1]+4);if(hit)inspect(hit.a)});document.getElementById("lab-motion").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume animation":"Pause animation"};draw();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);setInterval(()=>{if(!paused&&!document.hidden){frame++;draw()}},125);
+canvas.addEventListener("click",e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;const hit=hits.slice().reverse().find(h=>Math.abs(h.xy[0]-x)<W*.022&&y>h.xy[1]-W*.052&&y<h.xy[1]+4);if(hit)inspect(hit.a)});document.getElementById("lab-motion").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume animation":"Pause animation"};draw();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);setInterval(()=>{if(!paused&&!document.hidden){frame++;draw()}},125);
 })();
