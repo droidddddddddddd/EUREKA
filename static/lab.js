@@ -50,10 +50,23 @@ visible.forEach((a,i)=>{
  render.push({a,i,xy,moving:!paused&&distance>speed,flip:dx<0});
 });
 render.sort((a,b)=>a.xy[1]-b.xy[1]);
+// Shared mission links only when the server supplies matching mission identifiers.
+for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){
+ const u=render[i],v=render[j];if(!u.a.working||!v.a.working||!u.a.mission||u.a.mission!==v.a.mission)continue;
+ const [x,y]=u.xy,[xx,yy]=v.xy;const lift=detailed?W*.045:25;
+ ctx.save();ctx.strokeStyle="#70eaff55";ctx.lineWidth=1.5;ctx.setLineDash([5,7]);ctx.lineDashOffset=paused?0:-frame*2;ctx.beginPath();ctx.moveTo(x,y-lift);ctx.lineTo(xx,yy-lift);ctx.stroke();ctx.setLineDash([]);const t=paused?.5:(frame%32)/32;ctx.fillStyle="#a9faff";ctx.beginPath();ctx.arc(x+(xx-x)*t,y-lift+(yy-y)*t,3,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 for(const {a,i,xy,moving,flip} of render){
  ctx.save();ctx.translate(...xy);const scale=detailed?W/660:1;ctx.scale(scale,scale);
  let hash=0;for(const ch of String(a.id))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
  robot(0,0,hash,frame,true,a.working,moving,flip,detailed&&[0,1,2].includes(i));
+ // Equipment activity is illustrative, and only shown for active assignments.
+ if(a.working&&!moving){
+   const phase=paused?0:(frame+i)%8;
+   ctx.fillStyle="#70eaff";ctx.globalAlpha=.35+phase*.06;
+   for(let j=0;j<3;j++)ctx.fillRect(16+j*3,-22-((phase+j)%3)*3,2,2);
+   ctx.globalAlpha=1;
+ }
  ctx.restore();hits.push({a,xy});
 }
 
