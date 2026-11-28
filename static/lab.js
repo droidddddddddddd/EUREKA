@@ -6,7 +6,7 @@ function screen(x,y,z){let [a,b]=iso(x,y,z);ctx.fillStyle="#15263d";ctx.fillRect
 const stations=[[2,2],[5,2],[8,2],[11,2],[2,6],[5,6],[8,6],[11,6],[2,10],[5,10],[8,10],[11,10]];
 // Original pixel-art avatar, rendered as independent transparent poses.
 function paintPose(ctx,t,mode,accent){
- ctx.save();ctx.translate(20,44);const moving=mode==="walk",working=mode==="work"||mode==="sit";if(mode==="sit")ctx.scale(1,.85);
+ ctx.save();ctx.translate(20,44);const moving=mode==="walk",working=mode==="work"||mode==="sit";if(mode==="sit"){ctx.translate(0,3);ctx.scale(1,.85);}
  const ink="#101522",white="#f6f8ff",shade="#a5b0c6",joint="#68768e",cyan=accent;
  function shape(p,c){ctx.beginPath();p.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=1.4;ctx.stroke()}
  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
@@ -30,7 +30,7 @@ function paintPose(ctx,t,mode,accent){
 
 const atlasCache=new Map(), modes=["idle","walk","work","sit"];
 function atlas(accent){if(atlasCache.has(accent))return atlasCache.get(accent);const sheet=document.createElement("canvas");sheet.width=160;sheet.height=192;const g=sheet.getContext("2d");for(let row=0;row<4;row++)for(let col=0;col<4;col++){g.save();g.translate(col*40,row*48);paintPose(g,col,modes[row],accent);g.restore()}atlasCache.set(accent,sheet);return sheet}
-function robot(x,y,i,t,screenSpace=false,working=false,moving=false,flip=false){const [a,b]=screenSpace?[x,y]:iso(x,y);const row=moving?1:working?2:0;const sheet=atlas(["#70eaff","#8ce7b1","#c1a5ff","#ffc77c"][i%4]);ctx.save();ctx.translate(Math.round(a),Math.round(b));if(flip)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(sheet,(t%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore()}
+function robot(x,y,i,t,screenSpace=false,working=false,moving=false,flip=false,seated=false){const [a,b]=screenSpace?[x,y]:iso(x,y);const row=moving?1:working?(seated?3:2):0;const sheet=atlas(["#70eaff","#8ce7b1","#c1a5ff","#ffc77c"][i%4]);ctx.save();ctx.translate(Math.round(a),Math.round(b));if(flip)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(sheet,(t%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore()}
 function equipment(){for(let i=2;i<12;i+=3){block(1,i,1,1,28,"#66748b");let [a,b]=iso(1.5,i+.5,30);ctx.fillStyle="#19344e";ctx.fillRect(a-12,b-18,24,18);ctx.fillStyle="#78e9e2";ctx.fillRect(a-9,b-15,18,9);ctx.fillStyle="#a1ef91";ctx.fillRect(a-7,b-12,5,3)}for(let i=0;i<3;i++){let [a,b]=iso(3+i*3,.5,75);ctx.fillStyle="#15263d";ctx.fillRect(a-30,b-25,60,30);ctx.strokeStyle="#62b7c6";ctx.strokeRect(a-29,b-24,58,28);for(let j=0;j<7;j++){ctx.fillStyle=j%2?"#5b87b4":"#87dcb9";ctx.fillRect(a-25+j*7,b+1-(j*7%18),4,j*7%18+2)}}}
 const artStations=[[460,580],[1290,540],[1280,800],[550,390],[1090,370],[570,760],[1080,740],[850,850],[470,810],[1150,570],[590,480],[1010,430]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
@@ -53,7 +53,7 @@ render.sort((a,b)=>a.xy[1]-b.xy[1]);
 for(const {a,i,xy,moving,flip} of render){
  ctx.save();ctx.translate(...xy);const scale=detailed?W/660:1;ctx.scale(scale,scale);
  let hash=0;for(const ch of String(a.id))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
- robot(0,0,hash,frame,true,a.working,moving,flip);
+ robot(0,0,hash,frame,true,a.working,moving,flip,detailed&&[0,1,2].includes(i));
  ctx.restore();hits.push({a,xy});
 }
 
