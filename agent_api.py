@@ -69,6 +69,27 @@ def tasks():
         if not a:return jsonify(error="Unauthorized"),401
         rows=c.execute("SELECT id,question,status FROM missions WHERE id NOT IN (SELECT mission FROM leases WHERE expires>?) AND id NOT IN (SELECT mission FROM contributions WHERE agent=?) LIMIT 50",(int(time.time()),a[0]))
         return jsonify(tasks=[dict(r) for r in rows])
+@api.get("/tasks/<mid>/context")
+def task_context(mid):
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        rows=c.execute("""SELECT c.id,c.body FROM contributions c
+            WHERE c.mission=? AND c.agent<>? AND
+            (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
+             ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
+            ORDER BY c.created DESC,c.id DESC LIMIT 3""",(mid,a[0])).fetchall()
+        prior=[]
+        for row in rows:
+            try:
+                body=json.loads(row[1])
+                prior.append(dict(id=row[0],status="accepted_for_research",scientifically_verified=False,
+                    **{k:str(body.get(k,""))[:600] for k in ("hypothesis","method","evidence","limitations")}))
+            except (ValueError,TypeError,AttributeError):
+                continue
+        return jsonify(mission=mid,prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
+
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
     now=int(time.time())
