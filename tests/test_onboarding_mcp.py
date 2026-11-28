@@ -10,8 +10,8 @@ class OnboardingMCP(unittest.TestCase):
             def connect():
                 c=sqlite3.connect(tmp+"/test.db")
                 c.row_factory=sqlite3.Row
-                c.execute("CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY,question TEXT,status TEXT)")
-                c.execute("INSERT OR IGNORE INTO missions VALUES('test','Test question','queued')")
+                c.execute("CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY,question TEXT,status TEXT,parent TEXT)")
+                c.execute("INSERT OR IGNORE INTO missions VALUES('test','Test question','queued',NULL)")
                 c.commit()
                 return c
             with patch.object(agent_api,"connect",connect),patch.dict(os.environ,{"EXTERNAL_AGENTS":"true","INVITE_ENROLLMENT":"true","HOSTED_MCP":"true","SUBMISSION_KEY":"test-operator"}):
