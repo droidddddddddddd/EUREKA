@@ -119,6 +119,13 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/director")
+def director_plan():
+    from research_director import rank
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        return jsonify(rank(c,int(time.time()))),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/recommendations/<mid>")
 def mission_recommendations(mid):
     from research_recommendations import recommend
