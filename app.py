@@ -365,6 +365,14 @@ def network_compute():
     from agent_api import compute_statistics,network_statistics
     return jsonify(**compute_statistics(),**network_statistics())
 
+@app.get("/achievements/compute/<uid>")
+def compute_achievement(uid):
+    from compute_reports import report
+    with connect() as c:
+        data=report(c,uid)
+    if data is None:return "No matching recorded result available",404
+    return render_template("compute_report.html",report=data)
+
 @app.get("/achievements")
 def achievements():
     return render_template("achievements.html")
