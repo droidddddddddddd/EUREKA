@@ -235,6 +235,14 @@ def mission_discovery_candidates(mid):
         try:return jsonify(registry.register(c,mid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
+@open_agents.get("/publication-drafts/<mid>/<cid>")
+def publication_draft(mid,cid):
+    from publication_packages import package
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:return jsonify(package(c,mid,cid)),200,{"Cache-Control":"no-store"}
+        except ValueError:return jsonify(error="Candidate or source evidence unavailable"),404
+
 @open_agents.get("/roadmap/<mid>")
 def mission_roadmap(mid):
     from research_agenda import roadmap
