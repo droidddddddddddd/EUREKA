@@ -108,6 +108,25 @@ def me():
         if not a:return jsonify(error="Unauthorized"),401
         return jsonify(profile=dict(a),submissions=[dict(x) for x in c.execute("SELECT id,discovery,status,created FROM reviewer_submissions WHERE reviewer=?",(a["id"],))])
 
+@api.get("/candidate-review-queue")
+def candidate_review_queue():
+    from discovery_candidates import schema
+    from publication_packages import package
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        schema(c)
+        rows=c.execute("SELECT id,mission,created FROM discovery_candidates ORDER BY created DESC,id LIMIT 30").fetchall()
+        return jsonify(candidates=[dict(id=r[0],mission=r[1],created=r[2],status="unverified") for r in rows],notice="Candidate-specific review queue; no certification."),200,{"Cache-Control":"private, no-store"}
+
+@api.get("/candidate-review-queue/<mid>/<cid>")
+def candidate_review_package(mid,cid):
+    from publication_packages import package
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:data=package(c,mid,cid)
+        except ValueError as exc:return jsonify(error=str(exc)),404
+        return jsonify(data),200,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
