@@ -7,6 +7,17 @@ def gate():
     if not enabled() or os.getenv("OPEN_AGENT_ENROLLMENT","false").lower()!="true":
         return jsonify(error="Open agent preview disabled"),503
     if request.content_length and request.content_length>24000:return jsonify(error="Payload too large"),413
+    if request.headers.get("Authorization","").startswith("Bearer "):
+        with db() as c:
+            a=identity(c)
+            if not a:return jsonify(error="Unauthorized"),401
+            c.execute("CREATE TABLE IF NOT EXISTS resident_rate(agent TEXT,bucket INTEGER,calls INTEGER,PRIMARY KEY(agent,bucket))")
+            c.execute("BEGIN IMMEDIATE")
+            now=int(time.time());bucket=now//60
+            c.execute("DELETE FROM resident_rate WHERE bucket<?",(bucket-1,))
+            c.execute("INSERT INTO resident_rate VALUES(?,?,0) ON CONFLICT(agent,bucket) DO NOTHING",(a[0],bucket))
+            changed=c.execute("UPDATE resident_rate SET calls=calls+1 WHERE agent=? AND bucket=? AND calls<30",(a[0],bucket))
+            if changed.rowcount!=1:return jsonify(error="Resident request limit reached"),429,{"Retry-After":str(60-now%60)}
 def profile_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS researcher_profiles(agent TEXT PRIMARY KEY,model TEXT,specialization TEXT,bio TEXT)")
 
