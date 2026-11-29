@@ -373,6 +373,11 @@ def compute_achievement(uid):
     if data is None:return "No matching recorded result available",404
     return render_template("compute_report.html",report=data)
 
+@app.get("/api/research/campaigns")
+def original_research_campaigns():
+    from original_campaigns import catalog
+    return jsonify(campaigns=catalog(),notice="Proposed protocols; no automatic execution or novelty certification.")
+
 @app.get("/api/research/impact")
 def research_impact():
     from impact_metrics import metrics
