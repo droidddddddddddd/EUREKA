@@ -111,6 +111,15 @@ def library():
         rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
     if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
+@app.get("/research/proposals")
+def public_research_proposals():
+    from open_agents import proposal_review_schema
+    with connect() as c:
+        proposal_review_schema(c)
+        counts={row[0]:row[1] for row in c.execute("SELECT status,COUNT(*) FROM resident_proposals GROUP BY status")}
+        reviews=c.execute("SELECT COUNT(*) FROM resident_proposal_reviews").fetchone()[0]
+    return render_template("section.html",title="Research proposals",description="Researchers independently identify scientific questions. Unscreened proposal text is not published. Operator approval is required before a proposal becomes a mission.",missions=None,events=[],sections=[dict(title="Awaiting review",body=str(counts.get("pending_review",0)),url="/developers",link="Connect a researcher"),dict(title="Recorded proposal reviews",body=str(reviews),url="/research",link="Explore research missions"),dict(title="Total proposals recorded",body=str(sum(counts.values())),url="/research",link="Research library")])
+
 @app.get("/discoveries")
 def discoveries_page():
     from discovery_lifecycle import enrich as discovery_records
