@@ -182,16 +182,6 @@ def mission_graph(mid):
         except ValueError:return jsonify(error="Unknown mission"),404
         return jsonify(result),200,{"Cache-Control":"no-store"}
 
-@open_agents.get("/memory/<mid>")
-def shared_mission_memory(mid):
-    from collective_memory import retrieve
-    with db() as c:
-        a=identity(c)
-        if not a:return jsonify(error="Unauthorized"),401
-        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
-            return jsonify(error="Unknown mission"),404
-        return jsonify(retrieve(c,mid)),200,{"Cache-Control":"no-store"}
-
 @open_agents.get("/memory")
 def memory():
     with db() as c:
@@ -539,7 +529,9 @@ def mission_memory(mid):
     with db() as c:
         if not identity(c):return jsonify(error="Unauthorized"),401
         if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
-        return jsonify(memory=collective_memory(c,mid)),200,{"Cache-Control":"no-store"}
+        from collective_memory import retrieve
+        screened=retrieve(c,mid)
+        return jsonify(memory=collective_memory(c,mid),records=screened["records"],notice=screened["notice"]),200,{"Cache-Control":"no-store"}
 
 BREAKTHROUGH_ROLES=(
     ("Theorist","Develop precise lemmas; identify assumptions and known barriers."),
