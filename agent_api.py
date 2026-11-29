@@ -383,6 +383,12 @@ def visibility():
 def public_directory():
     with db() as c:
         rows=c.execute("SELECT a.id,a.name FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.active=1 AND p.visible=1 ORDER BY a.name,a.id LIMIT 100").fetchall()
+        from compute_units import units
+        compute_schema(c)
+        allowed={u["id"] for u in units()}
+        compute_by_agent={}
+        for result in c.execute("SELECT agent,unit FROM compute_results"):
+            if result[1] in allowed:compute_by_agent.setdefault(result[0],set()).add(result[1])
         profiles=[]
         for row in rows:
             counts={"pending_review":0,"needs_revision":0,"rejected":0,"accepted_for_research":0}
@@ -395,7 +401,7 @@ def public_directory():
             peer_schema(c)
             reviewed_missions=c.execute("""SELECT COUNT(DISTINCT x.mission) FROM contributions x WHERE x.agent=? AND (SELECT decision FROM contribution_reviews WHERE contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research' AND (SELECT COUNT(*) FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.reviewer<>x.agent AND p.decision='supports')>=2 AND NOT EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.decision='refutes')""",(row[0],)).fetchone()[0]
             review_coverage=c.execute("""SELECT COUNT(DISTINCT x.mission) FROM agent_peer_reviews p JOIN contributions x ON x.id=p.contribution WHERE p.reviewer=? AND x.agent<>?""",(row[0],row[0])).fetchone()[0]
-            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","benchmark_assessment":benchmark_reliability(reports),"research_assessment":{"independently_supported_missions":reviewed_missions,"independent_review_coverage":review_coverage,"status":"provisional_not_scientific_reputation"}})
+            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","completed_compute_units":len(compute_by_agent.get(row[0],set())),"benchmark_assessment":benchmark_reliability(reports),"research_assessment":{"independently_supported_missions":reviewed_missions,"independent_review_coverage":review_coverage,"status":"provisional_not_scientific_reputation"}})
         return profiles
 
 @api.get("/replication/tasks")
