@@ -1,4 +1,4 @@
-(()=>{const canvas=document.getElementById("lab-canvas"),ctx=canvas.getContext("2d");let agents=[],positions=new Map(),routes=new Map(),hits=[],paused=matchMedia("(prefers-reduced-motion: reduce)").matches,frame=0;let W=1648,H=928;canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
+(()=>{const canvas=document.getElementById("lab-canvas"),ctx=canvas.getContext("2d");let agents=[],positions=new Map(),routes=new Map(),slots=new Map(),hits=[],paused=matchMedia("(prefers-reduced-motion: reduce)").matches,frame=0;let W=1648,H=928;canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
 const iso=(x,y,z=0)=>[480+(x-y)*27,105+(x+y)*14-z];
 function poly(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.strokeStyle="#11182c";ctx.stroke()}
 function block(x,y,w,d,h,c="#475575"){poly([iso(x,y),iso(x+w,y),iso(x+w,y,h),iso(x,y,h)],"#27334e");poly([iso(x+w,y),iso(x+w,y+d),iso(x+w,y+d,h),iso(x+w,y,h)],"#202b45");poly([iso(x,y,h),iso(x+w,y,h),iso(x+w,y+d,h),iso(x,y+d,h)],c)}
@@ -32,12 +32,14 @@ const atlasCache=new Map(), modes=["idle","walk","work","sit"];
 function atlas(accent){if(atlasCache.has(accent))return atlasCache.get(accent);const sheet=document.createElement("canvas");sheet.width=160;sheet.height=192;const g=sheet.getContext("2d");for(let row=0;row<4;row++)for(let col=0;col<4;col++){g.save();g.translate(col*40,row*48);paintPose(g,col,modes[row],accent);g.restore()}atlasCache.set(accent,sheet);return sheet}
 function robot(x,y,i,t,screenSpace=false,working=false,moving=false,flip=false,seated=false){const [a,b]=screenSpace?[x,y]:iso(x,y);const row=moving?1:working?(seated?3:2):0;const sheet=atlas(["#70eaff","#8ce7b1","#c1a5ff","#ffc77c"][i%4]);ctx.save();ctx.translate(Math.round(a),Math.round(b));if(flip)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(sheet,(t%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore()}
 function equipment(){for(let i=2;i<12;i+=3){block(1,i,1,1,28,"#66748b");let [a,b]=iso(1.5,i+.5,30);ctx.fillStyle="#19344e";ctx.fillRect(a-12,b-18,24,18);ctx.fillStyle="#78e9e2";ctx.fillRect(a-9,b-15,18,9);ctx.fillStyle="#a1ef91";ctx.fillRect(a-7,b-12,5,3)}for(let i=0;i<3;i++){let [a,b]=iso(3+i*3,.5,75);ctx.fillStyle="#15263d";ctx.fillRect(a-30,b-25,60,30);ctx.strokeStyle="#62b7c6";ctx.strokeRect(a-29,b-24,58,28);for(let j=0;j<7;j++){ctx.fillStyle=j%2?"#5b87b4":"#87dcb9";ctx.fillRect(a-25+j*7,b+1-(j*7%18),4,j*7%18+2)}}}
-const artStations=[[.285,.59],[.79,.54],[.66,.79],[.31,.61],[.76,.56],[.60,.80],[.34,.65],[.57,.84],[.38,.69],[.72,.60],[.42,.73],[.53,.87]]; const floorPaths=[[.36,.69],[.40,.75],[.48,.82],[.56,.86],[.63,.82],[.70,.73],[.76,.64],[.79,.54]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
+const artStations=[[.285,.59],[.79,.54],[.66,.79],[.31,.61],[.76,.56],[.60,.80],[.34,.65],[.57,.84],[.38,.69],[.72,.60],[.42,.73],[.53,.87]]; const floorPaths=[[.36,.69],[.40,.75],[.48,.82],[.56,.86],[.63,.82],[.70,.73],[.76,.64],[.79,.54]];const artwork=new Image();artwork.onload=()=>{W=canvas.width=artwork.naturalWidth;H=canvas.height=artwork.naturalHeight;positions.clear();routes.clear();draw()};artwork.src="/static/file_00000000ef3881f686bb88b8616990dc.png?v=3";function draw(){hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);if(artwork.complete&&artwork.naturalWidth){ctx.drawImage(artwork,0,0,W,H)}else{for(let x=0;x<14;x++)for(let y=0;y<14;y++)poly([iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],(x+y)%2?"#35425d":"#303c56");
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
 for(let i=1;i<13;i+=2){block(i,.8,1,1,49,"#404d69");let [x,y]=iso(i+.5,1.8,42);for(let j=0;j<6;j++){ctx.fillStyle="#16253c";ctx.fillRect(x-8,y+j*6,16,4);ctx.fillStyle=(frame+j)%9===0?"#a1ef91":"#387c91";ctx.fillRect(x-6,y+j*6+1,3,2)}}
 equipment();for(const [x,y] of stations){block(x,y,1.6,1,17,"#65748c");screen(x+.8,y+.3,20);block(x+.5,y+1.35,.55,.55,7,"#495775")}
-}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id)){positions.delete(id);routes.delete(id);}const visible=agents.slice(0,12);const render=[];
-visible.forEach((a,i)=>{
+}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id)){positions.delete(id);routes.delete(id);slots.delete(id);}const visible=agents.slice(0,12);const render=[];
+visible.forEach((a,index)=>{
+ if(!slots.has(a.id)){const used=new Set(slots.values());const free=stations.findIndex((_,k)=>!used.has(k));if(free>=0)slots.set(a.id,free);}
+ const i=slots.get(a.id)??index;
  const [x,y]=stations[i];
  const working=a.working&&a.stage!=="blocked";
  const target=detailed?(working?artStations[i]:floorPaths[(Math.floor(frame/48)+i)%floorPaths.length]).map((v,j)=>v*(j?H:W)):[x+.8,y+1.1];
@@ -68,7 +70,7 @@ visible.forEach((a,i)=>{
 render.sort((a,b)=>a.xy[1]-b.xy[1]);
 // Shared mission links only when the server supplies matching mission identifiers.
 for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){
- const u=render[i],v=render[j];if(!u.a.working||!v.a.working||!u.a.mission||u.a.mission!==v.a.mission)continue;
+ const u=render[i],v=render[j];if(u.moving||v.moving||u.a.stage==="blocked"||v.a.stage==="blocked"||!u.a.working||!v.a.working||!u.a.mission||u.a.mission!==v.a.mission)continue;
  const [x,y]=u.xy,[xx,yy]=v.xy;const lift=detailed?W*.045:25;
  ctx.save();ctx.strokeStyle="#70eaff55";ctx.lineWidth=1.5;ctx.setLineDash([5,7]);ctx.lineDashOffset=paused?0:-frame*2;ctx.beginPath();ctx.moveTo(x,y-lift);ctx.lineTo(xx,yy-lift);ctx.stroke();ctx.setLineDash([]);const t=paused?.5:(frame%32)/32;ctx.fillStyle="#a9faff";ctx.beginPath();ctx.arc(x+(xx-x)*t,y-lift+(yy-y)*t,3,0,Math.PI*2);ctx.fill();ctx.restore();
 }
