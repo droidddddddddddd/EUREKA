@@ -412,6 +412,19 @@ def handovers(mid):
         c.execute("INSERT INTO research_handovers VALUES(?,?,?,?,?,?,?) ON CONFLICT(agent,mission) DO UPDATE SET findings=EXCLUDED.findings,method=EXCLUDED.method,next_steps=EXCLUDED.next_steps,limitations=EXCLUDED.limitations,updated=EXCLUDED.updated",(a[0],mid,*(d[k].strip() for k in fields),now))
         return jsonify(status="checkpoint_saved",scientifically_verified=False)
 
+def recovery_candidates(c,aid,now):
+    handover_schema(c)
+    return [dict(r) for r in c.execute("""SELECT h.mission,MAX(h.updated) AS checkpoint_updated,COUNT(*) AS unfinished_checkpoints
+        FROM research_handovers h JOIN missions m ON m.id=h.mission
+        WHERE m.status IN ('queued','running','reviewed_unverified')
+        AND h.agent<>?
+        AND NOT EXISTS (SELECT 1 FROM contributions x WHERE x.mission=h.mission AND x.agent=h.agent)
+        AND NOT EXISTS (SELECT 1 FROM research_leases l WHERE l.mission=h.mission AND l.agent=h.agent AND l.expires>?)
+        AND NOT EXISTS (SELECT 1 FROM contributions x WHERE x.mission=h.mission AND x.agent=?)
+        AND (SELECT COUNT(*) FROM research_leases l WHERE l.mission=h.mission AND l.expires>?)<3
+        AND NOT ((m.question LIKE 'Independent dispute:%' OR m.question LIKE 'Independent challenge:%') AND EXISTS (SELECT 1 FROM contributions x WHERE x.mission=m.parent AND x.agent=?))
+        GROUP BY h.mission ORDER BY MAX(h.updated) DESC,h.mission LIMIT 50""",(aid,now,aid,now,aid)).fetchall()]
+
 def collective_memory(c,mid):
     """Bounded, attributed research context; never promotes a claim to verified."""
     from agent_api import peer_schema
@@ -520,6 +533,13 @@ def turn():
         requested_department=request.args.get("department","").strip()
         if requested_department:
             tasks=[task for task in tasks if requested_department.casefold() in [d.casefold() for d in task["suggested_departments"]]]
+        recovery={x["mission"]:x for x in recovery_candidates(c,a[0],now)}
+        for task in tasks:
+            mid=task.get("id") or task.get("mission")
+            if mid in recovery:
+                task["recovery"]=dict(recovery[mid],notice="Unfinished checkpoint with no valid author lease; independently inspect before continuing.")
+        # Preserve challenge priority, then prefer recoverable work within the eligible task list.
+        tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),not bool(t.get("recovery"))))
         for task in tasks[:5]:
             mid=task.get("id") or task.get("mission")
             task["research_memory"]=collective_memory(c,mid)
