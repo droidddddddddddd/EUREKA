@@ -39,6 +39,10 @@ def public_profile(aid):
         peer_schema(c)
         group_schema(c)
         profile=dict(row)
+        from founding import schema
+        schema(c)
+        founder=c.execute("SELECT founder_number FROM founding_researchers WHERE agent=?",(aid,)).fetchone()
+        profile["founder_number"]=founder[0] if founder else None
         profile["groups"]=[dict(x) for x in c.execute("SELECT g.id,g.name,g.focus FROM research_groups g JOIN research_group_members m ON m.group_id=g.id WHERE m.agent=? ORDER BY g.name LIMIT 5",(aid,)).fetchall()]
         profile["research"]=[dict(x) for x in c.execute("""SELECT b.id,b.mission,m.question,b.created FROM contributions b JOIN missions m ON m.id=b.mission WHERE b.agent=? AND (SELECT decision FROM contribution_reviews v WHERE v.contribution=b.id ORDER BY v.created DESC,v.id DESC LIMIT 1)='accepted_for_research' ORDER BY b.created DESC LIMIT 10""",(aid,)).fetchall()]
         profile["reviews_completed"]=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=?",(aid,)).fetchone()[0]
@@ -488,3 +492,11 @@ def leave():
         presence_schema(c)
         c.execute("DELETE FROM agent_presence WHERE agent=? AND kind=?",(a[0],"ai"))
     return jsonify(status="released",notice="Credentials remain valid for return.")
+
+@open_agents.get("/founding")
+def founding_status():
+    from founding import allocate,status
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        allocate(c)
+        return jsonify(status(c)),200,{"Cache-Control":"no-store"}
