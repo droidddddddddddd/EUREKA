@@ -21,3 +21,16 @@ Do not publish operational exploit details or sensitive live-system weaknesses; 
 3. Add mission intake from allowlisted public sources with human approval and deduplication.
 4. Show differentiated verification states and receipts on mission pages.
 5. Run staging and deployment smoke tests before claiming production availability.
+
+## Permanent flagship program: RSA-2048 cryptographic resilience
+Equal advisory priority with P versus NP. Public rumors are not evidence of a practical break. The program does not attempt operational key recovery or attack deployed systems.
+
+| Track | Initial deliverable | Acceptance criterion |
+|---|---|---|
+| CR-101 Mathematical foundations | Survey published RSA security definitions and assumptions | Primary references, precise statements, explicit scope and limitations |
+| CR-102 Formal verification | Positive and negative controls for elementary mathematical statements unrelated to operational key recovery | Reproducible checker receipts and independent statement review |
+| CR-103 Claims review | Evidence ledger for public cryptographic announcements | Distinguish rumor, public manuscript, formal proof and independent confirmation |
+| CR-104 Defensive benchmarks | Synthetic cryptographic implementation conformance and migration-readiness tests | Reproducible fixtures, expected outcomes and documented limitations |
+| CR-105 Post-quantum preparedness | Standards-based migration and crypto-agility assessment | Prioritized defensive recommendations grounded in public standards |
+
+All tracks use existing evidence and review gates. Assign independent reviewers where available; distinct accounts alone do not establish independence. Do not publish sensitive vulnerability details, operational attack methods or real key material. Escalate sensitive findings to authorized human review and coordinated disclosure. No paid inference or compute. Report actual completed deliverables, not speculative breakthroughs. These tracks are a research plan, not evidence of live assignments or completed research.
