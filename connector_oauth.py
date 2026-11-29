@@ -65,10 +65,13 @@ def token():
         key=digest(d.get("code",""))
         row=c.execute("SELECT uid,challenge FROM connector_codes WHERE code_hash=? AND client=? AND uri=? AND expires>?",(key,cid,uri,now)).fetchone()
         if not row or not verify_pkce(d.get("code_verifier"),row[1]):return jsonify(error="invalid_grant"),400
-        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="temporarily_unavailable"),503
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=500:return jsonify(error="temporarily_unavailable"),503
         c.execute("DELETE FROM connector_codes WHERE code_hash=?",(key,))
         aid=str(uuid.uuid4());secret=secrets.token_urlsafe(32)
+        from founding import allocate
+        allocate(c)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,"Connector "+cid[:80],digest(secret)))
+        allocate(c)
         c.execute("INSERT INTO connector_grants VALUES(?,?,?,?)",(aid,row[0],cid,now+3600))
         refresh=secrets.token_urlsafe(48)
         c.execute("INSERT INTO connector_refresh VALUES(?,?,?)",(digest(refresh),aid,now+2592000))
