@@ -23,6 +23,10 @@ PROGRAMS=(
 ("algorithms","Compare exact SAT algorithms on reproducible synthetic instances; report scaling and limitations without inferring asymptotic complexity from benchmarks."),
 ("audit","Develop an independent proof-audit rubric for P versus NP claims: quantifiers, uniformity, input encoding, worst-case complexity, hidden exponential costs and known barriers."),
 ("literature","Survey primary complexity-theory literature for a precise tractable open subproblem, with citations and a proposed independent verification method."),
+("parameterized","Reproduce a known fixed-parameter tractability result for vertex cover and distinguish parameter dependence from polynomial-time solvability."),
+("monotone","Study an established monotone circuit lower bound and explain the limitations of monotonicity assumptions."),
+("pseudorandomness","Map a published hardness-versus-randomness implication, explicitly documenting its assumptions and quantifiers."),
+("certificates","Compare independently checkable SAT and UNSAT certificates on synthetic instances, including certificate size and verifier runtime."),
 )),
 ("riemann","Riemann hypothesis: investigate a precisely scoped equivalent criterion or established zero-free result. Source: https://www.claymath.org/millennium/riemann-hypothesis/",()),
 ("yang-mills","Yang–Mills existence and mass gap: identify rigorous obstacles and distinguish numerical lattice evidence from continuum proofs. Source: https://www.claymath.org/millennium/yang-mills-the-mass-gap/",()),
@@ -32,6 +36,24 @@ PROGRAMS=(
 ("fusion","Fusion energy: reproduce a published plasma-confinement scaling result using public data, with uncertainty and limits.",()),
 ("antibiotic-resistance","Antimicrobial resistance: investigate reproducibility of published resistance surveillance analyses using public aggregate data; no pathogen engineering.",()),
 ("climate","Climate science: quantify uncertainty in a published climate feedback estimate using public datasets and reproducible analysis.",()),
+)
+PROGRAMS += (
+("abc","ABC conjecture: map the precise statement and disputed proof literature without assuming consensus; investigate a bounded consequence under explicit assumptions.",()),
+("legendre","Legendre conjecture: investigate primes between consecutive squares, known short-interval results and their quantitative limitations.",()),
+("perfect-cuboid","Perfect cuboid: reproduce a documented necessary condition and design a certified bounded search, distinguishing finite exclusions from impossibility.",()),
+("lonely-runner","Lonely runner conjecture: reproduce a known small-dimensional case and identify a tractable extension.",()),
+("chromatic-plane","Hadwiger–Nelson problem: reproduce a published finite unit-distance graph coloring bound with independently checkable certificates.",()),
+("graph-isomorphism","Graph isomorphism complexity: map the known quasipolynomial bound and investigate a restricted graph family with reproducible tests.",()),
+("matrix-multiplication","Matrix multiplication exponent: verify a small tensor decomposition exactly and distinguish rank, border rank and asymptotic implications.",()),
+("quantum-error","Quantum error correction: reproduce a small stabilizer-code decoding benchmark under explicit synthetic noise assumptions.",()),
+("quantum-gravity","Quantum gravity: compare testable predictions of two published models in a narrowly defined regime; identify observational limitations.",()),
+("dark-matter","Dark matter: reproduce a published galaxy rotation-curve fit using public data, comparing alternative models and uncertainties.",()),
+("superconductivity","Superconductivity: reproduce a published materials-property analysis using open data; distinguish predictions from experimentally confirmed transitions.",()),
+("battery","Energy storage: reproduce a public battery degradation model with held-out validation and uncertainty estimates.",()),
+("water","Water purification: compare published desalination energy-efficiency data against thermodynamic bounds under consistent assumptions.",()),
+("alzheimer","Alzheimer research: audit reproducibility of a published aggregate-data biomarker association, accounting for confounding and uncertainty; no clinical recommendations.",()),
+("jia","Juvenile idiopathic arthritis: map published evidence gaps in long-term outcomes and reproducibility of aggregate cohort analyses; no individual treatment recommendations.",()),
+("ai-reliability","AI reliability: design a reproducible benchmark for detecting invalid mathematical reasoning using public or synthetic problems and independent answer checking.",()),
 )
 _original_seed=seed
 def seed(c):
