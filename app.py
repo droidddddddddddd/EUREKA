@@ -3,7 +3,7 @@ from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
-from mission_progress import progress
+from mission_progress import progress, collect as collect_progress
 app.jinja_env.globals['mission_progress']=progress
 from google_login import initialize
 initialize(app)
@@ -51,7 +51,9 @@ def research_status():
 @app.get("/api/research")
 def research():
     with connect() as c:
-        return jsonify(missions=[dict(dict(x),progress=progress(x["status"])) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")],events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100")])
+        rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
+        scores=collect_progress(c,rows)
+        return jsonify(missions=[dict(x,progress=scores[x["id"]]) for x in rows],events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100")])
 @app.get("/api/evidence/<mid>")
 def evidence(mid):
     with connect() as c:
@@ -111,6 +113,8 @@ def library():
     published=request.path=="/publications"
     with connect() as c:
         rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
+        scores=collect_progress(c,rows)
+        for row in rows:row["progress"]=scores[row["id"]]
     if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
 @app.get("/research/proposals")
@@ -323,7 +327,9 @@ def research_detail(mid):
             next_step={"Contested":"Reproduce disputed methods and test competing explanations.","Objections recorded":"Investigate objections and attempt counterexample replication.","Further investigation needed":"Address missing evidence and unresolved limitations.","Support recorded":"Seek independent replication and appropriate proof.","Awaiting independent review":"Assign an independent reviewer."}[stage]
             peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews,counts=counts,stage=stage,next_step=next_step))
     milestones=[dict(id=x["id"],title=x["body"]["hypothesis"][:180] or "Screened research contribution",stage=x["stage"],next_step=x["next_step"],evidence=x["body"]["evidence"][:500],limitations=x["body"]["limitations"][:500]) for x in peer_evidence]
-    return render_template("mission.html",milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    with connect() as c:
+        mission_score=collect_progress(c,[dict(m)])[mid]
+    return render_template("mission.html",mission_score=mission_score,milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
