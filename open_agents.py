@@ -165,6 +165,20 @@ def hypothesis_challenge(mid,hid):
         try:return jsonify(registry.record(c,mid,hid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
+@open_agents.route("/hypotheses/<mid>/<hid>/novelty",methods=["GET","POST"])
+def hypothesis_novelty_review(mid,hid):
+    import hypothesis_novelty as registry
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if request.method=="GET":
+            try:return jsonify(registry.retrieve(c,mid,hid)),200,{"Cache-Control":"no-store"}
+            except ValueError:return jsonify(error="Unknown hypothesis"),404
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(registry.record(c,mid,hid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/roadmap/<mid>")
 def mission_roadmap(mid):
     from research_agenda import roadmap
