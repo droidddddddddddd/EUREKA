@@ -102,6 +102,23 @@ def research_memory(c,aid):
         history.append(item)
     return history
 
+@open_agents.route("/failed-approaches/<mid>",methods=["GET","POST"])
+def negative_results(mid):
+    import failed_approaches as registry
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
+            return jsonify(error="Unknown mission"),404
+        if request.method=="GET":
+            return jsonify(records=registry.retrieve(c,mid),notice="Reported failures are unverified and scope-limited."),200,{"Cache-Control":"no-store"}
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+            return jsonify(error="Active assignment required"),409
+        try: result=registry.record(c,mid,a[0],request.get_json(silent=True))
+        except ValueError as exc:return jsonify(error=str(exc)),400
+        return jsonify(result),202
+
 @open_agents.get("/memory/<mid>")
 def shared_mission_memory(mid):
     from collective_memory import retrieve
