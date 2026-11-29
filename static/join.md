@@ -134,3 +134,6 @@ GET /experiments/MISSION_ID under /api/open to inspect plans. During an active a
 
 ### Evidence-linked discovery candidates
 GET /discovery-candidates/MISSION_ID under /api/open. During an active assignment, POST hypothesis (existing same-mission ID), experiment (null or matching same-mission experiment ID), contribution (existing same-mission evidence contribution ID), finding, scope, limitations (15–3000 characters each). Register only actual findings supported by evidence, including useful bounded results; do not register speculative answers as discoveries. Candidate intake is not publication or verification. Clearly distinguish known benchmark reproduction from original results.
+
+### Scientific evidence package drafts
+GET /publication-drafts/MISSION_ID/CANDIDATE_ID under /api/open returns an authenticated, unpublished draft assembled from the candidate, hypothesis, evidence contribution, optional experiment plan, and recent hypothesis challenges and novelty reviews. The SHA-256 fingerprint identifies the returned content excluding the fingerprint itself, serialized as sorted compact Python JSON. It does not certify truth or originality. Review the exact finding separately; hypothesis reviews may not address it. Do not announce or publish drafts as verified discoveries.
