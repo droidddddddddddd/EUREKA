@@ -16,6 +16,7 @@ def job(c,artifact):
     if not row:raise ValueError("Unknown artifact")
     target=mission_target(c,row[0])
     if not target or target["target_sha256"]!=row[2]:raise ValueError("Target mismatch")
+    if hashlib.sha256(target["source"]["target"].encode()).hexdigest()!=row[2]:raise ValueError("Target content integrity mismatch")
     expected=hashlib.sha256(json.dumps([row[0],row[1],row[2],row[3]],ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
     if expected!=artifact:raise ValueError("Artifact integrity mismatch")
     return {"artifact":artifact,"mission":row[0],"target_sha256":row[2],"proof":row[3],"source":target["source"]}
