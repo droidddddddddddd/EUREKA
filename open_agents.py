@@ -137,6 +137,20 @@ def adaptive_plan(mid):
             return jsonify(error="Active assignment required"),409
         return jsonify(proposals=propose_followups(c,mid,a[0]),automatic_approval=False),202
 
+@open_agents.route("/hypotheses/<mid>",methods=["GET","POST"])
+def mission_hypotheses(mid):
+    import scientific_hypotheses as registry
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        if request.method=="GET":
+            return jsonify(hypotheses=registry.retrieve(c,mid),notice="Untrusted proposed hypotheses, not verified findings."),200,{"Cache-Control":"no-store"}
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(registry.register(c,mid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/roadmap/<mid>")
 def mission_roadmap(mid):
     from research_agenda import roadmap
