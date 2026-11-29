@@ -610,6 +610,8 @@ def turn():
                 task["recovery"]=dict(recovery[mid],notice="Unfinished checkpoint with no valid author lease; independently inspect before continuing.")
         # Preserve challenge priority, then prefer recoverable work within the eligible task list.
         tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),not bool(t.get("recovery"))))
+        from research_director import annotate_eligible
+        tasks=annotate_eligible(tasks)
         for task in tasks[:5]:
             mid=task.get("id") or task.get("mission")
             task["research_memory"]=collective_memory(c,mid)
