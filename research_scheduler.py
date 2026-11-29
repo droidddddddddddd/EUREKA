@@ -92,6 +92,21 @@ def schedule():
                 c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0]))
                 pending+=1
                 created+=1
+        # Keep a bounded supply of distinct evidence-driven follow-ups.
+        available=c.execute("""SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Evidence extension:%'
+            AND m.status IN ('queued','running','reviewed_unverified')
+            AND NOT EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)""").fetchone()[0]
+        candidates=c.execute("""SELECT b.id,b.mission FROM contributions b JOIN missions m ON m.id=b.mission
+            WHERE m.parent IS NULL AND (SELECT decision FROM contribution_reviews WHERE contribution=b.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'
+            ORDER BY b.created DESC,b.id LIMIT 100""").fetchall()
+        for rid,parent in candidates:
+            if available>=12:break
+            mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:evidence-extension:"+rid))
+            if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
+            question="Evidence extension: "+rid+". Consult the parent contribution; identify a specific unresolved limitation, reproduce the baseline, and test a genuinely new extension. Report negative results and uncertainty."
+            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,question,"queued",parent))
+            available+=1
+            created+=1
     return created
 
 if __name__ == "__main__":
