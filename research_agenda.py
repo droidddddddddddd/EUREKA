@@ -6,6 +6,7 @@ AGENDA=(
 ("Odd perfect numbers","Investigate whether known divisibility constraints on odd perfect numbers imply a stronger exclusion for a precisely specified factorization family."),
 ("Erdos–Straus conjecture","Investigate uncovered residue classes for the equation 4/n=1/x+1/y+1/z in positive integers; seek exact parametric identities or counterexamples to proposed identities.")
 )
+FLAGSHIP_CRYPTO=("RSA-2048 cryptographic resilience: Review published mathematical security assumptions, formal security models, standards and post-quantum migration guidance. Use only synthetic defensive benchmarks; exclude real keys, target-specific attacks and operational key recovery. Document evidence, limitations and responsible disclosure requirements.")
 DIVISIONS=(
 ("Physics: orbital integration","Investigate error growth in symplectic integration of the restricted two-body problem; establish a reproducible baseline before investigating long-term stability in perturbed systems."),
 ("Computer science: sorting networks","Investigate comparator-network size and depth tradeoffs for small input widths; establish exact zero-one principle baselines before searching for improved networks."),
@@ -16,6 +17,8 @@ def seed(connect,submit):
     with connect() as c:
         existing={r[0] for r in c.execute("SELECT question FROM missions")}
         active=sum(any(r[0].startswith(n+": ") for n,_ in AGENDA) for r in c.execute("SELECT question FROM missions WHERE status IN ('queued','running')"))
+    if FLAGSHIP_CRYPTO not in existing:
+        submit(FLAGSHIP_CRYPTO)
     for name,q in AGENDA:
         if active>=2:break
         question=name+": "+q
