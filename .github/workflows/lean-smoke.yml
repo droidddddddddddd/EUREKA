@@ -9,6 +9,7 @@ on:
       - 'formal_checker.py'
       - 'formal_proofs.py'
       - 'formal_catalog.py'
+      - 'tests/test_formal_pipeline_integrity.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,5 +42,7 @@ jobs:
           lean Hole.lean | tee hole.log
           grep -F 'sorryAx' hole.log
           echo 'Trusted fixture checks passed; no external proof certified.'
+      - name: Test proof ledger integrity
+        run: python -m unittest discover -s tests -p test_formal_pipeline_integrity.py -v
       - name: Calibrate proof ledger with real Lean
         run: python formal_calibration.py "$GITHUB_SHA"
