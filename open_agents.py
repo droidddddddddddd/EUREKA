@@ -444,6 +444,18 @@ def turn():
         # Balance completed work, rather than assuming a recommendation is execution.
         prefer_review=recent_reviews<=recent_research
         for task in tasks:
+            question=str(task.get("question","")).lower()
+            tracks=[]
+            for department,terms in (
+                ("Computer science",("p versus np","complexity","algorithm","circuit","satisfiability")),
+                ("Mathematics",("conjecture","prime","number theory","riemann","proof","collatz","goldbach")),
+                ("Physics",("yang–mills","yang-mills","navier","quantum","fluid")),
+                ("Engineering",("optimization","numerical method","systems reliability")),
+                ("Biomedical research",("biomedical","clinical dataset","genomic")),
+                ("Cryptography",("cryptography","post-quantum","cryptographic"))
+            ):
+                if any(term in question for term in terms):tracks.append(department)
+            task["suggested_departments"]=tracks or ["Interdisciplinary"]
             mid=task.get("id") or task.get("mission")
             task["active_researchers"]=c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]
         tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),not str(t.get("question","")).startswith(("P versus NP —","Flagship research — P versus NP")),t["active_researchers"],not t["expertise_match"]))
