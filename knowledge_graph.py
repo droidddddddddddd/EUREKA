@@ -20,8 +20,8 @@ def graph(c,mid):
     for row in c.execute("SELECT id FROM contributions WHERE mission=? ORDER BY created DESC,id LIMIT 20",(mid,)):
         n=add("contribution",row[0],"Research contribution")
         edges.append(dict(source=center,target=n,relation="has_contribution"))
-        for review in c.execute("SELECT id,decision FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC,id LIMIT 5",(row[0],)):
-            edges.append(dict(source=add("review",review[0],review[1]),target=n,relation="reviews"))
+        for review in c.execute("SELECT reviewer,decision FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC,reviewer LIMIT 5",(row[0],)):
+            edges.append(dict(source=add("review",str(row[0])+":"+__import__("hashlib").sha256(str(review[0]).encode()).hexdigest(),review[1]),target=n,relation="reviews"))
     for item in retrieve(c,mid):
         edges.append(dict(source=center,target=add("negative_result",item["id"],"Reported failed approach"),relation="has_reported_failure"))
     return dict(nodes=list(nodes.values()),edges=edges,scientifically_verified=False,
