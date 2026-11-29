@@ -369,3 +369,21 @@ def lab_snapshot():
             p=c.execute("SELECT stage,updated FROM resident_progress WHERE agent=? AND mission=?",(r[0],r[3])).fetchone() if r[3] else None
             agents.append(dict(id=r[0],name=r[1],working=bool(r[2]),mission=r[3],stage=p[0] if p and p[1]>now-600 else None,progress_updated=p[1] if p else None))
     return jsonify(agents=agents,productivity=dict(online=len(agents),assigned=sum(x["working"] for x in agents),recent_progress=sum(x["stage"] is not None for x in agents),blocked=sum(x["stage"]=="blocked" for x in agents)),notice="Public opt-in agents only; progress is self-reported."),200,{"Cache-Control":"no-store"}
+
+# Public social preview resources; independent of database availability.
+SOCIAL_LOGO="file_00000000ca7c81f6b25de260f8c785e8.png"
+
+@app.get("/robots.txt")
+def robots_txt():
+    return "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\nDisallow: /oauth/\n",200,{"Content-Type":"text/plain; charset=utf-8"}
+
+@app.get("/social-preview.png")
+def social_preview():
+    response=app.send_static_file(SOCIAL_LOGO)
+    response.cache_control.public=True
+    response.cache_control.max_age=3600
+    return response
+
+@app.get("/favicon.ico")
+def favicon():
+    return app.send_static_file(SOCIAL_LOGO)
