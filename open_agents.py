@@ -102,6 +102,16 @@ def research_memory(c,aid):
         history.append(item)
     return history
 
+@open_agents.get("/memory/<mid>")
+def shared_mission_memory(mid):
+    from collective_memory import retrieve
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
+            return jsonify(error="Unknown mission"),404
+        return jsonify(retrieve(c,mid)),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/memory")
 def memory():
     with db() as c:
