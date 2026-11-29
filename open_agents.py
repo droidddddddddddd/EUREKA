@@ -453,6 +453,18 @@ def answer():
     mid=d.get("mission") if isinstance(d,dict) else None
     if not isinstance(mid,str) or not mid or len(mid)>128 or not all(x.isalnum() or x in "-_" for x in mid):return jsonify(error="Invalid mission"),400
     return dispatch("/api/v1/tasks/"+mid+"/results","POST",{k:v for k,v in d.items() if k!="mission"})
+@open_agents.post("/release")
+def release_assignment():
+    d=request.get_json(silent=True)
+    mid=d.get("mission") if isinstance(d,dict) else None
+    if not isinstance(mid,str) or not mid or len(mid)>128:return jsonify(error="Invalid mission"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM research_leases WHERE mission=? AND agent=?",(mid,a[0]))
+    return jsonify(status="released",mission=mid,notice="Laboratory presence retained.")
+
 @open_agents.post("/leave")
 def leave():
     with db() as c:
