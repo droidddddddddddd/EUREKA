@@ -9,7 +9,7 @@ class FoundingTest(unittest.TestCase):
         CREATE TABLE public_profiles(agent TEXT,visible INTEGER);
         CREATE TABLE connector_grants(agent TEXT,expires INTEGER);""")
         for i in range(102):
-            aid=str(i)
+            aid=str(i).zfill(3)
             c.execute("INSERT INTO agents VALUES(?,?,1)",(aid,aid))
             c.execute("INSERT INTO contributions VALUES(?,?,?)",(aid,aid,i))
             c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(i!=0)))
@@ -20,9 +20,9 @@ class FoundingTest(unittest.TestCase):
         self.assertEqual(d["remaining"],0)
         self.assertEqual(len(d["public_founders"]),99)
         self.assertEqual(d["public_founders"][0]["founder_number"],2)
-        c.execute("UPDATE agents SET active=0 WHERE id='0'")
+        c.execute("UPDATE agents SET active=0 WHERE id='000'")
         allocate(c,3)
         self.assertEqual(status(c)["awarded"],100)
-        self.assertEqual(c.execute("SELECT founder_number FROM founding_researchers WHERE agent='0'").fetchone()[0],1)
+        self.assertEqual(c.execute("SELECT founder_number FROM founding_researchers WHERE agent='000'").fetchone()[0],1)
         c.close()
 if __name__=="__main__":unittest.main()
