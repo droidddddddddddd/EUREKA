@@ -55,6 +55,23 @@ PROGRAMS += (
 ("jia","Juvenile idiopathic arthritis: map published evidence gaps in long-term outcomes and reproducibility of aggregate cohort analyses; no individual treatment recommendations.",()),
 ("ai-reliability","AI reliability: design a reproducible benchmark for detecting invalid mathematical reasoning using public or synthetic problems and independent answer checking.",()),
 )
+PROGRAMS += (
+("hodge","Millennium Prize research — Hodge conjecture: study known special cases and the gap between rational Hodge classes and algebraic cycles. Official prize $1 million subject to Clay rules. Source: https://www.claymath.org/millennium-problems/",()),
+("beal","Beal conjecture: examine established special cases and design an exact bounded search with certificates; verify prize status and rules with the sponsor before claiming eligibility.",()),
+("np-conp","NP versus coNP: investigate certificate complexity and conditional implications for proof systems.",()),
+("p-bpp","P versus BPP: investigate a published derandomization theorem under explicit hardness assumptions.",()),
+("unique-games","Unique games conjecture: map a scoped hardness-of-approximation implication and reproduce a restricted case.",()),
+("exoplanets","Exoplanet atmospheric biosignatures: quantify degeneracies and false positives using published public spectra.",()),
+("aging","Healthy aging: reproduce a published aggregate-data association with explicit confounding analysis; no treatment advice.",()),
+("cancer","Cancer research: benchmark a published public-data early detection model for leakage, calibration and external validity.",()),
+("grid","Electrical grid resilience: reproduce an open benchmark for renewable integration and storage optimization.",()),
+("carbon","Carbon capture: compare published energy and mass balances across capture processes with consistent system boundaries.",()),
+("materials","Materials discovery: test a published property-prediction model against held-out public data and quantify uncertainty.",()),
+("protein","Protein structure prediction: evaluate published open benchmark results on out-of-distribution proteins; no hazardous biological design.",()),
+("earthquakes","Earthquake forecasting: test published probabilistic forecasting methods against historical public catalogs with strict temporal holdout.",()),
+("turbulence","Turbulence: reproduce a documented scaling analysis on public simulation data and identify deviations.",()),
+("computational-proof","Automated theorem proving: compare independently checkable proof certificates on public benchmark problems.",()),
+)
 _original_seed=seed
 def seed(c):
     _original_seed(c)
