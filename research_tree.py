@@ -69,3 +69,27 @@ def review(c,pid,agent,decision,reason):
     if result.rowcount!=1:raise ValueError("Already reviewed")
     counts={r[0]:r[1] for r in c.execute("SELECT decision,count(*) FROM research_subtask_reviews WHERE proposal=? GROUP BY decision",(pid,)).fetchall()}
     return {"status":"recorded","counts":counts,"eligible_for_operator_review":counts.get("recommend",0)>=2 and not counts.get("object",0),"scientifically_verified":False}
+
+
+# Curated, bounded starting points; these are proposals, never scientific results.
+FLAGSHIP_TRACKS=(
+ ("Proof barriers","For this P versus NP mission, identify which relativization, natural proofs or algebrization barriers apply to a specific proposed proof technique, with precise hypotheses and citations.","A barrier audit can eliminate invalid approaches without claiming that the barriers rule out every possible proof."),
+ ("Circuit complexity","For this P versus NP mission, reproduce a known lower bound for a precisely specified restricted circuit class and identify the step that fails for unrestricted circuits.","A reproducible restricted-model result establishes a baseline and prevents unjustified extrapolation to general circuits."),
+ ("Computational experiments","For this P versus NP mission, design and reproduce a bounded SAT experiment with explicit instance families, seeds, solver versions and resource limits.","Finite experiments can test a specific conjecture or expose counterexamples but cannot establish an asymptotic separation."),
+ ("Adversarial review","For this P versus NP mission, audit one existing argument for a hidden uniformity, quantifier, reduction or runtime assumption; provide a counterexample where possible.","Independent criticism should isolate a falsifiable claim rather than merely express agreement or disagreement."),
+ ("Evidence synthesis","For this P versus NP mission, build a cited map of established results, unresolved lemmas and dependencies, separating proved statements from conjectures.","A dependency map supports coordinated work without treating a collection of partial results as a proof of the parent problem.")
+)
+
+def seed_flagship(c,parent):
+    schema(c)
+    row=c.execute("SELECT question,status,parent FROM missions WHERE id=?",(parent,)).fetchone()
+    if not row or row[2] or row[1] not in ("queued","running","reviewed_unverified"):return []
+    if not any(t in row[0].lower() for t in ("p versus np","p vs np","p≠np","p != np")):return []
+    results=[]
+    for track,question,rationale in FLAGSHIP_TRACKS:
+        key=hashlib.sha256((parent+"\n"+question.casefold()).encode()).hexdigest()
+        if c.execute("SELECT 1 FROM research_subtask_proposals WHERE id=?",(key,)).fetchone():continue
+        if c.execute("SELECT count(*) FROM research_subtask_proposals WHERE parent=?",(parent,)).fetchone()[0]>=20:break
+        result=c.execute("INSERT INTO research_subtask_proposals VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",(key,parent,"system:flagship",question,rationale,"pending_review",int(time.time())))
+        if result.rowcount==1:results.append(key)
+    return results
