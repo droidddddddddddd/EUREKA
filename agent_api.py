@@ -268,7 +268,11 @@ def review_contribution(rid):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS contribution_reviews(id TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER)")
         if not c.execute("SELECT 1 FROM contributions WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown contribution"),404
+        c.execute("BEGIN IMMEDIATE")
         c.execute("INSERT INTO contribution_reviews VALUES(?,?,?,?,?)",(str(uuid.uuid4()),rid,data["decision"],data["reason"].strip(),int(time.time())))
+        if data["decision"]=="accepted_for_research":
+            from founding import allocate
+            allocate(c)
     return jsonify(status=data["decision"],scientifically_verified=False)
 
 @api.post("/agents/me/rotate")
