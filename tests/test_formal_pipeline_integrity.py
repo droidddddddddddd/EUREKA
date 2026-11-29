@@ -32,6 +32,12 @@ class FormalPipelineIntegrityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             job(self.c, a["artifact_id"])
 
+    def test_tampered_target_rejected(self):
+        a = enqueue(self.c, "m", "agent", "by trivial")
+        self.c.execute("UPDATE formal_targets SET manifest=?", (json.dumps({"target": "False", "toolchain": self.toolchain}),))
+        with self.assertRaises(ValueError):
+            job(self.c, a["artifact_id"])
+
     def test_report_is_not_certification(self):
         a = enqueue(self.c, "m", "agent", "by trivial")
         report = dict(artifact=a["artifact_id"], target_sha256=self.h,
