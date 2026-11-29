@@ -16,6 +16,12 @@ def stop(*args):
     sys.exit(0)
 signal.signal(signal.SIGTERM,stop)
 signal.signal(signal.SIGINT,stop)
+if os.getenv("EXTERNAL_AGENTS","false").lower()=="true":
+    from engine import connect
+    from security_research import seed
+    with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        seed(c)
 children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0.0:"+os.getenv("PORT","8000"),"app:app"]))
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     # Avoid spending research allowance on repeated deploy connectivity probes.
