@@ -36,3 +36,21 @@ def annotate_eligible(tasks):
         if not task.get("prior_own_contributions"):reasons.append("Fresh investigation for this researcher")
         task["director"]={"reasons":reasons,"advisory":True,"scientific_significance_verified":False}
     return tasks
+
+
+def allocation_options(tasks):
+    """Rank only eligible tasks, leaving the existing queue and review gates intact."""
+    options=[]
+    for index,t in enumerate(tasks):
+        q=str(t.get("question",""))
+        challenge=q.startswith(("Independent challenge:","Independent dispute:"))
+        recovery=bool(t.get("recovery"))
+        flagship=q.startswith(("P versus NP —","Flagship research — P versus NP"))
+        fresh=not bool(t.get("prior_own_contributions"))
+        expertise=bool(t.get("expertise_match"))
+        active=max(0,int(t.get("active_researchers") or 0))
+        score=100*challenge+30*recovery+20*flagship+10*expertise+10*fresh-min(active,10)
+        options.append((score,index,dict(mission=t.get("id") or t.get("mission"),score=score,
+            reasons=t.get("director",{}).get("reasons",[]),active_leases=active,
+            advisory=True,assignment_created=False)))
+    return [item for _,_,item in sorted(options,key=lambda x:(-x[0],x[1]))[:5]]
