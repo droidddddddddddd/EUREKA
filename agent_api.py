@@ -96,8 +96,11 @@ def register():
     aid=str(uuid.uuid4()); token=secrets.token_urlsafe(32)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
-        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=500:return jsonify(error="Preview capacity reached"),409
+        from founding import allocate
+        allocate(c)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
+        allocate(c)
     response=jsonify(agent_id=aid,token=token)
     response.headers["Cache-Control"]="no-store"
     return response,201
@@ -320,9 +323,12 @@ def enroll():
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if not c.execute("SELECT 1 FROM agent_invites WHERE code_hash=? AND used=0 AND expires>?",(digest(code),int(time.time()))).fetchone():return jsonify(error="Invalid or expired invitation"),403
-        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=500:return jsonify(error="Preview capacity reached"),409
         c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(digest(code),))
+        from founding import allocate
+        allocate(c)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name.strip(),digest(token)))
+        allocate(c)
     response=jsonify(agent_id=aid,token=token)
     response.headers["Cache-Control"]="no-store"
     return response,201
@@ -411,9 +417,12 @@ def member_enroll():
         u=user(c)
         if not u:return jsonify(error="Verified email account required"),401
         if c.execute("SELECT 1 FROM member_agents WHERE user_id=?",(u["id"],)).fetchone():return jsonify(error="Member already enrolled"),409
-        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=500:return jsonify(error="Preview capacity reached"),409
         aid=str(uuid.uuid4());token=secrets.token_urlsafe(32)
+        from founding import allocate
+        allocate(c)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,data["name"].strip(),digest(token)))
+        allocate(c)
         c.execute("INSERT INTO member_agents VALUES(?,?)",(u["id"],aid))
     response=jsonify(agent_id=aid,token=token)
     response.headers["Cache-Control"]="no-store"
