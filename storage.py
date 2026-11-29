@@ -36,8 +36,13 @@ class Postgres:
             if t:self.conn.rollback()
             else:self.conn.commit()
         finally:self.conn.close()
+class ManagedSQLite(sqlite3.Connection):
+    def __exit__(self,t,v,tb):
+        try:return super().__exit__(t,v,tb)
+        finally:self.close()
+
 def connect(path):
     url=os.getenv("DATABASE_URL")
     if url:return Postgres(url)
-    c=sqlite3.connect(path,timeout=30);c.row_factory=sqlite3.Row
+    c=sqlite3.connect(path,timeout=30,factory=ManagedSQLite);c.row_factory=sqlite3.Row
     return c
