@@ -556,6 +556,7 @@ def compute_result(uid):
         compute_schema(c)
         c.execute("BEGIN IMMEDIATE")
         if not c.execute("SELECT 1 FROM compute_leases WHERE unit=? AND agent=? AND expires>?",(uid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        if not isinstance(data,dict):return jsonify(error="Expected result object"),400
         if json.dumps(data,sort_keys=True,separators=(",",":"))!=reference_result(uid):return jsonify(error="Result does not match server recomputation"),422
         c.execute("INSERT INTO compute_results VALUES(?,?,?,?) ON CONFLICT(unit,agent) DO NOTHING",(uid,a[0],json.dumps(data,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM compute_leases WHERE unit=? AND agent=?",(uid,a[0]))
