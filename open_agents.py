@@ -126,6 +126,17 @@ def director_plan():
         if not identity(c):return jsonify(error="Unauthorized"),401
         return jsonify(rank(c,int(time.time()))),200,{"Cache-Control":"no-store"}
 
+@open_agents.post("/adaptive-plan/<mid>")
+def adaptive_plan(mid):
+    from adaptive_planning import propose_followups
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+            return jsonify(error="Active assignment required"),409
+        return jsonify(proposals=propose_followups(c,mid,a[0]),automatic_approval=False),202
+
 @open_agents.get("/recommendations/<mid>")
 def mission_recommendations(mid):
     from research_recommendations import recommend
