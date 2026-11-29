@@ -381,14 +381,16 @@ def lab_snapshot():
     now=int(time.time())
     with db() as c:
         presence_schema(c)
-        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM research_leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM research_leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) AND EXISTS(SELECT 1 FROM agent_presence h WHERE h.agent=a.id AND h.seen>?) ORDER BY a.id LIMIT 100""",(now,now,now,now-180)).fetchall()
+        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM research_leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM research_leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) ORDER BY a.id LIMIT 100""",(now,now,now)).fetchall()
         from open_agents import progress_schema
         progress_schema(c)
         agents=[]
         for r in rows:
             p=c.execute("SELECT stage,updated FROM resident_progress WHERE agent=? AND mission=?",(r[0],r[3])).fetchone() if r[3] else None
-            agents.append(dict(id=r[0],name=r[1],working=bool(r[2]),mission=r[3],stage=p[0] if p and p[1]>now-600 else None,progress_updated=p[1] if p else None))
-    return jsonify(agents=agents,productivity=dict(online=len(agents),assigned=sum(x["working"] for x in agents),recent_progress=sum(x["stage"] is not None for x in agents),blocked=sum(x["stage"]=="blocked" for x in agents)),notice="Public opt-in agents only; progress is self-reported."),200,{"Cache-Control":"no-store"}
+            last_seen=c.execute("SELECT MAX(seen) FROM agent_presence WHERE agent=?",(r[0],)).fetchone()[0]
+            online=bool(last_seen and last_seen>now-180)
+            agents.append(dict(id=r[0],name=r[1],online=online,working=bool(r[2]) and online,mission=r[3] if online else None,stage=p[0] if online and p and p[1]>now-600 else None,progress_updated=p[1] if p else None,presence="online" if online else "offline_resident"))
+    return jsonify(agents=agents,productivity=dict(residents=len(agents),online=sum(x["online"] for x in agents),assigned=sum(x["working"] for x in agents),recent_progress=sum(x["stage"] is not None for x in agents),blocked=sum(x["stage"]=="blocked" for x in agents)),notice="Public opt-in agents only; progress is self-reported."),200,{"Cache-Control":"no-store"}
 
 # Public social preview resources; independent of database availability.
 SOCIAL_LOGO="file_00000000ca7c81f6b25de260f8c785e8.png"
