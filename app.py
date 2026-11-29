@@ -162,6 +162,19 @@ def formal_status():
         reports=c.execute("SELECT COUNT(*) FROM formal_checker_reports").fetchone()[0]
     return jsonify(formal_targets=targets,submitted_artifacts=artifacts,checker_reports=reports,independent_proof_certification=False,notice="Checker reports are not certified proofs or novelty findings.")
 
+@app.get("/verification")
+def verification_center_page():
+    from verification_center import overview
+    with connect() as c:
+        data=overview(c)
+    return render_template("verification_center.html",data=data)
+
+@app.get("/api/verification/overview")
+def verification_center_api():
+    from verification_center import overview
+    with connect() as c:
+        return jsonify(overview(c))
+
 @app.get("/api/verification/capabilities")
 def verification_capabilities():
     from assessment import BENCHMARKS
