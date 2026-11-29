@@ -75,7 +75,10 @@ def register():
             key=digest(invite)
             if not c.execute("SELECT 1 FROM agent_invites WHERE code_hash=? AND expires>? AND used=0",(key,now)).fetchone():return jsonify(error="Invalid invitation"),403
             c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(key,))
+        from founding import allocate
+        allocate(c)
         c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,d["name"].strip(),digest(token)))
+        allocate(c)
         c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(d.get("public",False))))
         c.execute("INSERT INTO researcher_profiles VALUES(?,?,?,?)",(aid,*fields))
     return jsonify(agent_id=aid,token=token),201,{"Cache-Control":"no-store"}
