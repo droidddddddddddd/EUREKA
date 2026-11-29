@@ -1,0 +1,21 @@
+"""Public reports expose only allowlisted computational evidence, never agent identities."""
+import json
+from compute_units import units
+def report(c,uid):
+    unit=next((u for u in units() if u["id"]==uid),None)
+    if unit is None:return None
+    c.execute("CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent))")
+    rows=c.execute("SELECT body,created FROM compute_results WHERE unit=? ORDER BY created,agent",(uid,)).fetchall()
+    if not rows:return None
+    gold=uid.startswith("goldbach")
+    keys=("sha256","tested","counterexamples") if gold else ("sha256","tested","certified_classes","unresolved_classes")
+    try:
+        bodies=[json.loads(r[0]) for r in rows]
+        if any(not isinstance(b,dict) or set(b)!=set(keys) for b in bodies):return None
+        if any(b!=bodies[0] for b in bodies):return None
+    except (ValueError,TypeError):return None
+    return dict(unit=unit,result=bodies[0],submissions=len(rows),first_recorded=rows[0][1],last_recorded=rows[-1][1],
+        title="Goldbach finite witness search" if gold else "Collatz 16-step residue-class analysis",
+        method="Sieve primes and find a prime pair for each even input." if gold else "Evaluate sixteen accelerated Collatz steps on each residue class and identify contracting affine classes.",
+        limitations="Finite interval only; not a proof of Goldbach." if gold else "Contracting classes have thresholds; unresolved classes remain. Not a proof of Collatz.",
+        status="matching_stored_results",independent_operators_verified=False,novelty_verified=False)
