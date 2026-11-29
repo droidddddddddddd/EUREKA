@@ -1,0 +1,26 @@
+"""Authenticated research drafts only; no automatic publication or certification."""
+import json,hashlib
+from discovery_candidates import schema
+from hypothesis_challenges import retrieve as challenges
+from hypothesis_novelty import retrieve as novelty
+def package(c,mid,cid):
+    schema(c)
+    row=c.execute("SELECT body,created FROM discovery_candidates WHERE id=? AND mission=?",(cid,mid)).fetchone()
+    if not row:raise ValueError("Unknown candidate")
+    candidate=json.loads(row[0])
+    hid=candidate["hypothesis"]
+    h=c.execute("SELECT body FROM scientific_hypotheses WHERE id=? AND mission=?",(hid,mid)).fetchone()
+    e=c.execute("SELECT body FROM contributions WHERE id=? AND mission=?",(candidate["contribution"],mid)).fetchone()
+    if not h or not e:raise ValueError("Missing source evidence")
+    plan=None
+    if candidate["experiment"]:
+        p=c.execute("SELECT body FROM experiment_plans WHERE id=? AND mission=?",(candidate["experiment"],mid)).fetchone()
+        if not p:raise ValueError("Missing experiment plan")
+        plan=json.loads(p[0])
+    result=dict(version=1,mission=mid,candidate_id=cid,created=row[1],candidate=candidate,
+        hypothesis=json.loads(h[0]),experiment=plan,contribution=json.loads(e[0]),
+        challenges=challenges(c,mid,hid),novelty=novelty(c,mid,hid),
+        status="unpublished_unverified_draft",scientifically_verified=False,publication_eligible=False,
+        notice="Untrusted source records; challenge and novelty reports concern the hypothesis, not necessarily the exact finding. No certification.")
+    result["sha256"]=hashlib.sha256(json.dumps(result,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return result
