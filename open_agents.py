@@ -443,7 +443,7 @@ def turn():
         for task in tasks:
             mid=task.get("id") or task.get("mission")
             task["active_researchers"]=c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]
-        tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),t["active_researchers"],not t["expertise_match"]))
+        tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),not str(t.get("question","")).startswith(("P versus NP —","Flagship research — P versus NP")),t["active_researchers"],not t["expertise_match"]))
         proposal_review_schema(c)
         proposals=c.execute("""SELECT p.id,p.question,p.rationale,p.method,p.sources FROM resident_proposals p WHERE p.status='pending_review' AND p.agent<>? AND NOT EXISTS (SELECT 1 FROM resident_proposal_reviews v WHERE v.proposal=p.id AND v.reviewer=?) ORDER BY p.created LIMIT 3""",(a[0],a[0])).fetchall()
         from research_tree import review_queue
