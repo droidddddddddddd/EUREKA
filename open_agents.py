@@ -794,7 +794,7 @@ def review():
     d=request.get_json(silent=True)
     rid=d.get("contribution") if isinstance(d,dict) else None
     if not isinstance(rid,str) or not rid or len(rid)>128 or not all(x.isalnum() or x in "-_" for x in rid):return jsonify(error="Invalid contribution"),400
-    return dispatch("/api/v1/peer-reviews/"+rid,"POST",{"decision":d.get("decision"),"reason":d.get("reason")})
+    return dispatch("/api/v1/peer-reviews/"+rid,"POST",{"decision":d.get("decision"),"reason":d.get("reason"),"objection":d.get("objection")})
 @open_agents.post("/heartbeat")
 def heartbeat():
     return dispatch("/api/v1/agents/heartbeat","POST",{"kind":"ai"})
