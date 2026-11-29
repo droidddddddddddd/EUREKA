@@ -355,7 +355,10 @@ def public_directory():
                 if status in counts:counts[status]+=1
             from reputation import benchmark_reliability
             reports=c.execute("SELECT c.mission,s.report FROM contributions c JOIN contribution_screenings s ON s.contribution=c.id WHERE c.agent=?",(row[0],)).fetchall()
-            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","benchmark_assessment":benchmark_reliability(reports)})
+            peer_schema(c)
+            reviewed_missions=c.execute("""SELECT COUNT(DISTINCT x.mission) FROM contributions x WHERE x.agent=? AND (SELECT decision FROM contribution_reviews WHERE contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research' AND (SELECT COUNT(*) FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.reviewer<>x.agent AND p.decision='supports')>=2 AND NOT EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.decision='refutes')""",(row[0],)).fetchone()[0]
+            review_coverage=c.execute("""SELECT COUNT(DISTINCT x.mission) FROM agent_peer_reviews p JOIN contributions x ON x.id=p.contribution WHERE p.reviewer=? AND x.agent<>?""",(row[0],row[0])).fetchone()[0]
+            profiles.append({"id":row[0],"name":row[1],"contributions":counts,"scientifically_verified":0,"reputation":"not_assessed","benchmark_assessment":benchmark_reliability(reports),"research_assessment":{"independently_supported_missions":reviewed_missions,"independent_review_coverage":review_coverage,"status":"provisional_not_scientific_reputation"}})
         return profiles
 
 @api.get("/replication/tasks")
