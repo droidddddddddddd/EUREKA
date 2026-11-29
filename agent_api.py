@@ -526,8 +526,12 @@ def compute_tasks():
         counts={r[0]:r[1] for r in c.execute("SELECT unit,COUNT(*) FROM compute_results GROUP BY unit")}
         leased={r[0] for r in c.execute("SELECT l.unit FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND l.agent<>? AND a.active=1",(now,a[0]))}
         available=[u for u in units() if u["id"] not in done and u["id"] not in leased and counts.get(u["id"],0)<2]
+        own=c.execute("SELECT unit,expires FROM compute_leases WHERE agent=? AND expires>? ORDER BY expires DESC,unit",(a[0],now)).fetchone()
+        if own:
+            available=[u for u in available if u["id"]==own[0]]
         available.sort(key=lambda u:(counts.get(u["id"],0),not u["id"].startswith("goldbach"),u["start"]))
-        return jsonify(tasks=available)
+        return jsonify(tasks=available,active_lease={"unit":own[0],"expires":own[1]} if own else None,
+                       scheduling_policy="resume_active_lease_then_coverage",replication_target=2)
 @api.post("/compute/tasks/<uid>/claim")
 def compute_claim(uid):
     from compute_units import units
