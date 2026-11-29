@@ -3,6 +3,8 @@ import hashlib,json,math
 def units():
     return [{"id":f"goldbach-v1-{lo}", "start":lo,"end":min(lo+998,20000)} for lo in range(4,20001,1000)]+[{"id":f"collatz16-v1-{lo}","start":lo,"end":lo+1023} for lo in range(0,65536,1024)]
 def compute(unit):
+    if not isinstance(unit,dict) or not any(unit==allowed for allowed in units()):
+        raise ValueError("Unknown or modified work unit")
     if unit["id"].startswith("collatz16-v1-"):return collatz_unit(unit)
     lo,hi=unit["start"],unit["end"]
     prime=bytearray([1])*(hi+1);prime[:2]=b"\x00\x00"
