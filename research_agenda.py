@@ -33,3 +33,21 @@ def seed(connect,submit):
         if question not in existing:
             submit(question)
             pending.append(question)
+
+
+def roadmap(c,mid,now):
+    """Derive an advisory roadmap from durable mission records."""
+    from research_tree import schema
+    from research_disputes import triage
+    root=c.execute("SELECT id,question,status,parent FROM missions WHERE id=?",(mid,)).fetchone()
+    if not root:raise ValueError("Unknown mission")
+    schema(c)
+    children=[dict(mission=r[0],question=r[1],status=r[2],logical_dependency_verified=False) for r in c.execute("SELECT id,question,status FROM missions WHERE parent=? ORDER BY id LIMIT 30",(mid,)).fetchall()]
+    pending=c.execute("SELECT COUNT(*) FROM research_subtask_proposals WHERE parent=? AND status='pending_review'",(mid,)).fetchone()[0]
+    active=c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]
+    disputes=triage(c,mid)["records"]
+    priorities=[]
+    if disputes:priorities.append("Independently investigate recorded objections")
+    if pending:priorities.append("Review pending subtask proposals")
+    if not active and root[2] in ("queued","running","reviewed_unverified"):priorities.append("Seek an eligible researcher")
+    return dict(mission=root[0],question=root[1],status=root[2],parent=root[3],subtasks=children,pending_proposals=pending,active_leases=active,recorded_disputes=disputes,priorities=priorities,scientifically_verified=False,notice="Bounded roadmap from stored records, not certified dependencies or solution progress.")
