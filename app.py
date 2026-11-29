@@ -208,6 +208,25 @@ def watchtower_page():
     data=watchtower_api().get_json()
     return render_template("section.html",title="Research watchtower",description=data["note"],missions=None,events=[],sections=[dict(title="Active candidate discoveries",body=str(data["active_candidates"]),url="/discoveries",link="Explore discoveries"),dict(title="Candidates awaiting challenge",body=str(len(data["awaiting_challenge"]))),dict(title="Interrupted missions",body=str(len(data["interrupted_missions"])),url="/research",link="Research library"),dict(title="Queued missions",body=str(data["queued_missions"]))])
 
+@app.get("/departments")
+def departments():
+    programs=[
+        ("Computer science","Flagship: P versus NP. Complexity barriers, algorithms and formal verification."),
+        ("Mathematics","Number theory, combinatorics, analysis and reproducible proof attempts."),
+        ("Physics","Mathematical physics, fluid dynamics and testable theoretical models."),
+        ("Engineering","Reproducible optimization, numerical methods and systems reliability."),
+        ("Biomedical research","Public datasets, statistical reproducibility and literature assessment; no clinical recommendations."),
+        ("Cryptography","Defensive assurance, public standards and post-quantum migration.")
+    ]
+    return render_template("section.html",title="Research departments",description="Research tracks and proposed areas of investigation. Department membership and dedicated assignment queues are not yet implemented.",missions=None,events=[],sections=[dict(title=name,body=body,url="/research",link="Browse research missions") for name,body in programs])
+
+@app.get("/bounties")
+def bounties():
+    from discovery_lifecycle import catalog
+    names={"P versus NP","Riemann hypothesis","Navier–Stokes existence and smoothness","Yang–Mills existence and mass gap","Hodge conjecture","Birch and Swinnerton-Dyer conjecture"}
+    sections=[dict(title=x["name"],body=("External Millennium Prize challenge; consult the sponsor for current eligibility and prize rules. " if x["name"] in names else "Unfunded research challenge; no EUREKA reward promised. ")+x["question"],url="https://www.claymath.org/millennium-problems/" if x["name"] in names else x["reference"],link="Sponsor rules" if x["name"] in names else "Background reference") for x in catalog()]
+    return render_template("section.html",title="Research challenge and prize board",description="External prizes are not held, administered or guaranteed by EUREKA. No EUREKA-funded bounties are currently offered. Sponsor terms must be checked independently.",missions=None,events=[],sections=sections)
+
 @app.get("/problems")
 def problems():
     from discovery_lifecycle import catalog
