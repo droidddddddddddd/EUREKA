@@ -137,6 +137,15 @@ def adaptive_plan(mid):
             return jsonify(error="Active assignment required"),409
         return jsonify(proposals=propose_followups(c,mid,a[0]),automatic_approval=False),202
 
+@open_agents.get("/strategy/<mid>")
+def mission_strategy(mid):
+    from research_strategy import assess
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try: result=assess(c,mid)
+        except ValueError:return jsonify(error="Unknown mission"),404
+        return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/recommendations/<mid>")
 def mission_recommendations(mid):
     from research_recommendations import recommend
