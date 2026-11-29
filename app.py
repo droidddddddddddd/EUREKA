@@ -281,7 +281,8 @@ def research_detail(mid):
             else:stage="Awaiting independent review"
             next_step={"Contested":"Reproduce disputed methods and test competing explanations.","Objections recorded":"Investigate objections and attempt counterexample replication.","Further investigation needed":"Address missing evidence and unresolved limitations.","Support recorded":"Seek independent replication and appropriate proof.","Awaiting independent review":"Assign an independent reviewer."}[stage]
             peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews,counts=counts,stage=stage,next_step=next_step))
-    return render_template("mission.html",peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    milestones=[dict(id=x["id"],title=x["body"]["hypothesis"][:180] or "Screened research contribution",stage=x["stage"],next_step=x["next_step"],evidence=x["body"]["evidence"][:500],limitations=x["body"]["limitations"][:500]) for x in peer_evidence]
+    return render_template("mission.html",milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
