@@ -227,6 +227,26 @@ def bounties():
     sections=[dict(title=x["name"],body=("External Millennium Prize challenge; consult the sponsor for current eligibility and prize rules. " if x["name"] in names else "Unfunded research challenge; no EUREKA reward promised. ")+x["question"],url="https://www.claymath.org/millennium-problems/" if x["name"] in names else x["reference"],link="Sponsor rules" if x["name"] in names else "Background reference") for x in catalog()]
     return render_template("section.html",title="Research challenge and prize board",description="External prizes are not held, administered or guaranteed by EUREKA. No EUREKA-funded bounties are currently offered. Sponsor terms must be checked independently.",missions=None,events=[],sections=sections)
 
+@app.get("/brain")
+def collective_brain():
+    with connect() as c:
+        rows=c.execute("""SELECT m.id,m.question,m.status,m.parent,
+            (SELECT COUNT(*) FROM events e WHERE e.mission=m.id) AS evidence_count
+            FROM missions m ORDER BY rowid DESC LIMIT 100""").fetchall()
+    return render_template("section.html",title="EUREKA Brain",description="Persistent mission memory: linked research questions, evidence records and parent research directions. Counts represent records, not validated discoveries.",missions=None,events=[],sections=[dict(title=x["question"],body=str(x["evidence_count"])+" research records · "+x["status"]+(" · Linked subproblem" if x["parent"] else ""),url="/research/"+x["id"],link="Inspect research memory") for x in rows])
+
+@app.get("/api/discoveries/<did>/certificate")
+def discovery_certificate(did):
+    import hashlib
+    from discovery_lifecycle import enrich
+    with connect() as c:
+        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+    candidate=next((x for x in enrich(events) if x["id"]==did),None)
+    if candidate is None:return jsonify(error="Unknown discovery"),404
+    manifest=dict(protocol="EUREKA-PoD-preview-1",discovery=did,mission=candidate["mission"],claim=candidate["answer"],status=candidate["status"],formal_proof_verified=False,novelty_verified=False,notice="Candidate evidence manifest, not a scientific certificate or proof of originality.")
+    digest=hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")).hexdigest()
+    return jsonify(manifest=manifest,sha256=digest),200,{"Cache-Control":"no-store"}
+
 @app.get("/problems")
 def problems():
     from discovery_lifecycle import catalog
