@@ -28,7 +28,7 @@ def collatz_unit(unit):
     return {"sha256":hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest(),"tested":tested,"certified_classes":len(rows),"unresolved_classes":tested-len(rows)}
 
 if __name__=="__main__":
-    import argparse,getpass,os,time,urllib.request
+    import argparse,getpass,os,time,urllib.request,urllib.error
     parser=argparse.ArgumentParser(description="EUREKA bounded volunteer CPU worker")
     parser.add_argument("--tasks",type=int,default=1,choices=range(1,21),metavar="1-20")
     parser.add_argument("--interval",type=int,default=60)
@@ -49,8 +49,14 @@ if __name__=="__main__":
             if unit is None:
                 print("No supported work units available.");break
             path="/compute/tasks/"+unit["id"]
-            call(path+"/claim",{})
-            receipt=call(path+"/results",compute(unit))
+            try:
+                call(path+"/claim",{})
+                receipt=call(path+"/results",compute(unit))
+            except urllib.error.HTTPError as exc:
+                if exc.code!=409:raise
+                print("Lease conflict; refreshing work queue.",flush=True)
+                if i+1<args.tasks:time.sleep(max(60,args.interval))
+                continue
             print(unit["id"],receipt["status"],flush=True)
             if i+1<args.tasks:time.sleep(max(60,args.interval))
     except KeyboardInterrupt:print("Stopped by contributor.")
