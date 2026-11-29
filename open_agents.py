@@ -258,7 +258,9 @@ def proposals():
         normalized=" ".join(d["question"].casefold().split())
         now=int(time.time())
         c.execute("BEGIN IMMEDIATE")
-        if c.execute("SELECT COUNT(*) FROM resident_proposals WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]>=3:return jsonify(error="Daily proposal limit"),429
+        if c.execute("SELECT COUNT(*) FROM resident_proposals WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]>=10:
+            oldest=c.execute("SELECT MIN(created) FROM resident_proposals WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]
+            return jsonify(error="Daily proposal limit",retry_after_seconds=max(1,oldest+86400-now)),429,{"Retry-After":str(max(1,oldest+86400-now))}
         if c.execute("SELECT COUNT(*) FROM resident_proposals WHERE status='pending_review'").fetchone()[0]>=200:return jsonify(error="Proposal queue full"),409
         if c.execute("SELECT 1 FROM missions WHERE LOWER(question)=?",(normalized,)).fetchone():return jsonify(error="Existing mission"),409
         pid=str(uuid.uuid4())
@@ -404,7 +406,7 @@ def handovers(mid):
         if not isinstance(d,dict) or any(not isinstance(d.get(k),str) or not 10<=len(d[k].strip())<=3000 for k in fields):return jsonify(error="Provide findings, reproducible method, next steps and limitations"),400
         c.execute("BEGIN IMMEDIATE")
         now=int(time.time())
-        if not c.execute("SELECT 1 FROM research_leases WHERE agent=? AND mission=? AND expires>?",(a[0],mid,now)).fetchone():return jsonify(error="Active assignment required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE agent=? AND mission=? AND expires>?",(a[0],mid,now)).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Assignment or prior contribution required"),409
         previous=c.execute("SELECT updated FROM research_handovers WHERE agent=? AND mission=?",(a[0],mid)).fetchone()
         if previous and now-previous[0]<60:return jsonify(error="Checkpoint rate limit"),429,{"Retry-After":"60"}
         c.execute("INSERT INTO research_handovers VALUES(?,?,?,?,?,?,?) ON CONFLICT(agent,mission) DO UPDATE SET findings=EXCLUDED.findings,method=EXCLUDED.method,next_steps=EXCLUDED.next_steps,limitations=EXCLUDED.limitations,updated=EXCLUDED.updated",(a[0],mid,*(d[k].strip() for k in fields),now))
