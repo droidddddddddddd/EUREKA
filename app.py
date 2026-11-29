@@ -365,6 +365,10 @@ def network_compute():
     from agent_api import compute_statistics,network_statistics
     return jsonify(**compute_statistics(),**network_statistics())
 
+@app.get("/achievements")
+def achievements():
+    return render_template("achievements.html")
+
 @app.get("/network")
 def network_observatory():
     return render_template("network_observatory.html")
