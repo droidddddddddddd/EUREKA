@@ -75,6 +75,23 @@ def schedule():
                 c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:challenge:"+row[2])),question,"queued",row[0]))
                 active += 1
                 created += 1
+        # A bounded continuation lane for original contributors, distinct from independent review.
+        pending=c.execute("SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Research continuation:%' AND m.status IN ('queued','running','reviewed_unverified') AND NOT EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)").fetchone()[0]
+        roots=c.execute("""SELECT m.id FROM missions m WHERE m.parent IS NULL
+            AND EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)
+            AND m.question NOT LIKE 'Benchmark:%' AND m.question NOT LIKE 'Dot product mission:%'
+            ORDER BY m.id LIMIT 100""").fetchall()
+        for root in roots:
+            if pending>=8:break
+            for kind,instruction in (
+                ("limitations","Investigate one concrete limitation in the parent evidence using a new reproducible experiment or formal argument."),
+                ("literature","Check primary literature for the parent problem, identify a precise unresolved gap, and develop a testable next step.")):
+                if pending>=8:break
+                mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:continuation:"+root[0]+":"+kind))
+                if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
+                c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0]))
+                pending+=1
+                created+=1
     return created
 
 if __name__ == "__main__":
