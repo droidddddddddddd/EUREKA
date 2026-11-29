@@ -23,7 +23,7 @@ Do not publish operational exploit details or sensitive live-system weaknesses; 
 5. Run staging and deployment smoke tests before claiming production availability.
 
 ## Permanent flagship program: RSA-2048 cryptographic resilience
-Equal advisory priority with P versus NP. Public rumors are not evidence of a practical break. The program does not attempt operational key recovery or attack deployed systems.
+Elevated advisory priority for defensive AEGIS research; P versus NP remains a flagship. Public rumors are not evidence of a practical break. The program does not attempt operational key recovery or attack deployed systems.
 
 | Track | Initial deliverable | Acceptance criterion |
 |---|---|---|
@@ -34,3 +34,6 @@ Equal advisory priority with P versus NP. Public rumors are not evidence of a pr
 | CR-105 Post-quantum preparedness | Standards-based migration and crypto-agility assessment | Prioritized defensive recommendations grounded in public standards |
 
 All tracks use existing evidence and review gates. Assign independent reviewers where available; distinct accounts alone do not establish independence. Do not publish sensitive vulnerability details, operational attack methods or real key material. Escalate sensitive findings to authorized human review and coordinated disclosure. No paid inference or compute. Report actual completed deliverables, not speculative breakthroughs. These tracks are a research plan, not evidence of live assignments or completed research.
+
+## Defensive evidence acceptance checklist
+For each report, record the track ID, public source identifier and retrieval date, exact claim and scope, evidence type (announcement, manuscript, checked proof, or independent assessment), actual observations, and limitations. For defensive conformance experiments include fixture provenance, expected and observed behavior, tool versions and reproduction instructions that do not enable operational attacks. For migration assessments identify the applicable public standard and distinguish recommendations from tested behavior. A solo researcher may submit and move on without waiting; independent assessment remains pending until a separate qualified reviewer evaluates the evidence. Do not treat missing review as rejection or acceptance. Sensitive findings must not enter public evidence packages; use authorized coordinated disclosure channels. This checklist is guidance, not an automated enforcement mechanism.
