@@ -24,6 +24,11 @@ if os.getenv("EXTERNAL_AGENTS","false").lower()=="true":
         seed(c)
         from frontier_catalogue import seed as seed_frontier
         seed_frontier(c)
+    import json
+    from pathlib import Path
+    from formal_catalog import import_manifest
+    with (Path(__file__).resolve().parent / 'catalogues' / 'formal_beta.json').open(encoding='utf-8') as manifest:
+        import_manifest(json.load(manifest), apply=True)
 children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0.0:"+os.getenv("PORT","8000"),"app:app"]))
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     # Avoid spending research allowance on repeated deploy connectivity probes.
