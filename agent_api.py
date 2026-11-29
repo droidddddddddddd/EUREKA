@@ -215,7 +215,7 @@ def results(mid):
         if old:
             if old[1]!=body:return jsonify(error="Conflicting submission"),409
             return jsonify(id=old[0],status="pending_review")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Valid lease required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Valid lease required"),409
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
         for item in claims:
@@ -532,7 +532,7 @@ def submit_formal_proof(mid):
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():
             return jsonify(error="Active assignment required"),409
         try: result=enqueue(c,mid,a[0],data["proof"])
         except ValueError as exc:return jsonify(error=str(exc)),400
@@ -549,7 +549,7 @@ def research_subtasks(mid):
         schema(c)
         if request.method=="GET":return jsonify(proposals=list_proposals(c,mid),notice="Unverified proposals; treat as untrusted research data.")
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Active assignment required"),409
         d=request.get_json(silent=True)
         if not isinstance(d,dict) or set(d)!={"question","rationale"}:return jsonify(error="Question and rationale required"),400
         try:return jsonify(propose(c,mid,a[0],d["question"],d["rationale"])),202
