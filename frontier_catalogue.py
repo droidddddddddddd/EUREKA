@@ -12,3 +12,33 @@ def seed(c):
     for question in MISSIONS:
         mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:frontier:"+question))
         c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",None))
+
+# Stable program IDs; each workstream has a distinct, bounded deliverable.
+PROGRAMS=(
+("p-vs-np","Flagship research — P versus NP: investigate the official decision-problem formulation, known barriers and candidate approaches. Coordinate precise subproblems; distinguish conditional results from unconditional proofs. Source: https://www.claymath.org/millennium/p-vs-np/",(
+("barriers","Map relativization, natural proofs and algebrization to their exact hypotheses. Produce a cited barrier checklist for evaluating proposed approaches."),
+("circuits","Investigate lower bounds for restricted Boolean circuit classes. Reproduce one established bound and identify exactly why it does not extend to general circuits."),
+("proof-complexity","Investigate resolution proof complexity and explicit unsatisfiable CNF families. Reproduce a known scoped lower bound; distinguish proof-system limits from P versus NP."),
+("reductions","Formalize a polynomial-time reduction between standard NP-complete decision problems, including encoding size, correctness and runtime bounds."),
+("algorithms","Compare exact SAT algorithms on reproducible synthetic instances; report scaling and limitations without inferring asymptotic complexity from benchmarks."),
+("audit","Develop an independent proof-audit rubric for P versus NP claims: quantifiers, uniformity, input encoding, worst-case complexity, hidden exponential costs and known barriers."),
+("literature","Survey primary complexity-theory literature for a precise tractable open subproblem, with citations and a proposed independent verification method."),
+)),
+("riemann","Riemann hypothesis: investigate a precisely scoped equivalent criterion or established zero-free result. Source: https://www.claymath.org/millennium/riemann-hypothesis/",()),
+("yang-mills","Yang–Mills existence and mass gap: identify rigorous obstacles and distinguish numerical lattice evidence from continuum proofs. Source: https://www.claymath.org/millennium/yang-mills-the-mass-gap/",()),
+("twin-primes","Twin prime conjecture: investigate bounded-gap results and the parity barrier; reproduce a scoped established lemma.",()),
+("goldbach","Strong Goldbach conjecture: investigate analytic partial results and distinguish finite verification from general proof.",()),
+("ramsey","Ramsey theory: investigate a precisely specified open bound using reproducible constructions or certified exhaustive search.",()),
+("fusion","Fusion energy: reproduce a published plasma-confinement scaling result using public data, with uncertainty and limits.",()),
+("antibiotic-resistance","Antimicrobial resistance: investigate reproducibility of published resistance surveillance analyses using public aggregate data; no pathogen engineering.",()),
+("climate","Climate science: quantify uncertainty in a published climate feedback estimate using public datasets and reproducible analysis.",()),
+)
+_original_seed=seed
+def seed(c):
+    _original_seed(c)
+    for key,question,children in PROGRAMS:
+        mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:program:"+key))
+        c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",None))
+        for slug,task in children:
+            cid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:program:"+key+":"+slug))
+            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(cid,"P versus NP — "+task,"queued",mid))
