@@ -399,7 +399,15 @@ def aegis_dashboard():
             for mid,question,status in matches:
                 count=c.execute("SELECT COUNT(*) FROM contributions WHERE mission=?",(mid,)).fetchone()[0]
                 sections.append(dict(title=code,body=objective+" · "+str(status)+" · "+str(count)+" submitted research records (not verified findings)",url="/research/"+str(mid),link="Inspect mission and evidence"))
-    return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Equal advisory flagship priority with P versus NP. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
+        from research_radar import schema as radar_schema
+        radar_schema(c)
+        source_counts=c.execute("SELECT source,COUNT(*) FROM radar_candidates GROUP BY source").fetchall()
+        screened=c.execute("""SELECT COUNT(*) FROM contributions x JOIN missions m ON m.id=x.mission
+            WHERE m.question LIKE ? AND (SELECT decision FROM contribution_reviews
+            WHERE contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'""",("RSA-2048 cryptographic resilience:%",)).fetchone()[0]
+        sections.append(dict(title="Persistent research memory",body=str(screened)+" screened AEGIS contributions retained for future researchers. Screening is not scientific verification."))
+        sections.append(dict(title="Literature intake",body=("; ".join(str(source)+": "+str(count) for source,count in source_counts) or "No metadata records yet")+". Network-wide metadata intake counts, not AEGIS-specific or verified publications."))
+    return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Elevated advisory priority for defensive research; P versus NP remains a flagship. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
 
 @app.get("/achievements")
 def achievements():
