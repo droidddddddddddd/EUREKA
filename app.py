@@ -144,6 +144,18 @@ def replication_summary(did):
         if not any(d["id"]==did for d in enrich(events)):return jsonify(error="Unknown discovery"),404
         return jsonify(counts(c,did))
 
+@app.get("/api/research/formal-status")
+def formal_status():
+    from formal_catalog import schema
+    from formal_checker import report_schema
+    with connect() as c:
+        schema(c)
+        report_schema(c)
+        targets=c.execute("SELECT COUNT(*) FROM formal_targets").fetchone()[0]
+        artifacts=c.execute("SELECT COUNT(*) FROM formal_proofs").fetchone()[0]
+        reports=c.execute("SELECT COUNT(*) FROM formal_checker_reports").fetchone()[0]
+    return jsonify(formal_targets=targets,submitted_artifacts=artifacts,checker_reports=reports,independent_proof_certification=False,notice="Checker reports are not certified proofs or novelty findings.")
+
 @app.get("/api/verification/capabilities")
 def verification_capabilities():
     from assessment import BENCHMARKS
