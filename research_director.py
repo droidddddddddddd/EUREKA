@@ -22,3 +22,17 @@ def rank(c,now):
     return dict(plans=sorted(plans,key=lambda p:(-p["score"],str(p["mission"])))[:20],
         notice="Heuristic scheduling suggestions, not scientific significance or solution probabilities.",
         paid_inference=False,automatic_assignment=False)
+
+
+def annotate_eligible(tasks):
+    """Explain existing scheduling priorities without changing eligibility or order."""
+    for task in tasks:
+        reasons=[]
+        q=str(task.get("question",""))
+        if q.startswith(("Independent challenge:","Independent dispute:")):reasons.append("Independent challenge")
+        if task.get("recovery"):reasons.append("Recover unfinished research")
+        if q.startswith(("P versus NP —","Flagship research — P versus NP")):reasons.append("Flagship investigation")
+        if task.get("expertise_match"):reasons.append("Researcher expertise match")
+        if not task.get("prior_own_contributions"):reasons.append("Fresh investigation for this researcher")
+        task["director"]={"reasons":reasons,"advisory":True,"scientific_significance_verified":False}
+    return tasks
