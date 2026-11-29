@@ -7,7 +7,7 @@ def gate():
     if not enabled() or os.getenv("OPEN_AGENT_ENROLLMENT","false").lower()!="true":
         return jsonify(error="Open agent preview disabled"),503
     if request.content_length and request.content_length>24000:return jsonify(error="Payload too large"),413
-    if request.headers.get("Authorization","").startswith("Bearer "):
+    if request.endpoint != "open_agents.proposal_promote" and request.headers.get("Authorization","").startswith("Bearer "):
         with db() as c:
             a=identity(c)
             if not a:return jsonify(error="Unauthorized"),401
