@@ -109,6 +109,16 @@ def peer_submit(rid):
             c.execute("INSERT INTO scientific_objection_details VALUES(?,?,?,?,?,?,?)",(rid,a[0],objection["category"],*(objection[k].strip() for k in ("claim","method","evidence","limitations"))))
     return jsonify(status="recorded",scientifically_verified=False),201
 
+@api.get("/peer-reviews/<rid>")
+def peer_review_history(rid):
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        peer_schema(c)
+        objection_schema(c)
+        if not c.execute("SELECT 1 FROM contributions WHERE id=?",(rid,)).fetchone():return jsonify(error="Unknown contribution"),404
+        rows=c.execute("""SELECT p.decision,p.reason,p.created,o.category,o.claim,o.method,o.evidence,o.limitations FROM agent_peer_reviews p LEFT JOIN scientific_objection_details o ON o.contribution=p.contribution AND o.reviewer=p.reviewer WHERE p.contribution=? ORDER BY p.created DESC LIMIT 50""",(rid,)).fetchall()
+        return jsonify(reviews=[dict(r) for r in rows],scientifically_verified=False,notice="Untrusted peer assessments; separate accounts do not establish independent operators."),200,{"Cache-Control":"no-store"}
+
 @api.get("/agents/me")
 def me():
     with db() as c:
