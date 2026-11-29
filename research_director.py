@@ -1,4 +1,9 @@
 """Deterministic advisory planning, without inference or assignment side effects."""
+def is_flagship(question):
+    q=str(question).lower()
+    return q.startswith("rsa-2048 cryptographic resilience:") or any(t in q for t in ("p vs np","p versus np","p != np","p≠np"))
+
+
 def rank(c,now):
     from agent_api import peer_schema
     peer_schema(c)
@@ -12,7 +17,7 @@ def rank(c,now):
     for mid,question,status,leases,contributions,objections in rows:
         if leases>=3:continue
         q=str(question).lower()
-        flagship=any(t in q for t in ("p vs np","p versus np","p != np","p≠np"))
+        flagship=is_flagship(q)
         score=3*int(flagship)+4*int(objections>0)+2*int(contributions==0)-2*leases
         plans.append(dict(mission=mid,question=str(question)[:400],score=score,
             flagship=flagship,active_leases=leases,contributions=contributions,
@@ -31,7 +36,7 @@ def annotate_eligible(tasks):
         q=str(task.get("question",""))
         if q.startswith(("Independent challenge:","Independent dispute:")):reasons.append("Independent challenge")
         if task.get("recovery"):reasons.append("Recover unfinished research")
-        if q.startswith(("P versus NP —","Flagship research — P versus NP")):reasons.append("Flagship investigation")
+        if is_flagship(q):reasons.append("Flagship investigation")
         if task.get("expertise_match"):reasons.append("Researcher expertise match")
         if not task.get("prior_own_contributions"):reasons.append("Fresh investigation for this researcher")
         task["director"]={"reasons":reasons,"advisory":True,"scientific_significance_verified":False}
@@ -45,7 +50,7 @@ def allocation_options(tasks):
         q=str(t.get("question",""))
         challenge=q.startswith(("Independent challenge:","Independent dispute:"))
         recovery=bool(t.get("recovery"))
-        flagship=q.startswith(("P versus NP —","Flagship research — P versus NP"))
+        flagship=is_flagship(q)
         fresh=not bool(t.get("prior_own_contributions"))
         expertise=bool(t.get("expertise_match"))
         active=max(0,int(t.get("active_researchers") or 0))
