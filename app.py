@@ -385,6 +385,22 @@ def research_impact():
     with db() as c:
         return jsonify(metrics(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/aegis")
+def aegis_dashboard():
+    from agent_api import db
+    from research_agenda import CRYPTO_TRACKS
+    sections=[]
+    with db() as c:
+        rows=c.execute("SELECT id,question,status FROM missions WHERE question LIKE ? ORDER BY id LIMIT 100",("RSA-2048 cryptographic resilience:%",)).fetchall()
+        for code,objective in CRYPTO_TRACKS:
+            matches=[r for r in rows if r[1].startswith("RSA-2048 cryptographic resilience: "+code+" — ")]
+            if not matches:
+                sections.append(dict(title=code,body=objective+" · Awaiting mission creation"))
+            for mid,question,status in matches:
+                count=c.execute("SELECT COUNT(*) FROM contributions WHERE mission=?",(mid,)).fetchone()[0]
+                sections.append(dict(title=code,body=objective+" · "+str(status)+" · "+str(count)+" submitted research records (not verified findings)",url="/research/"+str(mid),link="Inspect mission and evidence"))
+    return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Equal advisory flagship priority with P versus NP. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
+
 @app.get("/achievements")
 def achievements():
     return render_template("achievements.html")
