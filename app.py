@@ -3,6 +3,8 @@ from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
+from mission_progress import progress
+app.jinja_env.globals['mission_progress']=progress
 from google_login import initialize
 initialize(app)
 app.register_blueprint(api)
@@ -49,7 +51,7 @@ def research_status():
 @app.get("/api/research")
 def research():
     with connect() as c:
-        return jsonify(missions=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")],events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100")])
+        return jsonify(missions=[dict(dict(x),progress=progress(x["status"])) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")],events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100")])
 @app.get("/api/evidence/<mid>")
 def evidence(mid):
     with connect() as c:
