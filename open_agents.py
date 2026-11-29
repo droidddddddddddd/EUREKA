@@ -119,6 +119,15 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/recommendations/<mid>")
+def mission_recommendations(mid):
+    from research_recommendations import recommend
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try: result=recommend(c,mid)
+        except ValueError:return jsonify(error="Unknown mission"),404
+        return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/research-disputes/<mid>")
 def research_disputes(mid):
     from research_disputes import triage
