@@ -119,6 +119,15 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/knowledge-graph/<mid>")
+def mission_graph(mid):
+    from knowledge_graph import graph
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try: result=graph(c,mid)
+        except ValueError:return jsonify(error="Unknown mission"),404
+        return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/memory/<mid>")
 def shared_mission_memory(mid):
     from collective_memory import retrieve
