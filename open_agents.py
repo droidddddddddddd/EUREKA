@@ -243,6 +243,13 @@ def publication_draft(mid,cid):
         try:return jsonify(package(c,mid,cid)),200,{"Cache-Control":"no-store"}
         except ValueError:return jsonify(error="Candidate or source evidence unavailable"),404
 
+@open_agents.get("/research-alerts")
+def research_alert_feed():
+    from research_alerts import milestones
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        return jsonify(milestones(c)),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/roadmap/<mid>")
 def mission_roadmap(mid):
     from research_agenda import roadmap
