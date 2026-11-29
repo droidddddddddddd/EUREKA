@@ -299,6 +299,14 @@ def readable_report(mid):
         lines.extend([e["role"]+" | "+e["created"],e["body"],""])
     return Response("\n".join(lines),mimetype="text/plain",headers={"Content-Disposition":"attachment; filename=eureka-report.txt"})
 
+@app.get("/research/<mid>/graph")
+def research_graph(mid):
+    from knowledge_graph import graph
+    with connect() as c:
+        try: data=graph(c,mid)
+        except ValueError:return "Mission not found",404
+    return render_template("research_graph.html",graph=data,mid=mid)
+
 @app.get("/research/<mid>")
 def research_detail(mid):
     with connect() as c:
