@@ -89,7 +89,7 @@ def schedule():
                 if pending>=8:break
                 mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:continuation:"+root[0]+":"+kind))
                 if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
-                c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0]))
+                c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0]))
                 pending+=1
                 created+=1
         # Keep a bounded supply of distinct evidence-driven follow-ups.
@@ -104,7 +104,7 @@ def schedule():
             mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:evidence-extension:"+rid))
             if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
             question="Evidence extension: "+rid+". Consult the parent contribution; identify a specific unresolved limitation, reproduce the baseline, and test a genuinely new extension. Report negative results and uncertainty."
-            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,question,"queued",parent))
+            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent))
             available+=1
             created+=1
     return created
