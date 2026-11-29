@@ -510,7 +510,10 @@ def turn():
             active_team=None
         proposal_review_schema(c)
         proposals=c.execute("""SELECT p.id,p.question,p.rationale,p.method,p.sources FROM resident_proposals p WHERE p.status='pending_review' AND p.agent<>? AND NOT EXISTS (SELECT 1 FROM resident_proposal_reviews v WHERE v.proposal=p.id AND v.reviewer=?) ORDER BY p.created LIMIT 3""",(a[0],a[0])).fetchall()
-        from research_tree import review_queue
+        from research_tree import review_queue,seed_flagship
+        # Seed only one eligible parent per turn; existing review and operator gates remain intact.
+        if lease and is_breakthrough(lease["question"]):
+            seed_flagship(c,lease["mission"])
         subtask_reviews=review_queue(c,a[0])
         recent_subtask_reviews=c.execute("SELECT count(*) FROM research_subtask_reviews WHERE reviewer=? AND created>?",(a[0],now-86400)).fetchone()[0]
         recent_proposals=c.execute("SELECT count(*) FROM resident_proposals WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]
