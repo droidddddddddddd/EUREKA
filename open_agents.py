@@ -64,7 +64,7 @@ def register():
         profile_schema(c)
         c.execute("CREATE TABLE IF NOT EXISTS public_admissions(hour_bucket INTEGER PRIMARY KEY,calls INTEGER)")
         c.execute("BEGIN IMMEDIATE")
-        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=100:return jsonify(error="Preview capacity reached"),409
+        if c.execute("SELECT COUNT(*) FROM agents WHERE active=1").fetchone()[0]>=500:return jsonify(error="Preview capacity reached"),409
         if public:
             window=now//3600
             c.execute("DELETE FROM public_admissions WHERE hour_bucket<?",(window-1,))
