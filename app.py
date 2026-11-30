@@ -654,6 +654,36 @@ def proof_checker_receipt():
         return jsonify(error="Receipt rejected"),422
     return jsonify(result),202,{"Cache-Control":"no-store"}
 
+@app.post("/api/proof-lab/auditor/receipt")
+def proof_auditor_receipt():
+    import hmac,re
+    from independent_proof_audit import record,schema
+    from trusted_proof_receipts import canonical
+    from formal_checker import report_schema
+    key=os.getenv("PROOF_AUDITOR_HMAC_KEY","").encode()
+    checker=os.getenv("PROOF_CHECKER_HMAC_KEY","").encode()
+    auditor=os.getenv("PROOF_AUDITOR_ID","")
+    revision=os.getenv("PROOF_AUDITOR_REVISION","")
+    if len(key)<32 or len(checker)<32 or key==checker or not re.fullmatch("[a-zA-Z0-9_-]{1,64}",auditor) or not re.fullmatch("[0-9a-f]{40}",revision):
+        return jsonify(error="Audit intake disabled"),503,{"Cache-Control":"no-store"}
+    if request.content_length is None or request.content_length>100000:
+        return jsonify(error="Invalid audit size"),413
+    payload=request.get_json(silent=True)
+    signature=request.headers.get("X-Auditor-Signature","")
+    if not isinstance(payload,dict) or not re.fullmatch("[0-9a-f]{64}",signature):
+        return jsonify(error="Invalid audit envelope"),400
+    if not hmac.compare_digest(hmac.new(key,canonical(payload),hashlib.sha256).hexdigest(),signature):
+        return jsonify(error="Unauthorized auditor"),401
+    try:
+        with connect() as c:
+            report_schema(c)
+            schema(c)
+            c.execute("BEGIN IMMEDIATE")
+            result=record(c,payload,signature,auditor,key,checker,revision)
+    except (ValueError,KeyError,TypeError):
+        return jsonify(error="Audit rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
+
 @app.post("/api/proof-lab/checker/jobs")
 def proof_checker_jobs():
     import hmac,re
