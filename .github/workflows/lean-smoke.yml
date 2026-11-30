@@ -19,6 +19,7 @@ on:
       - 'proof_checker_client.py'
       - 'proof_auditor_client.py'
       - 'tests/test_independent_proof_audit.py'
+      - 'tests/test_proof_worker_runtime.py'
       - 'tests/test_formal_pipeline_integrity.py'
   workflow_dispatch:
 permissions:
@@ -60,3 +61,6 @@ jobs:
         run: python proof_lab_calibration.py
       - name: Independently replay reviewed Kepler handover
         run: python proof_handover_replay.py
+
+      - name: Check worker runtime failure handling
+        run: python -m unittest discover -s tests -p test_proof_worker_runtime.py -v
