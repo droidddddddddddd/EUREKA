@@ -22,6 +22,14 @@ def identity(c):
         if not u:return None
         return c.execute("SELECT r.* FROM reviewers r JOIN member_reviewers m ON m.reviewer_id=r.id WHERE m.user_id=? AND r.status='approved'",(u["id"],)).fetchone()
     return c.execute("SELECT * FROM reviewers WHERE secret_hash=? AND status='approved'",(digest(token[7:]),)).fetchone()
+def editorial_write_allowed():
+    if request.headers.get("Authorization","").startswith("Bearer "):
+        return True
+    return (request.headers.get("Origin")=="https://eureka-labs.onrender.com"
+        and request.headers.get("X-Eureka-Editorial")=="1"
+        and request.is_json
+        and bool(request.cookies.get("eureka_session")))
+
 @api.before_request
 def gate():
     if request.method=="POST" and (request.content_length is None or request.content_length>24000):return jsonify(error="Invalid payload length"),413
@@ -240,8 +248,8 @@ def editorial_status(mid,cid):
 def editorial_submit(mid,cid):
     from publication_approval import schema,record
     from reviewer_credentials import schema as credential_schema
-    if not request.headers.get("Authorization","").startswith("Bearer "):
-        return jsonify(error="Reviewer bearer credential required"),401
+    if not editorial_write_allowed():
+        return jsonify(error="Authenticated same-origin editorial request required"),403
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Approved reviewer required"),403
@@ -275,8 +283,8 @@ def citation_status(mid,cid):
 def citation_submit(mid,cid):
     from citation_assessments import schema,record
     from reviewer_credentials import schema as credential_schema
-    if not request.headers.get("Authorization","").startswith("Bearer "):
-        return jsonify(error="Reviewer bearer credential required"),401
+    if not editorial_write_allowed():
+        return jsonify(error="Authenticated same-origin editorial request required"),403
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Approved reviewer required"),403
@@ -292,8 +300,8 @@ def bibliographic_check(mid,cid):
     from bibliographic_cache import schema,cached,reserve,store
     from bibliographic_checks import lookup
     from manuscript_references import references
-    if not request.headers.get("Authorization","").startswith("Bearer "):
-        return jsonify(error="Reviewer bearer credential required"),401
+    if not editorial_write_allowed():
+        return jsonify(error="Authenticated same-origin editorial request required"),403
     d=request.get_json(silent=True)
     if not isinstance(d,dict) or set(d)!={"kind","identifier"} or any(not isinstance(v,str) for v in d.values()):
         return jsonify(error="Invalid identifier"),400
