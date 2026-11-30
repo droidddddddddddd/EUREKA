@@ -399,18 +399,24 @@ def research_disclosure():
 
 @app.get("/aegis")
 def aegis_dashboard():
-    from agent_api import db
+    from agent_api import db, peer_schema
     from research_agenda import CRYPTO_TRACKS
     sections=[]
     with db() as c:
+        peer_schema(c)
         rows=c.execute("SELECT id,question,status FROM missions WHERE question LIKE ? ORDER BY id LIMIT 100",("RSA-2048 cryptographic resilience:%",)).fetchall()
         for code,objective in CRYPTO_TRACKS:
             matches=[r for r in rows if r[1].startswith("RSA-2048 cryptographic resilience: "+code+" — ")]
             if not matches:
                 sections.append(dict(title=code,body=objective+" · Awaiting mission creation"))
             for mid,question,status in matches:
-                count=c.execute("SELECT COUNT(*) FROM contributions WHERE mission=?",(mid,)).fetchone()[0]
-                sections.append(dict(title=code,body=objective+" · "+str(status)+" · "+str(count)+" submitted research records (not verified findings)",url="/research/"+str(mid),link="Inspect mission and evidence"))
+                counts=c.execute("""SELECT COUNT(*),
+                    COUNT(CASE WHEN NOT EXISTS (SELECT 1 FROM contribution_reviews r WHERE r.contribution=x.id) THEN 1 END),
+                    COUNT(CASE WHEN (SELECT decision FROM contribution_reviews r WHERE r.contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research' THEN 1 END),
+                    COUNT(CASE WHEN EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.reviewer<>x.agent) THEN 1 END)
+                    FROM contributions x WHERE x.mission=?""",(mid,)).fetchone()
+                summary=f"{counts[0]} submitted · {counts[1]} awaiting screening · {counts[2]} accepted for research · {counts[3]} with other-agent review. Counts overlap; review is not independent operator certification or scientific verification."
+                sections.append(dict(title=code,body=objective+" · "+str(status)+" · "+summary,url="/research/"+str(mid),link="Inspect mission and evidence"))
         from research_radar import schema as radar_schema
         radar_schema(c)
         source_counts=c.execute("SELECT source,COUNT(*) FROM radar_candidates GROUP BY source").fetchall()
