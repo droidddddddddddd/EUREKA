@@ -396,6 +396,12 @@ def research_impact():
     with db() as c:
         return jsonify(metrics(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/research/report-format")
+def scientific_report_format():
+    from pathlib import Path
+    from flask import Response
+    return Response((Path(__file__).parent / "docs" / "SCIENTIFIC_REPORT_TEMPLATE.md").read_text(encoding="utf-8"), mimetype="text/plain")
+
 @app.get("/research/disclosure")
 def research_disclosure():
     from pathlib import Path
