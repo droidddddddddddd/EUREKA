@@ -651,3 +651,30 @@ def proof_checker_receipt():
     except (ValueError,KeyError,TypeError):
         return jsonify(error="Receipt rejected"),422
     return jsonify(result),202,{"Cache-Control":"no-store"}
+
+@app.get("/api/proof-lab/checker/jobs")
+def proof_checker_jobs():
+    import hmac,re
+    from formal_checker import report_schema,job
+    key=os.getenv("PROOF_CHECKER_HMAC_KEY","")
+    revision=os.getenv("PROOF_CHECKER_REVISION","")
+    token=os.getenv("PROOF_CHECKER_READ_TOKEN","")
+    if len(key.encode())<32 or len(token.encode())<32 or token==key or not re.fullmatch("[0-9a-f]{40}",revision):
+        return jsonify(error="Checker retrieval disabled"),503,{"Cache-Control":"no-store"}
+    if not hmac.compare_digest(request.headers.get("Authorization","").encode(),("Bearer "+token).encode()):
+        return jsonify(error="Unauthorized checker"),401,{"Cache-Control":"no-store"}
+    targets={t["mission"] for t in proof_lab_catalog()}
+    with connect() as c:
+        report_schema(c)
+        rows=c.execute("""SELECT p.id,p.mission FROM formal_proofs p
+            LEFT JOIN formal_checker_reports r ON r.artifact=p.id
+            WHERE r.artifact IS NULL AND p.mission LIKE 'proof-lab-v1-%'
+            ORDER BY p.created,p.id LIMIT 50""").fetchall()
+        jobs=[]
+        for artifact,mid in rows:
+            if mid not in targets:continue
+            try:jobs.append(job(c,artifact))
+            except ValueError:continue
+            if len(jobs)>=5:break
+    return jsonify(jobs=jobs,checker_revision=revision,lease_required=False,
+        notice="Read-only queue snapshot; use one trusted worker until leasing is implemented."),200,{"Cache-Control":"no-store"}
