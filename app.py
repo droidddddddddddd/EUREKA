@@ -562,3 +562,12 @@ def proof_lab_page():
                 outcome=json.loads(row[0]).get("outcome","unknown")
                 target["outcomes"][outcome]=target["outcomes"].get(outcome,0)+1
         return render_template("proof_lab.html",targets=targets)
+
+@app.get("/api/proof-lab/progression")
+def proof_lab_progression():
+    from agent_api import db,profile_schema
+    from proof_progression import leaderboard,ACHIEVEMENTS
+    with db() as c:
+        profile_schema(c)
+        return jsonify(researchers=leaderboard(c),achievements=ACHIEVEMENTS,
+            scoring_enabled=False,notice="Audited proof credit is disabled until trusted audit records exist. Checker reports are activity only."),200,{"Cache-Control":"no-store"}
