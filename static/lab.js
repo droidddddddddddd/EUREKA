@@ -36,14 +36,14 @@ const artStations=[[.285,.59],[.79,.54],[.66,.79],[.31,.61],[.76,.56],[.60,.80],
 for(let i=0;i<14;i++){block(i,0,1,.6,58,"#333858");block(0,i,.6,1,58,"#343c5a")}
 for(let i=1;i<13;i+=2){block(i,.8,1,1,49,"#404d69");let [x,y]=iso(i+.5,1.8,42);for(let j=0;j<6;j++){ctx.fillStyle="#16253c";ctx.fillRect(x-8,y+j*6,16,4);ctx.fillStyle=(frame+j)%9===0?"#a1ef91":"#387c91";ctx.fillRect(x-6,y+j*6+1,3,2)}}
 equipment();for(const [x,y] of stations){block(x,y,1.6,1,17,"#65748c");screen(x+.8,y+.3,20);block(x+.5,y+1.35,.55,.55,7,"#495775")}
-}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id)){positions.delete(id);routes.delete(id);slots.delete(id);}const visible=[...agents].sort((a,b)=>Number(b.online===true)-Number(a.online===true)).slice(0,12);const render=[];
+}const detailed=artwork.complete&&artwork.naturalWidth;const activeIds=new Set(agents.map(a=>a.id));for(const id of positions.keys())if(!activeIds.has(id)){positions.delete(id);routes.delete(id);slots.delete(id);}const visible=[...agents].sort((a,b)=>Number(b.online===true)-Number(a.online===true)).slice(0,12);const render=[]; const occupiedLabels=[];
 visible.forEach((a,index)=>{
  if(!slots.has(a.id)){const used=new Set(slots.values());let hash=0;for(const ch of String(a.id))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;for(let k=0;k<stations.length;k++){const slot=(hash+k)%stations.length;if(!used.has(slot)){slots.set(a.id,slot);break}}}
  const i=slots.get(a.id)??index;
  const [x,y]=stations[i];
  const working=a.online===true&&a.working&&a.stage!=="blocked";
  const target=detailed?(working||a.online!==true?artStations[i]:floorPaths[(Math.floor(frame/48)+i)%floorPaths.length]).map((v,j)=>v*(j?H:W)):[x+.8,y+1.1];
- const old=positions.get(a.id)||(detailed?floorPaths[0].map((v,j)=>v*(j?H:W)):target);
+ const old=positions.get(a.id)||target;
  // Keep a stable route until the destination changes; avoid nearest-node oscillation.
  let dest=target;
  if(detailed&&!paused){
@@ -67,7 +67,7 @@ visible.forEach((a,index)=>{
  const xy=detailed?p:iso(...p);
  render.push({a,i,xy,moving:!paused&&distance>speed,flip:dx<0});
 });
-render.sort((a,b)=>a.xy[1]-b.xy[1]);
+render.sort((a,b)=>Number(a.a.online===true)-Number(b.a.online===true)||a.xy[1]-b.xy[1]);
 // Shared mission links only when the server supplies matching mission identifiers.
 for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){
  const u=render[i],v=render[j];if(u.moving||v.moving||u.a.stage==="blocked"||v.a.stage==="blocked"||!u.a.working||!v.a.working||!u.a.mission||u.a.mission!==v.a.mission)continue;
@@ -105,7 +105,7 @@ for(const {a,i,xy,moving,flip} of render){
      while(name.length>1&&ctx.measureText(name+"…").width>maxWidth)name=name.slice(0,-1);
      name+="…";
    }
-   const y=xy[1]-W*.047;
+   let y=xy[1]-W*.047; const half=ctx.measureText(name).width/2+fontSize*.25; while(occupiedLabels.some(r=>Math.abs(r.y-y)<fontSize*1.25&&Math.abs(r.x-xy[0])<r.half+half))y-=fontSize*1.3; occupiedLabels.push({x:xy[0],y,half});
    ctx.lineJoin="round";ctx.lineWidth=fontSize*.18;ctx.strokeStyle="#101827";
    ctx.strokeText(name,xy[0],y);ctx.fillStyle="#f0f7ff";ctx.fillText(name,xy[0],y);
    ctx.restore();
