@@ -123,6 +123,21 @@ def main():
                         print("KEPLER reporting failed: "+type(exc).__name__+" status="+str(getattr(exc,"code",None)),flush=True)
                 else:
                     print("KEPLER reporting deferred: no scoped computational assignment",flush=True)
+            # Candidate reasoning is opt-in, bounded and never counted as verified evidence.
+            try:
+                from kepler_providers import available
+                from kepler_reasoning import investigate
+                providers=available()
+                if providers and contexts and "result" in experiment:
+                    mission,context=contexts[0]
+                    bounded=json.dumps(context,ensure_ascii=True)[:12000]
+                    candidate=investigate({"mission":mission,"context_excerpt":bounded},experiment["result"],providers)
+                    if candidate["status"]=="candidate":
+                        with db() as c:
+                            save(c,"kepler:candidate:"+mission,candidate)
+                    print("KEPLER candidate reasoning status="+candidate["status"],flush=True)
+            except Exception as exc:
+                print("KEPLER candidate reasoning unavailable: "+type(exc).__name__,flush=True)
             print("KEPLER new checkpoints="+str(saved),flush=True)
             print("KEPLER contexts retrieved="+str(len(contexts))+"; no research result submitted",flush=True)
         except Exception as exc:
