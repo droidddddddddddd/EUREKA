@@ -1,6 +1,6 @@
 """Public reports expose only allowlisted computational evidence, never agent identities."""
 import json
-from compute_units import units
+from compute_units import units, reference_result
 def report(c,uid):
     unit=next((u for u in units() if u["id"]==uid),None)
     if unit is None:return None
@@ -12,7 +12,7 @@ def report(c,uid):
     try:
         bodies=[json.loads(r[0]) for r in rows]
         if any(not isinstance(b,dict) or set(b)!=set(keys) for b in bodies):return None
-        if any(b!=bodies[0] for b in bodies):return None
+        if any(json.dumps(b,sort_keys=True,separators=(",",":"))!=reference_result(uid) for b in bodies):return None
     except (ValueError,TypeError):return None
     return dict(unit=unit,result=bodies[0],submissions=len(rows),first_recorded=rows[0][1],last_recorded=rows[-1][1],
         title="Goldbach finite witness search" if gold else "Collatz 16-step residue-class analysis",
