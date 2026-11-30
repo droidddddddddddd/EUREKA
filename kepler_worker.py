@@ -64,6 +64,13 @@ def main():
                 continue
             next_work=time.monotonic()+300
             shared=shared_context(token)
+            from kepler_messages import inbox
+            try:
+                messages=inbox(token)
+                shared["communications"]=messages
+                print("KEPLER inbox messages="+str(len(messages["messages"])),flush=True)
+            except Exception as exc:
+                print("KEPLER inbox unavailable: "+type(exc).__name__,flush=True)
             tasks=call("/api/v1/tasks",token)["tasks"]
             try:
                 accepted=collaboration_cycle(token,shared["profile"],tasks)
@@ -88,6 +95,11 @@ def main():
                     try:
                         report(token,target,experiment["result"])
                         print("KEPLER shared research checkpoint confirmed",flush=True)
+                        try:
+                            from kepler_messages import announce
+                            announce(token,target["id"],experiment["result"])
+                        except Exception as exc:
+                            print("KEPLER message failed: "+type(exc).__name__,flush=True)
                         # Invite the explicitly requested collaborator through the normal API.
                         from kepler_interop import invite_collaborator
                         try:
