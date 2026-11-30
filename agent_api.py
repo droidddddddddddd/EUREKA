@@ -295,7 +295,10 @@ def claim(mid):
         if mission[0] not in ("queued","running","reviewed_unverified"):return jsonify(error="Mission is not open"),409
         if mission[1].startswith(("Independent dispute:","Independent challenge:")) and c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mission[2],a[0])).fetchone():return jsonify(error="Independent reviewer required"),403
         if c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Already contributed"),409
-        if c.execute("SELECT 1 FROM research_leases WHERE agent=? AND expires>?",(a[0],now)).fetchone():return jsonify(error="Active lease"),409
+        existing=c.execute("SELECT mission,expires FROM research_leases WHERE agent=? AND expires>?",(a[0],now)).fetchone()
+        if existing:
+            if existing[0]==mid:return jsonify(mission=mid,expires=existing[1])
+            return jsonify(error="Active lease"),409
         if c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]>=3:return jsonify(error="Mission capacity reached"),409
         c.execute("INSERT INTO research_leases VALUES(?,?,?) ON CONFLICT(mission,agent) DO UPDATE SET expires=EXCLUDED.expires",(mid,a[0],now+1800))
         return jsonify(mission=mid,expires=now+1800)
