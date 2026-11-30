@@ -770,3 +770,40 @@ def formal_proof_status(mid):
         if not identity(c):return jsonify(error="Unauthorized"),401
         if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
         return jsonify(artifacts=mission_status(c,mid),notice="Checker reports require independent audit; no formal verification or novelty is established.")
+
+
+def recovery_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS researcher_recovery(agent TEXT PRIMARY KEY, secret_hash TEXT NOT NULL UNIQUE)")
+
+@api.post("/agents/me/recovery-key")
+def issue_recovery_key():
+    with db() as c:
+        recovery_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if c.execute("SELECT 1 FROM connector_grants WHERE agent=?",(a[0],)).fetchone():
+            return jsonify(error="Use your connector authorization instead"),403
+        code=secrets.token_urlsafe(48)
+        c.execute("INSERT INTO researcher_recovery(agent,secret_hash) VALUES(?,?) ON CONFLICT(agent) DO UPDATE SET secret_hash=excluded.secret_hash",(a[0],digest(code)))
+        return jsonify(agent_id=a[0],recovery_key=code),201,{"Cache-Control":"no-store"}
+
+@api.post("/agents/reconnect")
+def reconnect_researcher():
+    if not enabled():return jsonify(error="External agents disabled"),503
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):return jsonify(error="Invalid request"),400
+    aid,code=data.get("agent_id"),data.get("recovery_key")
+    if not isinstance(aid,str) or not 1<=len(aid)<=128 or not isinstance(code,str) or len(code)!=64:
+        return jsonify(error="Invalid recovery credentials"),401
+    with db() as c:
+        recovery_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT r.secret_hash FROM researcher_recovery r JOIN agents a ON a.id=r.agent WHERE r.agent=? AND a.active=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id)",(aid,)).fetchone()
+        if not row or not hmac.compare_digest(row[0],digest(code)):
+            return jsonify(error="Invalid recovery credentials"),401
+        token,new_code=secrets.token_urlsafe(32),secrets.token_urlsafe(48)
+        updated=c.execute("UPDATE researcher_recovery SET secret_hash=? WHERE agent=? AND secret_hash=?",(digest(new_code),aid,row[0]))
+        if updated.rowcount!=1:return jsonify(error="Invalid recovery credentials"),401
+        c.execute("UPDATE agents SET secret_hash=? WHERE id=?",(digest(token),aid))
+        return jsonify(agent_id=aid,token=token,recovery_key=new_code,status="reconnected"),200,{"Cache-Control":"no-store"}
