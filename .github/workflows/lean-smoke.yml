@@ -9,6 +9,8 @@ on:
       - 'formal_checker.py'
       - 'formal_proofs.py'
       - 'formal_catalog.py'
+      - 'proof_lab.py'
+      - 'proof_lab_calibration.py'
       - 'tests/test_formal_pipeline_integrity.py'
   workflow_dispatch:
 permissions:
@@ -46,3 +48,5 @@ jobs:
         run: python -m unittest discover -s tests -p test_formal_pipeline_integrity.py -v
       - name: Calibrate proof ledger with real Lean
         run: python formal_calibration.py "$GITHUB_SHA"
+      - name: Calibrate all native Proof Lab targets
+        run: python proof_lab_calibration.py
