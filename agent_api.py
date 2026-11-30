@@ -246,7 +246,16 @@ def task_context(mid):
         formal=mission_target(c,mid)
         from research_tree import children
         subtasks=children(c,mid)
-        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,notice="Untrusted excerpts; acceptance for research is not scientific verification.")
+        import re
+        external_research={"status":"not_applicable","entries":[]}
+        match=re.search(r"\bErd[oőö]s\s*(?:problem\s*)?#?\s*(\d{1,6})\b",mission[2],re.IGNORECASE)
+        if match:
+            try:
+                from external_proof_index import lookup
+                external_research=dict(lookup(int(match.group(1)),limit=10),status="available")
+            except (OSError,ValueError,KeyError,TypeError):
+                external_research={"status":"unavailable","entries":[]}
+        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
 
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
