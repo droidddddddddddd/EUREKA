@@ -22,9 +22,13 @@ jobs:
           test "$(git -C oma hash-object "$proof")" = 24a05875bbe8be75019ee388a9bcc1f2e8b29229
           test "$(cat fc/lean-toolchain)" = leanprover/lean4:v4.33.1
           sha256sum "oma/$proof"
-          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/58e8d545e33641f66dbcbd22c4283109e71757be/elan-init.sh -o elan-init.sh
           # Bootstrap only on the disposable runner; never pass production secrets.
           sh elan-init.sh -y --default-toolchain none
+          elan_bin="$HOME/.elan/bin/elan"
+          "$elan_bin" --version
+          test "$(git -C fc rev-parse HEAD)" = 9097e2f90e66d2f6244209cb1c07f7120d17ec53
+          test "$(git -C oma rev-parse HEAD)" = 97b513733dd705c01e0cbbf017abdbd0f98f98b5
           export PATH="$HOME/.elan/bin:$PATH"
           (cd fc && lean --version && lake exe cache get)
           cd oma
