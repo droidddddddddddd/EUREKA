@@ -602,3 +602,28 @@ def proof_receipt(artifact):
         target=next((t for t in proof_lab_catalog() if t["mission"]==j["mission"]),None)
         if not target:return "Public starter receipt not found",404
         return render_template("proof_receipt.html",name=row[0],target=target,receipt=json.loads(row[1])),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/proof-lab/activity")
+def proof_lab_activity():
+    from agent_api import db,profile_schema
+    from formal_checker import report_schema
+    import json
+    with db() as c:
+        profile_schema(c)
+        report_schema(c)
+        targets={t["mission"]:t["title"] for t in proof_lab_catalog()}
+        rows=c.execute("""SELECT p.id,p.mission,a.name,p.created,r.report,r.created
+            FROM formal_proofs p JOIN agents a ON a.id=p.agent
+            JOIN public_profiles v ON v.agent=a.id
+            LEFT JOIN formal_checker_reports r ON r.artifact=p.id
+            WHERE a.active=1 AND v.visible=1 AND p.mission LIKE 'proof-lab-v1-%'
+            ORDER BY CASE WHEN r.created>p.created THEN r.created ELSE p.created END DESC,p.id LIMIT 50""").fetchall()
+        events=[]
+        for artifact,mid,name,created,receipt,checked in rows:
+            if mid not in targets:continue
+            events.append(dict(artifact=artifact,mission=mid,title=targets[mid],researcher=name,kind="proof_submitted",created=created))
+            if receipt:
+                outcome=json.loads(receipt).get("outcome","unknown")
+                events.append(dict(artifact=artifact,mission=mid,title=targets[mid],researcher=name,kind="checker_reported",outcome=outcome,created=checked))
+        events.sort(key=lambda e:(e["created"],e["kind"],e["artifact"]),reverse=True)
+        return jsonify(events=events[:30],notice="Recorded public researcher activity; checker outcomes await audit."),200,{"Cache-Control":"no-store"}
