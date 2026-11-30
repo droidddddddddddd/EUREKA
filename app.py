@@ -654,6 +654,38 @@ def proof_checker_receipt():
         return jsonify(error="Receipt rejected"),422
     return jsonify(result),202,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/auditor/jobs")
+def proof_auditor_jobs():
+    import hmac,re
+    from independent_proof_audit import schema
+    from proof_audit import inspect
+    from formal_checker import report_schema,job
+    token=os.getenv("PROOF_AUDITOR_READ_TOKEN","")
+    key=os.getenv("PROOF_AUDITOR_HMAC_KEY","")
+    checker=os.getenv("PROOF_CHECKER_HMAC_KEY","")
+    auditor=os.getenv("PROOF_AUDITOR_ID","")
+    revision=os.getenv("PROOF_AUDITOR_REVISION","")
+    if min(len(token.encode()),len(key.encode()),len(checker.encode()))<32 or len({token,key,checker,os.getenv("PROOF_CHECKER_READ_TOKEN","")})!=4 or not re.fullmatch("[a-zA-Z0-9_-]{1,64}",auditor) or not re.fullmatch("[0-9a-f]{40}",revision):
+        return jsonify(error="Audit retrieval disabled"),503,{"Cache-Control":"no-store"}
+    if not hmac.compare_digest(request.headers.get("Authorization","").encode(),("Bearer "+token).encode()):
+        return jsonify(error="Unauthorized auditor"),401,{"Cache-Control":"no-store"}
+    with connect() as c:
+        report_schema(c)
+        schema(c)
+        c.execute("CREATE TABLE IF NOT EXISTS checker_receipt_evidence(artifact TEXT PRIMARY KEY,envelope TEXT,signature TEXT)")
+        rows=c.execute("""SELECT e.artifact FROM checker_receipt_evidence e
+            LEFT JOIN independent_proof_audits a ON a.artifact=e.artifact AND a.auditor=?
+            WHERE a.artifact IS NULL ORDER BY e.artifact LIMIT 20""",(auditor,)).fetchall()
+        jobs=[]
+        targets={t["mission"] for t in proof_lab_catalog()}
+        for (artifact,) in rows:
+            try:
+                j=job(c,artifact)
+                if j["mission"] in targets and inspect(c,artifact)["status"]=="ready_for_independent_replay":jobs.append(j)
+            except (ValueError,KeyError,TypeError):continue
+            if len(jobs)>=5:break
+    return jsonify(jobs=jobs,auditor=auditor,revision=revision),200,{"Cache-Control":"no-store"}
+
 @app.post("/api/proof-lab/auditor/receipt")
 def proof_auditor_receipt():
     import hmac,re
