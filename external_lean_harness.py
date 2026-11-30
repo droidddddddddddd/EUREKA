@@ -7,6 +7,7 @@ import pathlib
 import subprocess
 import tempfile
 from external_lean_preflight import assess
+from external_compiler_capture import capture
 from external_proof_integrity import inspect
 
 def compile_candidate(path, data, target, image):
@@ -14,6 +15,7 @@ def compile_candidate(path, data, target, image):
     eligibility = assess(receipt,target,image)
     if eligibility["status"] == "blocked":
         return eligibility
+    evidence = None
     with tempfile.TemporaryDirectory() as directory:
         source = pathlib.Path(directory)/"Candidate.lean"
         source.write_bytes(data)
@@ -27,10 +29,9 @@ def compile_candidate(path, data, target, image):
                "--mount","type=bind,source="+str(source)+",target=/Candidate.lean,readonly",
                "--entrypoint","lean",image,"/Candidate.lean"]
         try:
-            result = subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                                    timeout=60,check=False)
-            outcome = "compiled_candidate" if result.returncode == 0 else "compile_failed"
-            code = result.returncode
+            evidence = capture(cmd,timeout=60)
+            code = evidence["exit_code"]
+            outcome = "compiled_candidate" if code == 0 else "compile_failed"
         except (OSError,subprocess.TimeoutExpired):
             outcome,code = "error_or_timeout",None
             try:
@@ -40,6 +41,6 @@ def compile_candidate(path, data, target, image):
             except (OSError,subprocess.TimeoutExpired):
                 outcome = "cleanup_unconfirmed"
     return {"status":outcome,"exit_code":code,"source_sha256":hashlib.sha256(data).hexdigest(),
-            "statement_sha256":target["statement_sha256"],"image":image,
+            "statement_sha256":target["statement_sha256"],"image":image,"compiler_evidence":evidence,
             "formal_proof_verified":False,"prize_eligibility_verified":False,
             "championship_points":0,"axiom_audit_required":True}
