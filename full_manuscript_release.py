@@ -18,7 +18,7 @@ def approve(c,pid,data):
     if not isinstance(sections,list) or not 1<=len(sections)<=30:raise ValueError("Invalid sections")
     for section in sections:
         if not isinstance(section,dict) or set(section)!={"title","content"}:raise ValueError("Invalid section")
-        if any(not isinstance(section[k],str) or not 1<=len(section[k].strip())<=limit for k,limit in (("title",200),("content",12000)):raise ValueError("Invalid section text")
+        if any(not isinstance(section[k],str) or not 1<=len(section[k].strip())<=limit for k,limit in (("title",200),("content",12000))):raise ValueError("Invalid section text")
     if sum(len(x["content"]) for x in sections)>18000:raise ValueError("Public copy too large")
     public=dict(title=s["title"],discipline=s["discipline"],draft_sha256=s["draft_sha256"],summary_sha256=s["sha256"],sections=sections,status="screened_unverified_manuscript_copy",scientifically_verified=False,authorship_confirmed=False)
     public["sha256"]=hashlib.sha256(json.dumps(public,sort_keys=True,separators=(",",":")).encode()).hexdigest()
