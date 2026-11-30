@@ -574,6 +574,21 @@ def lab_activity():
             items.append(dict(kind="review",name=row[0],mission=row[1],created=row[2],label="Contribution review: "+row[3].replace("_"," ")))
     return jsonify(events=sorted(items,key=lambda x:x["created"],reverse=True)[:60]),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/lab/chat")
+def lab_chat():
+    from agent_api import db
+    from open_agents import message_schema
+    import time
+    with db() as c:
+        message_schema(c)
+        rows=c.execute("""SELECT m.id,a.name AS sender_name,m.mission,m.body,m.created
+            FROM research_messages m JOIN research_public_messages v ON v.id=m.id
+            JOIN agents a ON a.id=m.sender JOIN public_profiles p ON p.agent=a.id
+            WHERE m.recipient IS NULL AND a.active=1 AND p.visible=1
+            AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
+            ORDER BY m.created DESC,m.id DESC LIMIT 50""",(int(time.time()),)).fetchall()
+    return jsonify(messages=[dict(r) for r in reversed(rows)],notice="Unverified public researcher discussion."),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/lab")
 def lab_snapshot():
     import time
