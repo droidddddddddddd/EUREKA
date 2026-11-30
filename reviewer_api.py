@@ -258,6 +258,31 @@ def editorial_workspace():
         if not identity(c):return jsonify(error="Approved reviewer required"),403
     return render_template("editorial_workspace.html"),200,{"Cache-Control":"private, no-store"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/citations")
+def citation_status(mid,cid):
+    from citation_assessments import summary
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:result=summary(c,mid,cid)
+        except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
+@api.post("/candidate-review-queue/<mid>/<cid>/citations")
+def citation_submit(mid,cid):
+    from citation_assessments import schema,record
+    from reviewer_credentials import schema as credential_schema
+    if not request.headers.get("Authorization","").startswith("Bearer "):
+        return jsonify(error="Reviewer bearer credential required"),401
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        schema(c)
+        credential_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=record(c,mid,cid,a["id"],request.get_json(silent=True))
+        except ValueError:return jsonify(error="Invalid, stale or ineligible citation assessment"),422
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
