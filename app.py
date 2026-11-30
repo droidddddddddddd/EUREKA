@@ -485,7 +485,7 @@ def public_manuscript_pdf(pid):
     from flask import Response
     with db() as c: paper=public_copy(c,pid)
     if not paper:return "No public manuscript available",404,{"Cache-Control":"no-store"}
-    d=dict(title=paper["title"],public_summary=True,notice="Screened public manuscript copy; unverified research. Authorship not independently confirmed.",evidence_sha256=paper["draft_sha256"],sha256=paper["sha256"],sections=paper["sections"])
+    d=dict(title=paper["title"],public_summary=True,public_manuscript=True,notice="Screened public manuscript copy; unverified research. Authorship not independently confirmed.",evidence_sha256=paper["draft_sha256"],sha256=paper["sha256"],sections=paper["sections"])
     return Response(pdf(d),mimetype="application/pdf",headers={"Cache-Control":"no-store","Content-Disposition":"attachment; filename=eureka-manuscript.pdf","X-Content-Type-Options":"nosniff"})
 
 @app.get("/research-library/<pid>/manuscript.json")
