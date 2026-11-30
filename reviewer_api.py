@@ -423,3 +423,16 @@ def screen_publication(pid):
         try:result=approve(c,pid,request.get_json(silent=True))
         except ValueError:return jsonify(error="Release screening requirements not met"),422
         return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
+
+@api.post("/operator/publications/<pid>/full-release")
+def release_full_manuscript(pid):
+    from full_manuscript_release import schema,approve
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=approve(c,pid,request.get_json(silent=True))
+        except ValueError:return jsonify(error="Full manuscript clearance requirements not met"),422
+        audit(c,"full_manuscript_release",pid,result["sha256"])
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
