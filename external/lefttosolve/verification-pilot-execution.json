@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "workflow_run_id": 46436569424,
+  "workflow_commit": "aa9be6d5fa58b8957de27c824cb13b92e374b495",
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 15388745932,
+    "name": "external-pilot-diagnostic",
+    "sha256": "0ec4e08be1f4bb60250988762666b25ee9e6f8cba9ff438e9760d0a1c1594bda",
+    "size_bytes": 579,
+    "expires_at": "2026-12-07T14:21:21Z"
+  },
+  "proof": {
+    "problem": 396,
+    "kind": "reduction_step",
+    "upstream_revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+    "git_blob": "24a05875bbe8be75019ee388a9bcc1f2e8b29229"
+  },
+  "status": "workflow_succeeded_verdict_uninspected",
+  "formal_proof_verified": false,
+  "parent_problem_solved": false,
+  "championship_points": 0,
+  "limitations": [
+    "Artifact archive contents not retrieved or independently hashed",
+    "Upstream checker diagnostic is not an authenticated independent EUREKA receipt"
+  ]
+}
