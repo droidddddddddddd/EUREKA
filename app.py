@@ -641,6 +641,14 @@ def social_card_v2():
 def favicon():
     return app.send_static_file(SOCIAL_LOGO)
 
+@app.get("/api/proof-lab/external-diagnostic/396")
+def external_pilot_diagnostic():
+    from external_diagnostic_receipt import pilot_receipt
+    try:
+        return jsonify(pilot_receipt())
+    except (OSError, ValueError, KeyError, TypeError):
+        return jsonify(error="Diagnostic receipt unavailable"),503
+
 @app.get("/proof-lab")
 def proof_lab_page():
     from formal_checker import report_schema, mission_status
