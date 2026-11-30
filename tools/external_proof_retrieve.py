@@ -9,7 +9,7 @@ from external_proof_integrity import inspect, MAX_BYTES
 
 BASE = "https://raw.githubusercontent.com/lefttosolve2/open-math-agents/"
 
-def retrieve(path):
+def retrieve_bytes(path):
     snapshot, rows = inventory()
     if path not in rows or not re.fullmatch(r"proofs/[A-Za-z0-9_.-]+\.lean", path):
         raise ValueError("Unknown or unsupported proof path")
@@ -24,7 +24,11 @@ def retrieve(path):
         if response.geturl() != url:
             raise ValueError("Unexpected source redirect")
         data = response.read(MAX_BYTES + 1)
-    return inspect(path, data)
+    inspect(path, data)
+    return data
+
+def retrieve(path):
+    return inspect(path, retrieve_bytes(path))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
