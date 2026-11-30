@@ -258,6 +258,21 @@ def task_context(mid):
                     external_research["dependency_graph"]=pilot_graph()
                     external_research["dependency_scope"]="recorded_pilot_only"
                     try:
+                        from pathlib import Path
+                        import json
+                        from external_bulk_dependencies import bulk_graph
+                        archived=Path(__file__).resolve().parent / "external/lefttosolve/bulk-diagnostic-summary.json"
+                        if archived.is_file():
+                            summary=json.loads(archived.read_text(encoding="utf-8"))
+                            external_research["bulk_dependency_graph"]=bulk_graph(summary)
+                            external_research["bulk_diagnostics"]=[{"path":r["path"],"status":r["status"],"exit_code":r["exit_code"],"formal_proof_verified":False} for r in summary["results"]]
+                            external_research["bulk_diagnostic_status"]="available"
+                        else:
+                            external_research["bulk_diagnostic_status"]="awaiting_archive"
+                    except (OSError,ValueError,KeyError,TypeError):
+                        external_research["bulk_diagnostic_status"]="unavailable"
+
+                    try:
                         from external_diagnostic_receipt import pilot_receipt
                         external_research["diagnostic_receipt"]=pilot_receipt()
                         external_research["diagnostic_receipt_status"]="available"
