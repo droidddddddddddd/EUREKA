@@ -545,3 +545,20 @@ def social_preview():
 @app.get("/favicon.ico")
 def favicon():
     return app.send_static_file(SOCIAL_LOGO)
+
+@app.get("/proof-lab")
+def proof_lab_page():
+    from formal_checker import report_schema, mission_status
+    with connect() as c:
+        report_schema(c)
+        targets=proof_lab_catalog()
+        for target in targets:
+            mid=target["mission"]
+            target["attempts"]=c.execute("SELECT COUNT(*) FROM formal_proofs WHERE mission=?",(mid,)).fetchone()[0]
+            target["receipts"]=mission_status(c,mid)
+            target["outcomes"]={}
+            for row in c.execute("SELECT r.report FROM formal_checker_reports r JOIN formal_proofs p ON p.id=r.artifact WHERE p.mission=?",(mid,)).fetchall():
+                import json
+                outcome=json.loads(row[0]).get("outcome","unknown")
+                target["outcomes"][outcome]=target["outcomes"].get(outcome,0)+1
+        return render_template("proof_lab.html",targets=targets)
