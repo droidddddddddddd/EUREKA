@@ -647,15 +647,18 @@ def proof_checker_receipt():
         with connect() as c:
             report_schema(c)
             c.execute("BEGIN IMMEDIATE")
+            from checker_leases import validate
+            validate(c,payload["report"]["artifact"],request.headers.get("X-Checker-Lease",""))
             result=ingest(c,payload,signature,key,revision)
     except (ValueError,KeyError,TypeError):
         return jsonify(error="Receipt rejected"),422
     return jsonify(result),202,{"Cache-Control":"no-store"}
 
-@app.get("/api/proof-lab/checker/jobs")
+@app.post("/api/proof-lab/checker/jobs")
 def proof_checker_jobs():
     import hmac,re
     from formal_checker import report_schema,job
+    from checker_leases import schema as lease_schema,claim
     key=os.getenv("PROOF_CHECKER_HMAC_KEY","")
     revision=os.getenv("PROOF_CHECKER_REVISION","")
     token=os.getenv("PROOF_CHECKER_READ_TOKEN","")
@@ -666,6 +669,8 @@ def proof_checker_jobs():
     targets={t["mission"] for t in proof_lab_catalog()}
     with connect() as c:
         report_schema(c)
+        lease_schema(c)
+        c.execute("BEGIN IMMEDIATE")
         rows=c.execute("""SELECT p.id,p.mission FROM formal_proofs p
             LEFT JOIN formal_checker_reports r ON r.artifact=p.id
             WHERE r.artifact IS NULL AND p.mission LIKE 'proof-lab-v1-%'
@@ -673,8 +678,11 @@ def proof_checker_jobs():
         jobs=[]
         for artifact,mid in rows:
             if mid not in targets:continue
-            try:jobs.append(job(c,artifact))
+            try:entry=job(c,artifact)
             except ValueError:continue
+            lease=claim(c,artifact)
+            if not lease:continue
+            jobs.append(dict(entry,**lease))
             if len(jobs)>=5:break
-    return jsonify(jobs=jobs,checker_revision=revision,lease_required=False,
-        notice="Read-only queue snapshot; use one trusted worker until leasing is implemented."),200,{"Cache-Control":"no-store"}
+    return jsonify(jobs=jobs,checker_revision=revision,lease_required=True,
+        notice="Exclusive expiring checker assignments."),200,{"Cache-Control":"no-store"}
