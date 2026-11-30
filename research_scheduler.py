@@ -23,6 +23,12 @@ def schedule():
         c.execute("BEGIN IMMEDIATE")
         released=recover_assignments(c,int(time.time()))
         if released:print("EUREKA_WATCHDOG released="+str(released),flush=True)
+        from research_tree import seed_external_prerequisites
+        external_roots=c.execute("""SELECT id FROM missions WHERE parent IS NULL
+            AND status IN ('queued','running','reviewed_unverified')
+            AND question LIKE '%396%' ORDER BY id LIMIT 100""").fetchall()
+        proposed=sum(len(seed_external_prerequisites(c,row[0])) for row in external_roots)
+        if proposed:print("EUREKA_EXTERNAL_PREREQUISITES proposed="+str(proposed),flush=True)
         from agent_api import peer_schema
         peer_schema(c)
         active = c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge:%' AND status IN ('queued','running')").fetchone()[0]
