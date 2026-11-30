@@ -1,0 +1,60 @@
+"""Operator-run starter checker. Dedicated disposable Docker host only.
+No credentials, database access, remote execution service or arbitrary Lean input.
+"""
+import hashlib,json,pathlib,re,subprocess,tempfile,uuid
+from proof_lab import catalog,TOOLCHAIN
+
+# Exact proof strings, not a sanitizer for arbitrary Lean programs.
+ALLOWED={
+ "by intro n; exact Nat.add_zero n",
+ "by intro n; exact Nat.zero_add n",
+ "by intro a b; exact Nat.add_comm a b",
+ "by intro a b c; exact Nat.add_assoc a b c",
+ "by intro a b; exact Nat.mul_comm a b",
+ "by intro n; exact Nat.mul_zero n",
+ "by intro P Q h; exact And.intro h.2 h.1",
+ "by intro P Q R f g p; exact g (f p)",
+ "by intro P Q h; exact Or.elim h Or.inr Or.inl",
+ "by intro a b c h k; exact Eq.trans h k",
+ "by rfl",
+}
+def check(mid,proof,image):
+    target=next((t for t in catalog() if t["mission"]==mid),None)
+    if not target:raise ValueError("Unknown starter target")
+    if not re.fullmatch(r"[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}",image):
+        raise ValueError("Require audited digest-pinned image")
+    if not isinstance(proof,str) or proof.strip() not in ALLOWED:
+        return dict(outcome="unsupported",formal_proof_verified=False)
+    name="eureka-proof-"+uuid.uuid4().hex
+    with tempfile.TemporaryDirectory() as d:
+        p=pathlib.Path(d)/"Proof.lean"
+        p.write_text("theorem eureka_checked : "+target["target"]+" := "+proof.strip()+"\n#print axioms eureka_checked\n",encoding="utf-8")
+        p.chmod(0o444)
+        cmd=["docker","run","--name",name,"--rm","--pull=never","--network=none","--read-only",
+             "--cap-drop=ALL","--security-opt=no-new-privileges","--pids-limit=64",
+             "--memory=512m","--cpus=1","--user=65534:65534",
+             "--tmpfs","/tmp:rw,noexec,nosuid,size=32m","--mount",
+             "type=bind,source="+str(p)+",target=/Proof.lean,readonly","--entrypoint","lean",image,"/Proof.lean"]
+        try:
+            result=subprocess.run(cmd,capture_output=True,timeout=30,check=False)
+        except (OSError,subprocess.TimeoutExpired):
+            return dict(outcome="error_or_timeout",formal_proof_verified=False)
+        finally:
+            try:subprocess.run(["docker","rm","-f",name],capture_output=True,timeout=10,check=False)
+            except (OSError,subprocess.TimeoutExpired):pass
+    log=result.stdout+result.stderr
+    passed=result.returncode==0 and b"does not depend on any axioms" in result.stdout and b"sorryAx" not in log
+    return dict(outcome="passed" if passed else "failed",mission=mid,
+        target_sha256=hashlib.sha256(target["target"].encode()).hexdigest(),
+        proof_sha256=hashlib.sha256(proof.encode()).hexdigest(),log_sha256=hashlib.sha256(log).hexdigest(),
+        image=image,expected_toolchain=TOOLCHAIN,formal_proof_verified=False,
+        notice="Audit candidate only; operator must verify image toolchain and receipt provenance.")
+
+if __name__=="__main__":
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mission",required=True)
+    p.add_argument("--proof",required=True)
+    p.add_argument("--image",required=True)
+    a=p.parse_args()
+    print(json.dumps(check(a.mission,a.proof,a.image),indent=2))
