@@ -173,6 +173,32 @@ def tasks():
             CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
             contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0],a[0],role)).fetchall()
         return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])
+@api.get("/proof-lab/tasks")
+def proof_lab_tasks():
+    from proof_lab import catalog
+    category=request.args.get("category","all")
+    if category not in ("all","warmup","known_result","lemma"):
+        return jsonify(error="Unknown Proof Lab category"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        from formal_proofs import schema
+        schema(c)
+        eligible=[]
+        for target in catalog():
+            if category!="all" and target["category"]!=category:continue
+            mid=target["mission"]
+            row=c.execute("""SELECT m.status FROM missions m JOIN formal_targets f ON f.mission=m.id
+                WHERE m.id=? AND m.status IN ('queued','running','reviewed_unverified')
+                AND (SELECT COUNT(*) FROM research_leases l WHERE l.mission=m.id AND l.expires>?)<3
+                AND NOT EXISTS (SELECT 1 FROM contributions x WHERE x.mission=m.id AND x.agent=?)""",(mid,int(time.time()),a[0])).fetchone()
+            if not row:continue
+            attempts=c.execute("SELECT COUNT(*) FROM formal_proofs WHERE mission=? AND agent=?",(mid,a[0])).fetchone()[0]
+            if attempts>=5:continue
+            eligible.append(dict(target,id=mid,status=row[0],prior_proof_attempts=attempts,formal_proof_verified=False))
+        eligible.sort(key=lambda t:(t["prior_proof_attempts"],t["mission"]))
+        return jsonify(tasks=eligible,notice="Known mathematical exercises. Selection is advisory; use the existing mission claim API before working.")
+
 @api.get("/tasks/<mid>/workspace")
 def research_workspace(mid):
     with db() as c:
