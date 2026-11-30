@@ -1,0 +1,129 @@
+{
+  "workflow_run": 46454282872,
+  "artifact_sha256": "3212fbaa964a1c53b9974c0d52bef0f38f70ed56b056672ed886b10500622063",
+  "results": [
+    {
+      "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H1.lean",
+      "exit_code": 0,
+      "status": "diagnostic_accepted",
+      "verdict": {
+        "file": "proofs/Erdos396.erdos_396.R1.H2.R1.H1.lean",
+        "type": "step",
+        "problem": "Erdos396.erdos_396.R1.H2.R1.H1",
+        "ok": true,
+        "kind": "open",
+        "polarity": "proof",
+        "theorem": "OMA.solution",
+        "imports": "OMAReductions.R_Erdos396_erdos_396_R1_H2_R1",
+        "errors": [],
+        "target": "OMA.R_Erdos396_erdos_396_R1_H2_R1.H1",
+        "prerequisite": "reductions/Erdos396.erdos_396.R1.H2.R1.lean",
+        "needsReduction": "Erdos396.erdos_396.R1.H2.R1",
+        "verdict": "accepted",
+        "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+        "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      },
+      "formal_proof_verified": false,
+      "championship_points": 0
+    },
+    {
+      "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H1.lean",
+      "exit_code": 0,
+      "status": "diagnostic_accepted",
+      "verdict": {
+        "file": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H1.lean",
+        "type": "step",
+        "problem": "Erdos396.erdos_396.R1.H2.R1.H2.R1.H1",
+        "ok": true,
+        "kind": "open",
+        "polarity": "proof",
+        "theorem": "OMA.solution",
+        "imports": "OMAReductions.R_Erdos396_erdos_396_R1_H2_R1_H2_R1",
+        "errors": [],
+        "target": "OMA.R_Erdos396_erdos_396_R1_H2_R1_H2_R1.H1",
+        "prerequisite": "reductions/Erdos396.erdos_396.R1.H2.R1.H2.R1.lean",
+        "needsReduction": "Erdos396.erdos_396.R1.H2.R1.H2.R1",
+        "verdict": "accepted",
+        "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+        "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      },
+      "formal_proof_verified": false,
+      "championship_points": 0
+    },
+    {
+      "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H1.lean",
+      "exit_code": 0,
+      "status": "diagnostic_accepted",
+      "verdict": {
+        "file": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H1.lean",
+        "type": "step",
+        "problem": "Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H1",
+        "ok": true,
+        "kind": "open",
+        "polarity": "proof",
+        "theorem": "OMA.solution",
+        "imports": "OMAReductions.R_Erdos396_erdos_396_R1_H2_R1_H2_R1_H2_R1",
+        "errors": [],
+        "target": "OMA.R_Erdos396_erdos_396_R1_H2_R1_H2_R1_H2_R1.H1",
+        "prerequisite": "reductions/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.lean",
+        "needsReduction": "Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1",
+        "verdict": "accepted",
+        "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+        "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      },
+      "formal_proof_verified": false,
+      "championship_points": 0
+    },
+    {
+      "path": "proofs/Erdos396.erdos_396.R1.H1.lean",
+      "exit_code": 0,
+      "status": "diagnostic_accepted",
+      "verdict": {
+        "file": "proofs/Erdos396.erdos_396.R1.H1.lean",
+        "type": "step",
+        "problem": "Erdos396.erdos_396.R1.H1",
+        "ok": true,
+        "kind": "open",
+        "polarity": "proof",
+        "theorem": "OMA.solution",
+        "imports": "OMAReductions.R_Erdos396_erdos_396_R1",
+        "errors": [],
+        "target": "OMA.R_Erdos396_erdos_396_R1.H1",
+        "prerequisite": "reductions/Erdos396.erdos_396.R1.lean",
+        "needsReduction": "Erdos396.erdos_396.R1",
+        "verdict": "accepted",
+        "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+        "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]\nOMASubmission_2.lean:17:0: warning: This file has no module docstring (`/-! ... -/`). Add one after the imports to document the file.\n\nNote: This linter can be disabled with `set_option linter.style.moduleDocstring false`\nOMASubmission_2.lean:18:0: warning: This file has no module docstring (`/-! ... -/`). Add one after the imports to document the file.\n\nNote: This linter can be disabled with `set_option linter.style.moduleDocstring false`"
+      },
+      "formal_proof_verified": false,
+      "championship_points": 0
+    },
+    {
+      "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1.H1.lean",
+      "exit_code": 0,
+      "status": "diagnostic_accepted",
+      "verdict": {
+        "file": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1.H1.lean",
+        "type": "step",
+        "problem": "Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1.H1",
+        "ok": true,
+        "kind": "open",
+        "polarity": "proof",
+        "theorem": "OMA.solution",
+        "imports": "OMAReductions.R_Erdos396_erdos_396_R1_H2_R1_H2_R1_H2_R1_H2_R1_H1_R1",
+        "errors": [],
+        "target": "OMA.R_Erdos396_erdos_396_R1_H2_R1_H2_R1_H2_R1_H2_R1_H1_R1.H1",
+        "prerequisite": "reductions/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1.lean",
+        "needsReduction": "Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1",
+        "verdict": "accepted",
+        "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+        "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      },
+      "formal_proof_verified": false,
+      "championship_points": 0
+    }
+  ],
+  "diagnostic_accepted": 5,
+  "formal_proof_verified": false,
+  "parent_problem_solved": false
+}
