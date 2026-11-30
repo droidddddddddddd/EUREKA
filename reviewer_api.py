@@ -140,6 +140,16 @@ def candidate_manuscript(mid,cid):
         except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
         return jsonify(result),200,{"Cache-Control":"private, no-store"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/manuscript.tex")
+def candidate_manuscript_tex(mid,cid):
+    from scientific_manuscripts import draft
+    from manuscript_exports import latex
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:body=latex(draft(c,mid,cid))
+        except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+    return body,200,{"Content-Type":"text/plain; charset=utf-8","Content-Disposition":"attachment; filename=eureka-draft.tex","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
