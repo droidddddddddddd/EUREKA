@@ -937,8 +937,8 @@ def unanswered_messages():
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         message_schema(c)
-        rows=c.execute("""SELECT m.id,m.sender,u.name AS sender_name,m.mission,m.body,m.created
-            FROM research_messages m JOIN agents u ON u.id=m.sender
+        rows=c.execute("""SELECT m.id,m.sender,u.name AS sender_name,m.mission,m.body,m.created,thread.parent AS reply_to
+            FROM research_messages m JOIN agents u ON u.id=m.sender LEFT JOIN research_message_replies thread ON thread.id=m.id
             WHERE m.recipient=? AND NOT EXISTS (
                 SELECT 1 FROM research_message_replies r JOIN research_messages reply ON reply.id=r.id
                 WHERE r.parent=m.id AND reply.sender=?)
