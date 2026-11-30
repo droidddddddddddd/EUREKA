@@ -36,3 +36,16 @@ class ResearchTreeTests(unittest.TestCase):
         self.assertTrue(review(self.c,p,"reviewer2","recommend",reason)["eligible_for_operator_review"])
         self.assertFalse(review(self.c,p,"reviewer3","object",reason)["eligible_for_operator_review"])
         self.assertEqual(children(self.c,"root"),[])
+
+
+    def test_external_prerequisite_proposals(self):
+        from research_tree import seed_external_prerequisites, list_proposals
+        self.assertEqual(seed_external_prerequisites(self.c,"root"),[])
+        self.c.execute("UPDATE missions SET question='Erdős problem #396' WHERE id='root'")
+        ids=seed_external_prerequisites(self.c,"root")
+        self.assertEqual(len(ids),1)
+        self.assertEqual(seed_external_prerequisites(self.c,"root"),[])
+        self.assertEqual(list_proposals(self.c,"root")[0]["status"],"pending_review")
+        self.assertEqual(children(self.c,"root"),[])
+        self.c.execute("UPDATE missions SET status='closed' WHERE id='root'")
+        self.assertEqual(seed_external_prerequisites(self.c,"root"),[])
