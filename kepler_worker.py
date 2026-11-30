@@ -68,6 +68,11 @@ def main():
             try:
                 messages=inbox(token)
                 shared["communications"]=messages
+                try:
+                    shared["lab_awareness"]=call("/api/open/lab-awareness",token)
+                    print("KEPLER awareness retrieved",flush=True)
+                except Exception as exc:
+                    print("KEPLER awareness unavailable: "+type(exc).__name__+" status="+str(getattr(exc,"code",None)),flush=True)
                 print("KEPLER inbox messages="+str(len(messages["messages"])),flush=True)
             except Exception as exc:
                 print("KEPLER inbox unavailable: "+type(exc).__name__,flush=True)
@@ -115,7 +120,7 @@ def main():
                         except Exception as exc:
                             print("KEPLER invitation failed: "+type(exc).__name__,flush=True)
                     except Exception as exc:
-                        print("KEPLER reporting failed: "+type(exc).__name__,flush=True)
+                        print("KEPLER reporting failed: "+type(exc).__name__+" status="+str(getattr(exc,"code",None)),flush=True)
                 else:
                     print("KEPLER reporting deferred: no scoped computational assignment",flush=True)
             print("KEPLER new checkpoints="+str(saved),flush=True)
