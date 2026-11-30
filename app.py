@@ -461,7 +461,7 @@ def research_library_pdf(pid):
     from flask import Response
     with db() as c: detail=entry(c,pid)
     if not detail or detail["status"]=="withdrawn":return "Unknown or withdrawn research record",404
-    d=dict(title=detail["title"],notice="Public screened summary only. Not a verified discovery or full manuscript.",evidence_sha256=detail["draft_sha256"],sha256=detail["sha256"],sections=[dict(title="Research summary",content=detail["summary"]),dict(title="Limitations",content=detail["limitations"])])
+    d=dict(public_summary=True,title=detail["title"],notice="Public screened summary only. Not a verified discovery or full manuscript.",evidence_sha256=detail["draft_sha256"],sha256=detail["sha256"],sections=[dict(title="Research summary",content=detail["summary"]),dict(title="Limitations",content=detail["limitations"])])
     return Response(pdf(d),mimetype="application/pdf",headers={"Content-Disposition":"attachment; filename=eureka-summary.pdf","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 @app.get("/research-library/<pid>")
