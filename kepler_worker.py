@@ -73,6 +73,18 @@ def main():
                 c.execute("BEGIN IMMEDIATE")
                 experiment=experiment_cycle(c)
             print("KEPLER experiment "+json.dumps(experiment,sort_keys=True),flush=True)
+            if "result" in experiment:
+                from kepler_reporting import report
+                # Only explicitly scoped computational assignments receive finite searches.
+                target=next((t for t in select(tasks) if t["question"]=="Erdős #396 — finite computational witness search"),None)
+                if target:
+                    try:
+                        report(token,target,experiment["result"])
+                        print("KEPLER shared research checkpoint confirmed",flush=True)
+                    except Exception as exc:
+                        print("KEPLER reporting failed: "+type(exc).__name__,flush=True)
+                else:
+                    print("KEPLER reporting deferred: no scoped computational assignment",flush=True)
             print("KEPLER new checkpoints="+str(saved),flush=True)
             print("KEPLER contexts retrieved="+str(len(contexts))+"; no research result submitted",flush=True)
         except Exception as exc:
