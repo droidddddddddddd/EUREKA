@@ -11,6 +11,7 @@ on:
       - 'formal_catalog.py'
       - 'proof_lab.py'
       - 'proof_lab_calibration.py'
+      - 'proof_handover_replay.py'
       - 'tests/test_formal_pipeline_integrity.py'
   workflow_dispatch:
 permissions:
@@ -50,3 +51,5 @@ jobs:
         run: python formal_calibration.py "$GITHUB_SHA"
       - name: Calibrate all native Proof Lab targets
         run: python proof_lab_calibration.py
+      - name: Independently replay reviewed Kepler handover
+        run: python proof_handover_replay.py
