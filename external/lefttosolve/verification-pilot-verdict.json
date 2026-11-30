@@ -1,0 +1,17 @@
+{
+  "file": "proofs/Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R3.H3.R3.H3.lean",
+  "type": "step",
+  "problem": "Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R3.H3.R3.H3",
+  "ok": true,
+  "kind": "open",
+  "polarity": "proof",
+  "theorem": "OMA.solution",
+  "imports": "OMAReductions.R_Erdos396_erdos_396_R1_H2_R2_H2_R1_H2_R3_H3_R3",
+  "errors": [],
+  "target": "OMA.R_Erdos396_erdos_396_R1_H2_R2_H2_R1_H2_R3_H3_R3.H3",
+  "prerequisite": "reductions/Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R3.H3.R3.lean",
+  "needsReduction": "Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R3.H3.R3",
+  "verdict": "accepted",
+  "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound",
+  "log": "'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]\nOMASubmission_2.lean:11:0: warning: This file has no module docstring (`/-! ... -/`). Add one after the imports to document the file.\n\nNote: This linter can be disabled with `set_option linter.style.moduleDocstring false`"
+}
