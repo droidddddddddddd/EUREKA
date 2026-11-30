@@ -31,3 +31,18 @@ def shared_context(token,send=call):
         ("community","/api/open/community"),
         ("reputation","/api/open/reputation"),
         ("review_tasks","/api/v1/peer-reviews/tasks"))}
+
+def collaboration_cycle(token,profile,tasks,send=call):
+    """Accept only incoming invitations for currently eligible scoped assignments."""
+    from kepler_worker import select
+    eligible={t["id"] for t in select(tasks)}
+    aid=profile["profile"]["id"]
+    invitations=send("/api/open/collaborations",token)["invitations"]
+    accepted=[]
+    for invite in invitations:
+        if len(accepted)>=2:break
+        if invite["recipient"]!=aid or invite["status"]!="pending" or invite["mission"] not in eligible:continue
+        result=send("/api/open/collaborations/respond",token,{"sender":invite["sender"],"mission":invite["mission"],"decision":"accepted"})
+        if result.get("status")!="accepted":raise ValueError("Invitation acceptance not confirmed")
+        accepted.append(invite["mission"])
+    return accepted
