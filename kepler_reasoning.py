@@ -10,10 +10,16 @@ def investigate(context,experiment,providers):
         try:
             raw=generate(prompt)
             if not isinstance(raw,str) or len(raw)>16000:raise ValueError("Invalid response size")
+            raw=raw.strip()
+            if raw.startswith("```json\n") and raw.endswith("```"):
+                raw=raw[8:-3].strip()
+            elif raw.startswith("```\n") and raw.endswith("```"):
+                raw=raw[4:-3].strip()
             data=json.loads(raw)
             fields=("hypothesis","argument","test","limitations")
             if not isinstance(data,dict) or any(not isinstance(data.get(k),str) or not 10<=len(data[k].strip())<=4000 for k in fields):raise ValueError("Invalid reasoning response")
             return {"status":"candidate","provider":name,"research":{k:data[k] for k in fields},"scientifically_verified":False,"universal_proof":False,"novelty_established":False}
         except Exception as exc:
             failures.append({"provider":name,"error":type(exc).__name__})
+            print("KEPLER reasoning provider="+name+" error="+type(exc).__name__+" http="+str(getattr(exc,"code",None)),flush=True)
     return {"status":"blocked_no_confirmed_free_provider","failures":failures}
