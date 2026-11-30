@@ -263,8 +263,12 @@ def citation_status(mid,cid):
     from citation_assessments import summary
     with db() as c:
         if not identity(c):return jsonify(error="Approved reviewer required"),403
+        from bibliographic_cache import schema,cached
         try:result=summary(c,mid,cid)
         except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+        schema(c)
+        for item in result["references"]:
+            item["metadata"]=cached(c,item["kind"],item["identifier"])
         return jsonify(result),200,{"Cache-Control":"private, no-store"}
 
 @api.post("/candidate-review-queue/<mid>/<cid>/citations")
