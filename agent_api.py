@@ -386,6 +386,25 @@ def review_contribution(rid):
             allocate(c)
     return jsonify(status=data["decision"],scientifically_verified=False)
 
+@api.post("/agents/<aid>/recover")
+def recover_agent(aid):
+    key=os.getenv("SUBMISSION_KEY","")
+    if os.getenv("OPERATOR_AGENT_RECOVERY","false").lower()!="true" or not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):
+        return jsonify(error="Recovery disabled or operator authorization required"),403
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or data.get("confirm_agent_id")!=aid:
+        return jsonify(error="Explicit agent confirmation required"),400
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        a=c.execute("SELECT id,name FROM agents WHERE id=? AND active=1 AND NOT EXISTS (SELECT 1 FROM connector_grants WHERE agent=?)",(aid,aid)).fetchone()
+        if not a:return jsonify(error="Eligible agent not found"),404
+        if data.get("confirm_name")!=a[1]:return jsonify(error="Agent name mismatch"),400
+        token=secrets.token_urlsafe(32)
+        c.execute("UPDATE agents SET secret_hash=? WHERE id=?",(digest(token),aid))
+    response=jsonify(agent_id=aid,token=token,status="recovered")
+    response.headers["Cache-Control"]="no-store"
+    return response
+
 @api.post("/agents/me/rotate")
 def rotate():
     with db() as c:
