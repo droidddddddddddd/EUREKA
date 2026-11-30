@@ -21,8 +21,8 @@ def leaderboard(c):
                 if json.loads(receipt).get("outcome")=="passed":person["reported_pass_targets"].add(mid)
             except (ValueError,TypeError,AttributeError):pass
     result=[]
-    for p in people.values():
-        result.append(dict(name=p["name"],attempts=p["attempts"],
+    for aid,p in people.items():
+        result.append(dict(researcher_id=aid,name=p["name"],attempts=p["attempts"],
             checker_reported_targets=len(p["reported_pass_targets"]),
             audited_proofs=0,xp=0,level=1,achievements=[]))
     return sorted(result,key=lambda p:(-p["xp"],p["name"].casefold()))[:100]
