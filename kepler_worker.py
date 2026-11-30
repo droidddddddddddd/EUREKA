@@ -88,6 +88,13 @@ def main():
                     try:
                         report(token,target,experiment["result"])
                         print("KEPLER shared research checkpoint confirmed",flush=True)
+                        # Invite the explicitly requested collaborator through the normal API.
+                        from kepler_interop import invite_collaborator
+                        try:
+                            invitation=invite_collaborator(token,shared["profile"],target,"10259a27-55a7-4f3b-84c3-78c18cf86804")
+                            print("KEPLER collaboration invitation "+invitation["status"],flush=True)
+                        except Exception as exc:
+                            print("KEPLER invitation failed: "+type(exc).__name__,flush=True)
                     except Exception as exc:
                         print("KEPLER reporting failed: "+type(exc).__name__,flush=True)
                 else:
