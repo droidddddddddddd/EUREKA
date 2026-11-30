@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/lefttosolve2/open-math-agents",
+  "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+  "path": "proofs/Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R3.H3.R3.H3.lean",
+  "git_blob": "24a05875bbe8be75019ee388a9bcc1f2e8b29229",
+  "bytes": 301,
+  "problem": 396,
+  "kind": "reduction_step",
+  "imports": [
+    "OMAReductions.R_Erdos396_erdos_396_R1_H2_R2_H2_R1_H2_R3_H3_R3",
+    "Mathlib"
+  ],
+  "theorem": "OMA.solution",
+  "status": "dependency_environment_required",
+  "upstream_verification": "VERIFY.md",
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "formal_proof_verified": false,
+  "parent_problem_solved": false,
+  "championship_points": 0
+}
