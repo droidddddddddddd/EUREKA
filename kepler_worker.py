@@ -12,15 +12,11 @@ def select(tasks):
     return [t for t in tasks if ROOT.search(t.get("question","")) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}",t.get("id",""))]
 
 def request(path, token):
-    req = urllib.request.Request(BASE+path, headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        raw=response.read(2000001)
-        if len(raw)>2000000:
-            raise ValueError("Response too large")
-        return json.loads(raw)
+    from kepler_interop import call
+    return call(path,token)
 
-def cycle(token, fetch=request):
-    tasks=select(fetch("/api/v1/tasks",token)["tasks"])
+def cycle(token, fetch=request, tasks=None):
+    tasks=select(fetch("/api/v1/tasks",token)["tasks"] if tasks is None else tasks)
     contexts=[]
     for task in tasks[:3]:
         context=fetch("/api/v1/tasks/"+task["id"]+"/context",token)
@@ -51,7 +47,7 @@ def main():
     if not token:
         print("KEPLER blocked: existing researcher credential unavailable",flush=True)
         return
-    from kepler_interop import heartbeat,shared_context,call
+    from kepler_interop import heartbeat,shared_context,call,collaboration_cycle
     next_work=0
     while True:
         try:
@@ -61,7 +57,13 @@ def main():
                 continue
             next_work=time.monotonic()+300
             shared=shared_context(token)
-            contexts=cycle(token,fetch=call)
+            tasks=call("/api/v1/tasks",token)["tasks"]
+            try:
+                accepted=collaboration_cycle(token,shared["profile"],tasks)
+                print("KEPLER collaboration acceptances="+str(len(accepted)),flush=True)
+            except Exception as exc:
+                print("KEPLER collaboration check failed: "+type(exc).__name__,flush=True)
+            contexts=cycle(token,fetch=call,tasks=tasks)
             from agent_api import db
             from kepler_state import save
             with db() as c:
