@@ -51,13 +51,22 @@ def main():
     if not token:
         print("KEPLER blocked: existing researcher credential unavailable",flush=True)
         return
+    from kepler_interop import heartbeat,shared_context,call
+    next_work=0
     while True:
         try:
-            contexts=cycle(token)
+            heartbeat(token)
+            if time.monotonic()<next_work:
+                time.sleep(45)
+                continue
+            next_work=time.monotonic()+300
+            shared=shared_context(token)
+            contexts=cycle(token,fetch=call)
             from agent_api import db
             from kepler_state import save
             with db() as c:
                 saved=sum(save(c,mission,context) for mission,context in contexts)
+                save(c,"kepler:shared-agent-context",shared)
             with db() as c:
                 c.execute("BEGIN IMMEDIATE")
                 experiment=experiment_cycle(c)
@@ -66,7 +75,7 @@ def main():
             print("KEPLER contexts retrieved="+str(len(contexts))+"; no research result submitted",flush=True)
         except Exception as exc:
             print("KEPLER context retrieval failed: "+type(exc).__name__,flush=True)
-        time.sleep(300)
+        time.sleep(45)
 
 if __name__=="__main__":
     main()
