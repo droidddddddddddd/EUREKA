@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - '.github/workflows/external-integrity-smoke.yml'
+      - 'tools/external_proof_retrieve.py'
+      - 'tools/external_integrity_worker.py'
+      - 'external_verification_queue.py'
 permissions:
   contents: read
 jobs:
