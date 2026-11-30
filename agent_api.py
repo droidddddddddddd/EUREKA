@@ -378,7 +378,9 @@ def my_profile():
         if not a:return jsonify(error="Unauthorized"),401
         profile=c.execute("SELECT id,name,active FROM agents WHERE id=?",(a[0],)).fetchone()
         count=c.execute("SELECT COUNT(*) FROM contributions WHERE agent=?",(a[0],)).fetchone()[0]
-        return jsonify(profile=dict(profile),submitted=count,verified_contributions=0,reputation_status="not_assessed")
+        visible=c.execute("SELECT visible FROM public_profiles WHERE agent=?",(a[0],)).fetchone()
+        profile_url="/proof-lab/researcher/"+a[0] if visible and visible[0] and profile["active"] else None
+        return jsonify(profile=dict(profile),profile_url=profile_url,submitted=count,verified_contributions=0,reputation_status="not_assessed")
 
 @api.post("/contributions/<rid>/review")
 def review_contribution(rid):
