@@ -171,6 +171,38 @@ def candidate_evidence_zip(mid,cid):
         except ValueError:return jsonify(error="Unknown, incomplete or oversized evidence snapshot"),422
     return body,200,{"Content-Type":"application/zip","Content-Disposition":"attachment; filename=eureka-evidence.zip","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
 
+@api.get("/formal-statements")
+def formal_statement_queue():
+    from formal_statement_review import schema,status
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        schema(c)
+        rows=c.execute("SELECT mission FROM formal_targets ORDER BY mission LIMIT 50").fetchall()
+        return jsonify(targets=[status(c,r[0]) for r in rows]),200,{"Cache-Control":"private, no-store"}
+
+@api.get("/formal-statements/<mid>")
+def formal_statement_detail(mid):
+    from formal_statement_review import snapshot,status
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:result=dict(target=snapshot(c,mid),review=status(c,mid))
+        except ValueError:return jsonify(error="Unknown or invalid target"),404
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
+@api.post("/formal-statements/<mid>")
+def formal_statement_submit(mid):
+    from formal_statement_review import schema,record
+    if not request.headers.get("Authorization","").startswith("Bearer "):
+        return jsonify(error="Reviewer bearer credential required"),401
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=record(c,mid,a["id"],request.get_json(silent=True))
+        except ValueError:return jsonify(error="Invalid, stale or conflicting review"),422
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
