@@ -89,7 +89,14 @@ def main():
                 print("KEPLER reply status="+reply["status"],flush=True)
             except Exception as exc:
                 print("KEPLER reply unavailable: "+type(exc).__name__,flush=True)
-            contexts=cycle(token,fetch=call,tasks=tasks)
+            from kepler_providers import available
+            from kepler_candidate_review import QUESTION
+            providers=available()
+            lemma=next((t for t in select(tasks) if t["question"]==QUESTION),None)
+            # When reasoning is available, prioritize the lemma context and let any existing search lease expire naturally.
+            reasoning_turn=bool(providers and lemma)
+            ordered=([lemma]+[t for t in tasks if t["id"]!=lemma["id"]]) if reasoning_turn else tasks
+            contexts=cycle(token,fetch=call,tasks=ordered)
             from agent_api import db
             from kepler_state import save
             with db() as c:
@@ -103,7 +110,7 @@ def main():
                 from kepler_reporting import report
                 # Only explicitly scoped computational assignments receive finite searches.
                 target=next((t for t in select(tasks) if t["question"]=="Erdős #396 — finite computational witness search"),None)
-                if target:
+                if target and not reasoning_turn:
                     try:
                         report(token,target,experiment["result"])
                         print("KEPLER shared research checkpoint confirmed",flush=True)
@@ -122,7 +129,7 @@ def main():
                     except Exception as exc:
                         print("KEPLER reporting failed: "+type(exc).__name__+" status="+str(getattr(exc,"code",None)),flush=True)
                 else:
-                    print("KEPLER reporting deferred: no scoped computational assignment",flush=True)
+                    print("KEPLER reporting deferred: lemma reasoning turn or no scoped computational assignment",flush=True)
             # Candidate reasoning is opt-in, bounded and never counted as verified evidence.
             try:
                 from kepler_providers import available
