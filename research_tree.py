@@ -105,9 +105,17 @@ def seed_external_prerequisites(c,parent):
     if not re.search(r"\bErd[oőö]s\s*(?:problem\s*)?#?\s*396\b",row[0],re.IGNORECASE):
         return []
     results=[]
-    for path in pilot_graph()["unresolved_prerequisites"][:5]:
+    paths = pilot_graph()["unresolved_prerequisites"]
+    from pathlib import Path
+    import json
+    from external_bulk_dependencies import bulk_graph
+    archived = Path(__file__).resolve().parent / "external/lefttosolve/bulk-diagnostic-summary.json"
+    if archived.is_file():
+        graph = bulk_graph(json.loads(archived.read_text(encoding="utf-8")))
+        paths = list(dict.fromkeys(paths + graph["unresolved_prerequisites"]))
+    for path in paths[:5]:
         question="Independently audit the prerequisite reduction for Erdős #396: "+path
-        rationale="The pinned external pilot accepted a downstream reduction step. Inspect the prerequisite statement and its proof obligations, reproduce the relevant Lean checks, and report limitations without claiming the parent problem solved."
+        rationale="A pinned external diagnostic accepted a downstream reduction step. Inspect the prerequisite statement and its proof obligations, reproduce the relevant Lean checks, and report limitations without claiming the parent problem solved."
         schema(c)
         key=hashlib.sha256((parent+"\n"+question.casefold()).encode()).hexdigest()
         if c.execute("SELECT 1 FROM research_subtask_proposals WHERE id=?",(key,)).fetchone():
