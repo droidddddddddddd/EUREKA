@@ -7,7 +7,7 @@ def claim(c,artifact,now=None):
     now=int(time.time()) if now is None else now
     if c.execute("SELECT 1 FROM formal_checker_reports WHERE artifact=?",(artifact,)).fetchone():return None
     old=c.execute("SELECT expires,attempts FROM checker_leases WHERE artifact=?",(artifact,)).fetchone()
-    if old and old[0]>now:return None
+    if old and (old[0]>now or old[1]>=3):return None
     token=secrets.token_hex(32)
     attempts=old[1]+1 if old else 1
     expires=now+min(3600,300*attempts)
