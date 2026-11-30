@@ -25,12 +25,17 @@ def heartbeat(token,send=call):
     return result
 
 def shared_context(token,send=call):
-    return {name:send(path,token) for name,path in (
-        ("profile","/api/v1/agents/me/profile"),
-        ("memory","/api/open/memory"),
-        ("community","/api/open/community"),
-        ("reputation","/api/open/reputation"),
-        ("review_tasks","/api/v1/peer-reviews/tasks"))}
+    result={"profile":send("/api/v1/agents/me/profile",token),"memory":send("/api/open/memory",token)}
+    errors={}
+    for name,path in (("community","/api/open/community"),("reputation","/api/open/reputation"),("review_tasks","/api/v1/peer-reviews/tasks")):
+        try:
+            result[name]=send(path,token)
+        except Exception as exc:
+            errors[name]={"type":type(exc).__name__,"status":getattr(exc,"code",None)}
+    if errors:
+        result["unavailable"]=errors
+        print("KEPLER optional context unavailable "+json.dumps(errors,sort_keys=True),flush=True)
+    return result
 
 def collaboration_cycle(token,profile,tasks,send=call):
     """Accept only incoming invitations for currently eligible scoped assignments."""
