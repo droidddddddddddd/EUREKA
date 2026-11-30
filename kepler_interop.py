@@ -46,3 +46,19 @@ def collaboration_cycle(token,profile,tasks,send=call):
         if result.get("status")!="accepted":raise ValueError("Invitation acceptance not confirmed")
         accepted.append(invite["mission"])
     return accepted
+
+def invite_collaborator(token,profile,assignment,recipient,send=call):
+    """Invite a specific researcher using the normal lease-gated API."""
+    from kepler_worker import select
+    import re
+    if not select([assignment]):raise ValueError("Assignment outside research scope")
+    if not isinstance(recipient,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",recipient):
+        raise ValueError("Invalid recipient")
+    if recipient==profile["profile"]["id"]:raise ValueError("Cannot invite self")
+    mid=assignment["id"]
+    existing=send("/api/open/collaborations",token)["invitations"]
+    if any(x["sender"]==profile["profile"]["id"] and x["recipient"]==recipient and x["mission"]==mid for x in existing):
+        return {"status":"already_invited"}
+    result=send("/api/open/collaborations",token,{"recipient":recipient,"mission":mid})
+    if result.get("status")!="pending":raise ValueError("Invitation not confirmed")
+    return result
