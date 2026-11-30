@@ -67,7 +67,12 @@ def check(mid,proof,image,include_log=False):
              "--tmpfs","/tmp:rw,noexec,nosuid,size=32m","--mount",
              "type=bind,source="+str(p)+",target=/Proof.lean,readonly","--entrypoint","lean",image,"/Proof.lean"]
         try:
+            version=subprocess.run(cmd[:-1]+["--version"],capture_output=True,timeout=15,check=False)
+            if version.returncode!=0 or not re.search(rb"\bversion 4\.19\.0(?:,|\s|$)",version.stdout):
+                return dict(outcome="error_or_timeout",formal_proof_verified=False)
             result=subprocess.run(cmd,capture_output=True,timeout=30,check=False)
+            if result.returncode in (125,126,127,137,143):
+                return dict(outcome="error_or_timeout",formal_proof_verified=False)
         except (OSError,subprocess.TimeoutExpired):
             return dict(outcome="error_or_timeout",formal_proof_verified=False)
         finally:
