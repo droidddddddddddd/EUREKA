@@ -1,0 +1,41 @@
+name: External batch integrity pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run bounded pilot
+        run: |
+          mkdir -p pilot-output
+          python3 external_batch_pilot.py --database pilot-output/jobs.db --limit 5 > pilot-output/report.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("pilot-output/report.json").read_text())
+          assert len(report["selected_paths"]) == 5
+          assert len(report["results"]) == 5
+          assert all(r["status"] == "integrity_checked" and r["receipt"]["integrity_verified"] and not r["receipt"]["formal_proof_verified"] for r in report["results"])
+          assert report["queue"]["counts"] == {"integrity_checked": 5}
+          PY
+      - name: Verify duplicate protection on rerun
+        run: |
+          python3 external_batch_pilot.py --database pilot-output/jobs.db --limit 5 > pilot-output/replay.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("pilot-output/replay.json"))
+          assert r["results"] == []
+          assert r["queue"]["counts"] == {"integrity_checked": 5}
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: external-batch-integrity-pilot
+          path: pilot-output/
+          retention-days: 7
