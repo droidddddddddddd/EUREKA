@@ -34,7 +34,11 @@ jobs:
           cd oma
           export OMA_FC="$RUNNER_TEMP/external-pilot/fc"
           rc=0
-          bash tools/check.sh "$proof" "$RUNNER_TEMP/external-pilot/verdict.json" || rc=$?
+          # Fail closed if the runner cannot create an isolated network namespace.
+          uid="$(id -u)"
+          gid="$(id -g)"
+          sudo unshare --net -- setpriv --reuid="$uid" --regid="$gid" --clear-groups --no-new-privs env -i HOME="$HOME" PATH="$PATH" OMA_FC="$OMA_FC" bash -c 'test "$(ls /sys/class/net | wc -l)" -eq 1 && test -e /sys/class/net/lo' 
+          sudo unshare --net -- setpriv --reuid="$uid" --regid="$gid" --clear-groups --no-new-privs env -i HOME="$HOME" PATH="$PATH" OMA_FC="$OMA_FC" bash tools/check.sh "$proof" "$RUNNER_TEMP/external-pilot/verdict.json" || rc=$?
           if test -f "$RUNNER_TEMP/external-pilot/verdict.json"; then
             cat "$RUNNER_TEMP/external-pilot/verdict.json"
           fi
