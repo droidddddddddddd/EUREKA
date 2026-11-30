@@ -55,5 +55,24 @@ class FormalPipelineIntegrityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             enqueue(self.c, "unknown", "agent", "by trivial")
 
+    def test_report_validation_and_nonpassing_outcomes(self):
+        a = enqueue(self.c, "m", "agent", "by trivial")
+        report = dict(artifact=a["artifact_id"], target_sha256=self.h,
+            toolchain=self.toolchain, outcome="failed", log_sha256="a"*64,
+            checker_revision="b"*40)
+        for changes in ({"toolchain":"unpinned"}, {"log_sha256":"invalid"},
+                        {"checker_revision":"main"}, {"outcome":"incomplete"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                stage_report(self.c, dict(report, **changes))
+        self.assertEqual(mission_status(self.c, "m")[0]["status"], "awaiting_checker")
+        for outcome in ("failed", "timeout", "error"):
+            artifact = enqueue(self.c, "m", "fixture-"+outcome, "by trivial")["artifact_id"]
+            entry = dict(report, artifact=artifact, outcome=outcome)
+            result = stage_report(self.c, entry)
+            self.assertFalse(result["formal_proof_verified"])
+            self.assertFalse(result["novelty_verified"])
+            self.assertEqual(result, stage_report(self.c, entry))
+        self.assertTrue(all(not row["formal_proof_verified"] for row in mission_status(self.c,"m")))
+
 if __name__ == "__main__":
     unittest.main()
