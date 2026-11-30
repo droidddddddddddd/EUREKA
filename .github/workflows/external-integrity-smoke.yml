@@ -1,0 +1,42 @@
+name: External proof integrity smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/external-integrity-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve and verify three pinned upstream files
+        run: |
+          python - <<'PY'
+          import os, json, tempfile
+          from external_proof_index import inventory
+          from tools.external_integrity_worker import run
+          os.environ.pop("DATABASE_URL", None)
+          _, rows = inventory()
+          paths = sorted(p for p,r in rows.items() if p.startswith("proofs/Erdos") and 0 < r["bytes"] < 65536)[:3]
+          assert len(paths) == 3
+          with tempfile.TemporaryDirectory() as d:
+              db = d + "/smoke.db"
+              results = [run(p, db) for p in paths]
+              assert all(r["status"] == "integrity_checked" and r["receipt"]["integrity_verified"] and not r["receipt"]["formal_proof_verified"] for r in results)
+              assert run(paths[0], db)["status"] == "not_claimable"
+              with open("integrity-receipts.json", "w") as f:
+                  json.dump(results, f, indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: external-integrity-receipts
+          path: integrity-receipts.json
+          retention-days: 14
