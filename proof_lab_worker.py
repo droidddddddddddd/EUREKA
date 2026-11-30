@@ -17,6 +17,10 @@ ALLOWED={
  "by intro P Q h; exact Or.elim h Or.inr Or.inl",
  "by intro a b c h k; exact Eq.trans h k",
  "by rfl",
+ "fun n => rfl",
+ "fun _ _ h => ⟨h.2, h.1⟩",
+ "Eq.trans",
+ "by\n  intro a b\n  induction b with\n  | zero => exact (Nat.zero_mul a).symm\n  | succ b ih =>\n    rw [Nat.mul_succ, Nat.succ_mul, ih]",
 }
 def check(mid,proof,image):
     target=next((t for t in catalog() if t["mission"]==mid),None)
@@ -43,7 +47,7 @@ def check(mid,proof,image):
             try:subprocess.run(["docker","rm","-f",name],capture_output=True,timeout=10,check=False)
             except (OSError,subprocess.TimeoutExpired):pass
     log=result.stdout+result.stderr
-    passed=result.returncode==0 and b"does not depend on any axioms" in result.stdout and b"sorryAx" not in log
+    passed=result.returncode==0 and b"\'eureka_checked\' does not depend on any axioms" in result.stdout and b"sorryAx" not in log
     return dict(outcome="passed" if passed else "failed",mission=mid,
         target_sha256=hashlib.sha256(target["target"].encode()).hexdigest(),
         proof_sha256=hashlib.sha256(proof.encode()).hexdigest(),log_sha256=hashlib.sha256(log).hexdigest(),
