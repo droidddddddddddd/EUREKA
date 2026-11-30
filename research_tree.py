@@ -113,7 +113,9 @@ def seed_external_prerequisites(c,parent):
     if archived.is_file():
         graph = bulk_graph(json.loads(archived.read_text(encoding="utf-8")))
         paths = list(dict.fromkeys(paths + graph["unresolved_prerequisites"]))
-    for path in paths[:5]:
+    # Bound new proposals per scheduler pass, not the total dependency coverage.
+    for path in paths:
+        if len(results)>=5:break
         question="Independently audit the prerequisite reduction for Erdős #396: "+path
         rationale="A pinned external diagnostic accepted a downstream reduction step. Inspect the prerequisite statement and its proof obligations, reproduce the relevant Lean checks, and report limitations without claiming the parent problem solved."
         schema(c)
