@@ -664,6 +664,19 @@ def external_bulk_diagnostic():
     except (OSError,ValueError,KeyError,TypeError):
         return jsonify(status="unavailable",formal_proof_verified=False),503
 
+@app.get("/api/proof-lab/kepler/396")
+def kepler_public_results():
+    from kepler_evidence import collect
+    with connect() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS kepler_experiments(
+            k INTEGER NOT NULL, start_n INTEGER NOT NULL, stop_n INTEGER NOT NULL,
+            body TEXT NOT NULL, PRIMARY KEY(k,start_n))""")
+        certificates=collect(c)
+        batches=c.execute("SELECT COUNT(*) FROM kepler_experiments").fetchone()[0]
+    return jsonify(problem=396, status="finite_evidence" if certificates else "awaiting_results",
+        batches=batches,certificates=certificates,universal_proof=False,
+        novelty_established=False,independent_review=False),200,{"Cache-Control":"no-store"}
+
 @app.get("/proof-lab")
 def proof_lab_page():
     from formal_checker import report_schema, mission_status
