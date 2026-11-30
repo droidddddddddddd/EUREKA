@@ -144,6 +144,10 @@ def main():
                     if candidate["status"]=="candidate":
                         with db() as c:
                             save(c,"kepler:candidate:"+mission,candidate)
+                        from kepler_messages import share_candidate
+                        assignment=next(t for t in select(tasks) if t["id"]==mission)
+                        publication=share_candidate(token,assignment,candidate)
+                        print("KEPLER candidate discussion status="+publication["status"],flush=True)
                     print("KEPLER candidate reasoning status="+candidate["status"],flush=True)
             except Exception as exc:
                 print("KEPLER candidate reasoning unavailable: "+type(exc).__name__,flush=True)
