@@ -27,7 +27,7 @@ def stage_report(c,report):
     for k in ("artifact","target_sha256","log_sha256"):
         if not re.fullmatch("[0-9a-f]{64}",report[k]):raise ValueError("Invalid digest")
     if not re.fullmatch("[0-9a-f]{40}",report["checker_revision"]):raise ValueError("Unpinned checker")
-    if report["outcome"] not in ("passed","failed","timeout","error"):raise ValueError("Invalid outcome")
+    if report["outcome"] not in ("passed","failed","timeout","error","unsupported"):raise ValueError("Invalid outcome")
     j=job(c,report["artifact"])
     if report["target_sha256"]!=j["target_sha256"] or report["toolchain"]!=j["source"]["toolchain"]:raise ValueError("Report does not match job")
     body=json.dumps(report,sort_keys=True)
