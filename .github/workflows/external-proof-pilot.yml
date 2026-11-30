@@ -1,6 +1,11 @@
 name: External proof pilot (manual)
 on:
   workflow_dispatch:
+    inputs:
+      elan_sha256:
+        description: 'Independently trusted SHA-256 of elan v4.1.2 Linux x86_64 archive'
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -10,6 +15,8 @@ jobs:
     steps:
       - name: Reconstruct pinned environment and replay
         shell: bash
+        env:
+          ELAN_SHA256: ${{ inputs.elan_sha256 }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/external-pilot"
@@ -22,9 +29,11 @@ jobs:
           test "$(git -C oma hash-object "$proof")" = 24a05875bbe8be75019ee388a9bcc1f2e8b29229
           test "$(cat fc/lean-toolchain)" = leanprover/lean4:v4.33.1
           sha256sum "oma/$proof"
-          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/58e8d545e33641f66dbcbd22c4283109e71757be/elan-init.sh -o elan-init.sh
-          # Bootstrap only on the disposable runner; never pass production secrets.
-          sh elan-init.sh -y --default-toolchain none
+          [[ "$ELAN_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          curl --proto '=https' --tlsv1.2 -fsSL https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-unknown-linux-gnu.tar.gz -o elan.tar.gz
+          printf '%s  elan.tar.gz\n' "$ELAN_SHA256" | sha256sum --check --strict
+          tar -xzf elan.tar.gz elan-init
+          ./elan-init -y --default-toolchain none
           elan_bin="$HOME/.elan/bin/elan"
           "$elan_bin" --version
           test "$(git -C fc rev-parse HEAD)" = 9097e2f90e66d2f6244209cb1c07f7120d17ec53
