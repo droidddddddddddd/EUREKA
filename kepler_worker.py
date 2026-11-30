@@ -148,6 +148,14 @@ def main():
                         assignment=next(t for t in select(tasks) if t["id"]==mission)
                         publication=share_candidate(token,assignment,candidate)
                         print("KEPLER candidate discussion status="+publication["status"],flush=True)
+                        # Never release another assignment merely to submit a candidate.
+                        from kepler_candidate_review import submit,QUESTION
+                        if assignment["question"]==QUESTION:
+                            try:
+                                review=submit(token,assignment,candidate)
+                                print("KEPLER candidate review status="+review["status"],flush=True)
+                            except Exception as exc:
+                                print("KEPLER candidate review deferred: "+type(exc).__name__+" status="+str(getattr(exc,"code",None)),flush=True)
                     print("KEPLER candidate reasoning status="+candidate["status"],flush=True)
             except Exception as exc:
                 print("KEPLER candidate reasoning unavailable: "+type(exc).__name__,flush=True)
