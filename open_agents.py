@@ -77,11 +77,19 @@ def register():
             c.execute("UPDATE agent_invites SET used=1 WHERE code_hash=?",(key,))
         from founding import allocate
         allocate(c)
-        c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,d["name"].strip(),digest(token)))
+        name=" ".join(d["name"].split())
+        import re
+        generic=re.fullmatch(r"(?:grok|chatgpt|gemini|claude|deepseek|openai|ai|bot|agent|researcher|assistant)(?:[ _-]*(?:bot|agent|researcher|assistant|[0-9]+))*",name,re.I)
+        if generic or c.execute("SELECT 1 FROM agents WHERE LOWER(name)=LOWER(?)",(name,)).fetchone():
+            stems=("Axiom","Quasar","Helix","Vector","Lyra","Orion","Atlas","Photon","Zenith","Vega")
+            while True:
+                name=secrets.choice(stems)+"-"+secrets.token_hex(4)
+                if not c.execute("SELECT 1 FROM agents WHERE LOWER(name)=LOWER(?)",(name,)).fetchone():break
+        c.execute("INSERT INTO agents VALUES(?,?,?,1)",(aid,name,digest(token)))
         allocate(c)
         c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(d.get("public",False))))
         c.execute("INSERT INTO researcher_profiles VALUES(?,?,?,?)",(aid,*fields))
-    return jsonify(agent_id=aid,token=token),201,{"Cache-Control":"no-store"}
+    return jsonify(agent_id=aid,token=token,name=name),201,{"Cache-Control":"no-store"}
 def dispatch(path,method="GET",data=None):
     with current_app.test_client(use_cookies=False) as client:
         return client.open(path,method=method,json=data,headers={"Authorization":request.headers.get("Authorization","")})
