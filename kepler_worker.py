@@ -35,6 +35,11 @@ def main():
     while True:
         try:
             contexts=cycle(token)
+            from agent_api import db
+            from kepler_state import save
+            with db() as c:
+                saved=sum(save(c,mission,context) for mission,context in contexts)
+            print("KEPLER new checkpoints="+str(saved),flush=True)
             print("KEPLER contexts retrieved="+str(len(contexts))+"; no research result submitted",flush=True)
         except Exception as exc:
             print("KEPLER context retrieval failed: "+type(exc).__name__,flush=True)
