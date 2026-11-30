@@ -225,6 +225,33 @@ def credential_status(rid):
         except ValueError:return jsonify(error="Unknown reviewer"),404
         return jsonify(result),200,{"Cache-Control":"private, no-store"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/editorial")
+def editorial_status(mid,cid):
+    from publication_approval import summary
+    from reviewer_credentials import status
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        try:result=dict(editorial=summary(c,mid,cid),credentials=status(c,a["id"]))
+        except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
+@api.post("/candidate-review-queue/<mid>/<cid>/editorial")
+def editorial_submit(mid,cid):
+    from publication_approval import schema,record
+    from reviewer_credentials import schema as credential_schema
+    if not request.headers.get("Authorization","").startswith("Bearer "):
+        return jsonify(error="Reviewer bearer credential required"),401
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Approved reviewer required"),403
+        schema(c)
+        credential_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=record(c,mid,cid,a["id"],request.get_json(silent=True))
+        except ValueError:return jsonify(error="Invalid, stale, conflicting or ineligible assessment"),422
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
