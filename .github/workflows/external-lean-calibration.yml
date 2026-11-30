@@ -1,0 +1,50 @@
+name: Isolated Lean calibration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/external-lean-calibration.yml'
+permissions:
+  contents: read
+jobs:
+  calibration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install official pinned Lean release
+        run: |
+          curl --fail --show-error --silent --location --retry 2 https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+      - name: Calibrate restricted container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/calibration"
+          cd "$RUNNER_TEMP/calibration"
+          printf '%s\n' 'FROM ubuntu:24.04' 'COPY lean /opt/lean' 'ENV PATH=/opt/lean/bin:$PATH' > Dockerfile
+          mv "$RUNNER_TEMP/lean-4.19.0-linux" lean
+          docker build -t eureka-calibration:local .
+          image=$(docker image inspect --format '{{.Id}}' eureka-calibration:local)
+          printf '%s\n' 'theorem fixture : True := by trivial' '#print axioms fixture' > Valid.lean
+          printf '%s\n' 'theorem fixture : (0 : Nat) = 1 := by rfl' > Invalid.lean
+          printf '%s\n' 'theorem fixture : (0 : Nat) = 1 := by sorry' '#print axioms fixture' > Hole.lean
+          chmod 444 *.lean
+          check() {
+            timeout 60 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=64 --memory=1024m --cpus=1 --user=65534:65534 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount "type=bind,source=$PWD/$1,target=/Candidate.lean,readonly" --entrypoint lean "$image" /Candidate.lean
+          }
+          check Valid.lean | tee valid.log
+          grep -F 'does not depend on any axioms' valid.log
+          if check Invalid.lean > invalid.log 2>&1; then exit 1; fi
+          grep -F 'error:' invalid.log
+          check Hole.lean | tee hole.log
+          grep -F 'sorryAx' hole.log
+          printf '%s\n' "$image" > image-id.txt
+          sha256sum *.lean *.log > fingerprints.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-lean-calibration
+          path: |
+            ${{ runner.temp }}/calibration/*.log
+            ${{ runner.temp }}/calibration/image-id.txt
+            ${{ runner.temp }}/calibration/fingerprints.txt
+          retention-days: 14
