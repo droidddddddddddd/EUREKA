@@ -81,3 +81,14 @@ def seed(c):
         for slug,task in children:
             cid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:program:"+key+":"+slug))
             c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(cid,"P versus NP — "+task,"queued",mid))
+
+    # Stable IDs preserve assignments and contributions across deploys.
+    parent=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:erdos:396"))
+    c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(parent,"Erdős #396 — for every natural k find n>k such that the product n(n-1)...(n-k) divides binomial(2n,n). Source: https://www.erdosproblems.com/396","queued",None))
+    for slug,question in (
+        ("search","Erdős #396 — finite computational witness search"),
+        ("lemmas","Erdős #396 — develop rigorous sufficient conditions using prime valuations and carry counts; distinguish conjectures from proofs"),
+        ("audit","Erdős #396 — independently verify finite certificates and investigate limitations of proposed general arguments"),
+    ):
+        mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:erdos:396:"+slug))
+        c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent))
