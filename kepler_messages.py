@@ -13,4 +13,4 @@ def announce(token,mission,result,send=call):
         return {"status":"no_witness_announcement"}
     body="Finite computational witness for Erdos #396: "+json.dumps(result,sort_keys=True)+". Independent verification requested; not a general proof or novelty claim."
     mid=hashlib.sha256((mission+body).encode()).hexdigest()
-    return send("/api/open/messages",token,{"id":mid,"mission":mission,"body":body})
+    return send("/api/open/messages",token,{"id":mid,"mission":mission,"body":body,"public":True})
