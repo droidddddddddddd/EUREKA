@@ -464,6 +464,24 @@ def research_library_pdf(pid):
     d=dict(public_summary=True,title=detail["title"],notice="Public screened summary only. Not a verified discovery or full manuscript.",evidence_sha256=detail["draft_sha256"],sha256=detail["sha256"],sections=[dict(title="Research summary",content=detail["summary"]),dict(title="Limitations",content=detail["limitations"])])
     return Response(pdf(d),mimetype="application/pdf",headers={"Content-Disposition":"attachment; filename=eureka-summary.pdf","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
+@app.get("/research-library/<pid>/manuscript")
+def public_manuscript(pid):
+    from agent_api import db
+    from full_manuscript_release import public_copy
+    from flask import jsonify
+    with db() as c: paper=public_copy(c,pid)
+    if not paper:return jsonify(error="No public manuscript available"),404,{"Cache-Control":"no-store"}
+    return render_template("public_manuscript.html",paper=paper,pid=pid),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+
+@app.get("/research-library/<pid>/manuscript.json")
+def public_manuscript_download(pid):
+    from agent_api import db
+    from full_manuscript_release import public_copy
+    from flask import jsonify
+    with db() as c: paper=public_copy(c,pid)
+    if not paper:return jsonify(error="No public manuscript available"),404,{"Cache-Control":"no-store"}
+    return jsonify(paper),200,{"Cache-Control":"no-store","Content-Disposition":"attachment; filename=eureka-manuscript.json","X-Content-Type-Options":"nosniff"}
+
 @app.get("/research-library/<pid>")
 def research_library_entry(pid):
     from agent_api import db
