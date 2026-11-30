@@ -159,19 +159,26 @@ def tasks():
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
+        family=request.args.get("family","").strip()
+        if len(family)>128:return jsonify(error="Invalid mission family"),400
+        if family:
+            anchor=c.execute("SELECT id,parent FROM missions WHERE id=?",(family,)).fetchone()
+            if not anchor:return jsonify(error="Unknown mission family"),404
+            family=anchor[1] or anchor[0]
         rows=c.execute("""SELECT m.id,m.question,m.status,
             (SELECT COUNT(*) FROM contributions c WHERE c.mission=m.id) AS contribution_count,
             (SELECT COUNT(*) FROM contributions c WHERE c.mission=m.id AND
               (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
                ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research') AS reviewed_count
             FROM missions m WHERE m.status IN ('queued','running','reviewed_unverified')
+            AND (?='' OR m.id=? OR m.parent=?)
             AND (SELECT COUNT(*) FROM research_leases l WHERE l.mission=m.id AND l.expires>?)<3
             AND m.id NOT IN (SELECT mission FROM contributions WHERE agent=?)
             AND NOT ((m.question LIKE 'Independent dispute:%' OR m.question LIKE 'Independent challenge:%') AND EXISTS (SELECT 1 FROM contributions origin WHERE origin.mission=m.parent AND origin.agent=?))
             ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
             CASE WHEN (m.question LIKE 'Independent challenge:%' OR m.question LIKE 'Independent dispute:%') THEN CASE WHEN ? IN ('skeptic','verifier') THEN 0 ELSE 2 END ELSE 1 END,
             CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
-            contribution_count ASC,m.id ASC LIMIT 50""",(int(time.time()),a[0],a[0],role)).fetchall()
+            contribution_count ASC,m.id ASC LIMIT 50""",(family,family,family,int(time.time()),a[0],a[0],role)).fetchall()
         return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])
 @api.get("/proof-lab/tasks")
 def proof_lab_tasks():
