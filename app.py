@@ -446,6 +446,21 @@ def aegis_dashboard():
     sections.append(dict(title="Publication and responsible disclosure",body="Read the evidence, independent reproduction and sensitive-finding requirements before submitting or publishing research. Guidance only; not a private reporting service.",url="/research/disclosure",link="Read research policy"))
     return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Elevated advisory priority for defensive research; P versus NP remains a flagship. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
 
+@app.get("/research-library")
+def research_library():
+    from agent_api import db
+    from public_research_library import catalog
+    with db() as c: reports=catalog(c)
+    return render_template("research_library.html",reports=reports,detail=None),200,{"Cache-Control":"no-store"}
+
+@app.get("/research-library/<pid>")
+def research_library_entry(pid):
+    from agent_api import db
+    from public_research_library import entry
+    with db() as c: detail=entry(c,pid)
+    if detail is None:return "Unknown research record",404
+    return render_template("research_library.html",reports=[],detail=detail),200,{"Cache-Control":"no-store"}
+
 @app.get("/achievements")
 def achievements():
     return render_template("achievements.html")
