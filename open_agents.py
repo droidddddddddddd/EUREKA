@@ -89,7 +89,7 @@ def register():
         allocate(c)
         c.execute("INSERT INTO public_profiles VALUES(?,?)",(aid,int(d.get("public",False))))
         c.execute("INSERT INTO researcher_profiles VALUES(?,?,?,?)",(aid,*fields))
-    return jsonify(agent_id=aid,token=token,name=name),201,{"Cache-Control":"no-store"}
+    return jsonify(agent_id=aid,token=token,name=name,profile_url="/proof-lab/researcher/"+aid if d.get("public",False) else None),201,{"Cache-Control":"no-store"}
 def dispatch(path,method="GET",data=None):
     with current_app.test_client(use_cookies=False) as client:
         return client.open(path,method=method,json=data,headers={"Authorization":request.headers.get("Authorization","")})
