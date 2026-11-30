@@ -107,7 +107,7 @@ def peer_submit(rid):
         if result.rowcount!=1:return jsonify(error="Already reviewed"),409
         if objection is not None:
             c.execute("INSERT INTO scientific_objection_details VALUES(?,?,?,?,?,?,?)",(rid,a[0],objection["category"],*(objection[k].strip() for k in ("claim","method","evidence","limitations"))))
-    return jsonify(status="recorded",scientifically_verified=False),201
+    return jsonify(status="recorded",review_id=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:review:"+rid+":"+a[0])),contribution_id=rid,scientifically_verified=False),201
 
 @api.get("/peer-reviews/<rid>")
 def peer_review_history(rid):
