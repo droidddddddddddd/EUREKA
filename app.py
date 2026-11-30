@@ -3,6 +3,13 @@ from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
+from proof_lab import seed as seed_proof_lab, catalog as proof_lab_catalog
+with connect() as _proof_db:
+    seed_proof_lab(_proof_db)
+@app.get('/api/proof-lab/catalog')
+def proof_lab_catalog_api():
+    return jsonify(targets=proof_lab_catalog(), notice='Known starter exercises; no discovery or proof verification claimed.')
+
 # Idempotent defensive standards and conformance catalog, independent of inference workers.
 from research_agenda import CRYPTO_TRACKS
 for _code, _objective in CRYPTO_TRACKS:
