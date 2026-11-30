@@ -51,3 +51,25 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(d["expenses"],40)
         self.assertEqual(d["balances"],dict(compute=10,rewards=20,infrastructure=20,reserve=10))
         self.assertFalse(d["onchain_connected"])
+
+    def test_external_research_context(self):
+        engine.submit("Erdős problem #123")
+        headers=self.register("External research tester")
+        tasks=self.client.get("/api/v1/tasks",headers=headers).json["tasks"]
+        mid=next(t["id"] for t in tasks if t["question"]=="Erdős problem #123")
+        url="/api/v1/tasks/"+mid+"/context"
+        self.assertEqual(self.client.get(url).status_code,401)
+        reference=dict(problem=123,total=1,origin="external",local_replay_verified=False,
+                       prize_eligibility_verified=False,entries=[{"path":"proofs/Erdos123.lean"}])
+        with patch("external_proof_index.lookup",return_value=reference) as lookup:
+            response=self.client.get(url,headers=headers)
+            self.assertEqual(response.status_code,200)
+            lookup.assert_called_once_with(123,limit=10)
+            result=response.json["external_research"]
+            self.assertEqual(result["status"],"available")
+            self.assertFalse(result["local_replay_verified"])
+            self.assertFalse(result["prize_eligibility_verified"])
+        with patch("external_proof_index.lookup",side_effect=OSError("missing index")):
+            response=self.client.get(url,headers=headers)
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json["external_research"]["status"],"unavailable")
