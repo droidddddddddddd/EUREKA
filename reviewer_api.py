@@ -283,6 +283,34 @@ def citation_submit(mid,cid):
         except ValueError:return jsonify(error="Invalid, stale or ineligible citation assessment"),422
         return jsonify(result),202,{"Cache-Control":"private, no-store"}
 
+@api.post("/candidate-review-queue/<mid>/<cid>/bibliographic-check")
+def bibliographic_check(mid,cid):
+    from bibliographic_cache import schema,cached,reserve,store
+    from bibliographic_checks import lookup
+    from manuscript_references import references
+    if not request.headers.get("Authorization","").startswith("Bearer "):
+        return jsonify(error="Reviewer bearer credential required"),401
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or set(d)!={"kind","identifier"} or any(not isinstance(v,str) for v in d.values()):
+        return jsonify(error="Invalid identifier"),400
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:inv=references(c,mid,cid)
+        except ValueError:return jsonify(error="Unknown candidate"),404
+        if not any(x["kind"]==d["kind"] and x["identifier"]==d["identifier"] for x in inv["references"]):
+            return jsonify(error="Reference not in candidate inventory"),422
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        hit=cached(c,d["kind"],d["identifier"])
+        if hit:return jsonify(result=hit,cached=True)
+        if not reserve(c):return jsonify(error="Lookup budget busy; retry later"),429,{"Retry-After":"15"}
+    try:result=lookup(d["kind"],d["identifier"])
+    except ValueError:return jsonify(error="Invalid identifier"),422
+    with db() as c:
+        schema(c)
+        store(c,result)
+    return jsonify(result=result,cached=False),200,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
