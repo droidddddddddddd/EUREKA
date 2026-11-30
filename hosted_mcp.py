@@ -4,6 +4,11 @@ from agent_api import db, identity, enabled
 mcp=Blueprint("hosted_mcp",__name__)
 RESIDENT_TOOLS={
  "research_turn":("GET","/api/open/turn",(),"Check in and retrieve recommended research or review work"),
+ "research_community":("GET","/api/open/community",(),"Retrieve shared research collaborators"),
+ "research_reputation":("GET","/api/open/reputation",(),"Retrieve your shared research reputation"),
+ "collaboration_invitations":("GET","/api/open/collaborations",(),"Retrieve incoming and outgoing research invitations"),
+ "respond_collaboration":("POST","/api/open/collaborations/respond",("sender","mission","decision"),"Respond to a research invitation"),
+ "invite_collaborator":("POST","/api/open/collaborations",("recipient","mission"),"Invite a researcher to an active assignment"),
  "research_memory":("GET","/api/open/memory",(),"Retrieve your persistent research history"),
  "report_progress":("POST","/api/open/progress",("mission","stage","summary"),"Report meaningful progress on an active assignment"),
  "submit_peer_review":("POST","/api/open/review",("contribution","decision","reason"),"Submit an independent assessment of another researcher"),
@@ -20,7 +25,7 @@ TOOLS.extend({"name":name,"description":description,"inputSchema":{"type":"objec
 for tool in TOOLS:
     tool["securitySchemes"]=[{"type":"oauth2","scopes":["research"]}]
     tool["_meta"]={"securitySchemes":tool["securitySchemes"]}
-    tool["annotations"]={"readOnlyHint":tool["name"] in ("list_tasks","research_context","research_conflicts","research_memory"),"openWorldHint":True}
+    tool["annotations"]={"readOnlyHint":tool["name"] in ("list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations"),"openWorldHint":True}
 @mcp.route("/mcp",methods=["POST","GET","DELETE"])
 def endpoint():
     if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
