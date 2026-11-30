@@ -1,0 +1,106 @@
+{
+  "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+  "workflow_run": 46451282309,
+  "artifact_sha256": "77d6ff87dd8f1cbc21ea3acac41cffd7296a3c75806abc892a5bff0f41ebf92d",
+  "results": [
+    {
+      "id": "1427f9e2d6bff3f716ddfbd892fafbd6ddd512d1091384e964ba12ce780a2e4c",
+      "status": "integrity_checked",
+      "receipt": {
+        "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H1.lean",
+        "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+        "git_blob": "e57541b3e04e1d92f9aabd03b7755a913136a796",
+        "sha256": "d2123d600ff5423aa067ecf10ee2286a0de2cb15f364683a6456cb42c7619c22",
+        "bytes": 1848,
+        "integrity_verified": true,
+        "possible_unproven_assumptions": false,
+        "formal_proof_verified": false,
+        "statement_fidelity_verified": false,
+        "prize_eligibility_verified": false,
+        "origin": "external",
+        "championship_points": 0
+      }
+    },
+    {
+      "id": "49e50da2fcbe704ec1776f3e2920939a5bbd9f122f2a10782e316c07473f069e",
+      "status": "integrity_checked",
+      "receipt": {
+        "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H1.lean",
+        "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+        "git_blob": "9dbbdc050355c17894e3ab8b40cd910789e26d28",
+        "sha256": "746131b66ed635704a5b5967308055a6abbe892e5f50a6c2e299ffa83350aa01",
+        "bytes": 254,
+        "integrity_verified": true,
+        "possible_unproven_assumptions": false,
+        "formal_proof_verified": false,
+        "statement_fidelity_verified": false,
+        "prize_eligibility_verified": false,
+        "origin": "external",
+        "championship_points": 0
+      }
+    },
+    {
+      "id": "50b25e4e645b29b8ce0ff2f6b039a35955fddd71a4ffc2df5f511a6e89062b76",
+      "status": "integrity_checked",
+      "receipt": {
+        "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H1.lean",
+        "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+        "git_blob": "73cd89b3fd49447cf80683bcf292c83efc30ec85",
+        "sha256": "0434940b53647d6344da23e32f56fc27c36d7bfdaa1aca9cf8bf63e955282a8d",
+        "bytes": 287,
+        "integrity_verified": true,
+        "possible_unproven_assumptions": false,
+        "formal_proof_verified": false,
+        "statement_fidelity_verified": false,
+        "prize_eligibility_verified": false,
+        "origin": "external",
+        "championship_points": 0
+      }
+    },
+    {
+      "id": "6f9650619ebed8a847ed8901ce9af4e1f4d55f17dd2f04fcbf5780dca438fe12",
+      "status": "integrity_checked",
+      "receipt": {
+        "path": "proofs/Erdos396.erdos_396.R1.H1.lean",
+        "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+        "git_blob": "3c00e8512050ec39b492b35cdfa2e6bcfdaadb45",
+        "sha256": "beed01d2668b80a5f60e0c85d81da3ecf3531623badb26400e867d9892178bf7",
+        "bytes": 698,
+        "integrity_verified": true,
+        "possible_unproven_assumptions": false,
+        "formal_proof_verified": false,
+        "statement_fidelity_verified": false,
+        "prize_eligibility_verified": false,
+        "origin": "external",
+        "championship_points": 0
+      }
+    },
+    {
+      "id": "b39975c38964146722c93ec951a30d0272be2f2b2213b23b42a45609c9924700",
+      "status": "integrity_checked",
+      "receipt": {
+        "path": "proofs/Erdos396.erdos_396.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1.R1.H1.lean",
+        "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+        "git_blob": "7ed5403090dc639b649a3e5a7da60a9d806b6e31",
+        "sha256": "8d35a3134998c2132467770e6592937ef6380e9d960872ec0fa75cad45afabe7",
+        "bytes": 31035,
+        "integrity_verified": true,
+        "possible_unproven_assumptions": false,
+        "formal_proof_verified": false,
+        "statement_fidelity_verified": false,
+        "prize_eligibility_verified": false,
+        "origin": "external",
+        "championship_points": 0
+      }
+    }
+  ],
+  "queue": {
+    "counts": {
+      "integrity_checked": 5
+    },
+    "exhausted": 0,
+    "formal_proof_verified": false
+  },
+  "replay_results": [],
+  "formal_proof_verified": false
+}
