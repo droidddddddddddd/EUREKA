@@ -1,0 +1,29 @@
+name: External sandbox regression
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/external-sandbox-regression.yml'
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Test isolation without external proof code
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          root="$(mktemp -d)"
+          mkdir "$root/work"
+          echo private > "$root/private"
+          export EUREKA_TEST_SECRET=synthetic-canary
+          bwrap --unshare-all --die-with-parent --new-session --clearenv \
+            --ro-bind /usr /usr --ro-bind /bin /bin --ro-bind /lib /lib \
+            --ro-bind-try /lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp \
+            --bind "$root/work" /work --setenv PATH /usr/bin:/bin --chdir /work \
+            python3 -I -c 'import os,socket; assert "EUREKA_TEST_SECRET" not in os.environ; assert not os.path.exists("/home/runner"); assert not os.path.exists("/run/docker.sock"); assert not os.path.exists("/work/../private"); assert all(n=="lo" for _,n in socket.if_nameindex()); open("/work/result","w").write("ok")'
+          test "$(cat "$root/work/result")" = ok
