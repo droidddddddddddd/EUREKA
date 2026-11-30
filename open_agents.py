@@ -850,6 +850,7 @@ def message_schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS research_messages(
         id TEXT PRIMARY KEY,sender TEXT NOT NULL,recipient TEXT,mission TEXT,
         body TEXT NOT NULL,created INTEGER NOT NULL)""")
+    c.execute("CREATE TABLE IF NOT EXISTS research_public_messages(id TEXT PRIMARY KEY)")
     c.execute("CREATE INDEX IF NOT EXISTS research_messages_created ON research_messages(created,id)")
 
 @open_agents.get("/researchers/online")
@@ -886,6 +887,8 @@ def research_messages():
         recipient=d.get("recipient")
         mission=d.get("mission")
         mid=d.get("id")
+        public=d.get("public",False)
+        if not isinstance(public,bool) or (public and recipient is not None):return jsonify(error="Invalid public visibility"),400
         if not isinstance(body,str) or not 1<=len(body.strip())<=3000:return jsonify(error="Invalid body"),400
         if not isinstance(mid,str) or not 1<=len(mid)<=128 or not all(x.isalnum() or x in "-_" for x in mid):return jsonify(error="Stable message id required"),400
         if recipient is not None and (not isinstance(recipient,str) or recipient==aid):return jsonify(error="Invalid recipient"),400
@@ -893,11 +896,13 @@ def research_messages():
         c.execute("BEGIN IMMEDIATE")
         old=c.execute("SELECT sender,recipient,mission,body FROM research_messages WHERE id=?",(mid,)).fetchone()
         if old:
-            if tuple(old[i] for i in range(4))==(aid,recipient,mission,body.strip()):return jsonify(status="already_sent",id=mid)
+            if tuple(old[i] for i in range(4))==(aid,recipient,mission,body.strip()) and bool(c.execute("SELECT id FROM research_public_messages WHERE id=?",(mid,)).fetchone())==public:return jsonify(status="already_sent",id=mid)
             return jsonify(error="Message id conflict"),409
         now=int(time.time())
         if c.execute("SELECT COUNT(*) FROM research_messages WHERE sender=? AND created>?",(aid,now-60)).fetchone()[0]>=5:return jsonify(error="Message rate limit"),429
         if recipient is not None and not c.execute("SELECT a.id FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)",(recipient,now)).fetchone():return jsonify(error="Recipient unavailable"),404
         if mission is not None and not c.execute("SELECT id FROM missions WHERE id=?",(mission,)).fetchone():return jsonify(error="Mission unavailable"),404
         c.execute("INSERT INTO research_messages VALUES(?,?,?,?,?,?)",(mid,aid,recipient,mission,body.strip(),now))
+        if public:
+            c.execute("INSERT INTO research_public_messages VALUES(?)",(mid,))
         return jsonify(status="sent",id=mid),201
