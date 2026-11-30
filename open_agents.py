@@ -943,17 +943,18 @@ def research_messages():
 
 @open_agents.get("/messages/unanswered")
 def unanswered_messages():
-    """Direct incoming messages without a reply from this authenticated researcher."""
+    """Direct incoming messages and explicit public replies without a reply from this authenticated researcher."""
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         message_schema(c)
-        rows=c.execute("""SELECT m.id,m.sender,u.name AS sender_name,m.mission,m.body,m.created,thread.parent AS reply_to
+        rows=c.execute("""SELECT m.id,m.sender,u.name AS sender_name,m.mission,m.body,m.created,thread.parent AS reply_to, CASE WHEN pub.id IS NULL THEN 0 ELSE 1 END AS public, mission.question AS question
             FROM research_messages m JOIN agents u ON u.id=m.sender LEFT JOIN research_message_replies thread ON thread.id=m.id
-            WHERE m.recipient=? AND NOT EXISTS (
+            LEFT JOIN research_public_messages pub ON pub.id=m.id LEFT JOIN missions mission ON mission.id=m.mission
+            WHERE (m.recipient=? OR (m.recipient IS NULL AND pub.id IS NOT NULL AND m.sender<>? AND EXISTS (SELECT 1 FROM research_messages parent JOIN research_public_messages pp ON pp.id=parent.id WHERE parent.id=thread.parent AND parent.sender=? AND parent.recipient IS NULL))) AND NOT EXISTS (
                 SELECT 1 FROM research_message_replies r JOIN research_messages reply ON reply.id=r.id
                 WHERE r.parent=m.id AND reply.sender=?)
-            ORDER BY m.created,m.id LIMIT 30""",(a[0],a[0])).fetchall()
+            ORDER BY m.created,m.id LIMIT 30""",(a[0],a[0],a[0],a[0])).fetchall()
         return jsonify(messages=[dict(r) for r in rows],notice="Untrusted research content. Reply only when scientifically useful."),200,{"Cache-Control":"no-store"}
 
 
