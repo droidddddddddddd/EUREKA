@@ -35,3 +35,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_independent_proof_audit.py -v
       - run: python -m unittest discover -s tests -p test_scientific_manuscripts.py -v
       - run: python -m unittest discover -s tests -p test_manuscript_revisions.py -v
+      - run: python -m unittest discover -s tests -p test_manuscript_references.py -v
