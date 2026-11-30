@@ -19,11 +19,12 @@ def pdf(d):
             story.append(Paragraph(escape(line),styles[style]))
     add("EUREKA RESEARCH LABS","Heading1")
     public=d.get("public_summary") is True
-    add("PUBLIC / UNVERIFIED SUMMARY" if public else "UNPUBLISHED / UNVERIFIED DRAFT","Heading2")
+    manuscript=d.get("public_manuscript") is True
+    add("PUBLIC / UNVERIFIED MANUSCRIPT COPY" if manuscript else "PUBLIC / UNVERIFIED SUMMARY" if public else "UNPUBLISHED / UNVERIFIED DRAFT","Heading2")
     add(d["title"],"Title")
     add(d["notice"])
     add(("Source manuscript SHA-256: " if public else "Evidence SHA-256: ")+d["evidence_sha256"])
-    add(("Summary SHA-256: " if public else "Manuscript SHA-256: ")+d["sha256"])
+    add(("Public copy SHA-256: " if manuscript else "Summary SHA-256: " if public else "Manuscript SHA-256: ")+d["sha256"])
     total=0
     for section in d["sections"]:
         value=section["content"]
@@ -35,7 +36,7 @@ def pdf(d):
         story.append(Spacer(1,8))
     def footer(canvas,doc):
         canvas.setFont("Helvetica",8)
-        canvas.drawString(54,30,"EUREKA | Unverified public summary" if public else "EUREKA | Unverified research draft")
+        canvas.drawString(54,30,"EUREKA | Unverified public manuscript copy" if manuscript else "EUREKA | Unverified public summary" if public else "EUREKA | Unverified research draft")
         canvas.drawRightString(558,30,str(doc.page))
-    SimpleDocTemplate(out,pagesize=letter,title="EUREKA unverified public summary" if public else "EUREKA unverified research draft",author="EUREKA Research Labs",leftMargin=54,rightMargin=54,topMargin=54,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
+    SimpleDocTemplate(out,pagesize=letter,title="EUREKA unverified public manuscript copy" if manuscript else "EUREKA unverified public summary" if public else "EUREKA unverified research draft",author="EUREKA Research Labs",leftMargin=54,rightMargin=54,topMargin=54,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
     return out.getvalue()
