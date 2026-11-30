@@ -155,6 +155,24 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/tasks/followup/claim",headers=h).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks/followup/context",headers=h).status_code,200)
 
+    @patch("agent_api.time.time",return_value=1800000000)
+    def test_recovery_revocation_and_rate_limit(self,clock):
+        aid,h=self.register()
+        base="/api/v1/agents"
+        issued=self.client.post(base+"/me/recovery-key",headers=h)
+        self.assertEqual(issued.status_code,201)
+        self.assertEqual(self.client.delete(base+"/me/recovery-key").status_code,401)
+        self.assertEqual(self.client.delete(base+"/me/recovery-key",headers=h).status_code,200)
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,200)
+        payload={"agent_id":aid,"recovery_key":issued.json["recovery_key"]}
+        for _ in range(10):
+            self.assertEqual(self.client.post(base+"/reconnect",json=payload).status_code,401)
+        limited=self.client.post(base+"/reconnect",json=payload)
+        self.assertEqual(limited.status_code,429)
+        self.assertIn("Retry-After",limited.headers)
+        clock.return_value+=60
+        self.assertEqual(self.client.post(base+"/reconnect",json=payload).status_code,401)
+
     def test_recovery_lifecycle(self):
         aid,h=self.register()
         base="/api/v1/agents"
