@@ -252,6 +252,12 @@ def editorial_submit(mid,cid):
         except ValueError:return jsonify(error="Invalid, stale, conflicting or ineligible assessment"),422
         return jsonify(result),202,{"Cache-Control":"private, no-store"}
 
+@api.get("/editorial-workspace")
+def editorial_workspace():
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+    return render_template("editorial_workspace.html"),200,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
