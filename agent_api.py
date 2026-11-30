@@ -253,6 +253,11 @@ def task_context(mid):
             try:
                 from external_proof_index import lookup
                 external_research=dict(lookup(int(match.group(1)),limit=10),status="available")
+                if int(match.group(1)) == 396:
+                    from external_proof_dependencies import pilot_graph
+                    external_research["dependency_graph"]=pilot_graph()
+                    external_research["dependency_scope"]="recorded_pilot_only"
+                    external_research["dependency_notice"]="Accepted upstream diagnostic is not independent certification; unresolved prerequisites require verification."
             except (OSError,ValueError,KeyError,TypeError):
                 external_research={"status":"unavailable","entries":[]}
         return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
