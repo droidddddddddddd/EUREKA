@@ -14,3 +14,9 @@ class LeaseTests(unittest.TestCase):
         validate(c,"a",b["lease_token"],401)
         c.execute("INSERT INTO formal_checker_reports VALUES('a')")
         self.assertIsNone(claim(c,"a",2000))
+    def test_retry_cap(self):
+        c=sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE formal_checker_reports(artifact TEXT PRIMARY KEY)")
+        for now in (100,400,1000):
+            self.assertIsNotNone(claim(c,"a",now))
+        self.assertIsNone(claim(c,"a",2000))
