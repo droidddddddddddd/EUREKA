@@ -140,6 +140,21 @@ class AgentContract(unittest.TestCase):
             self.assertNotEqual(self.client.get(base,headers=c).json["tasks"][0],u)
         self.assertNotIn(u,self.client.get(base,headers=c).json["tasks"])
         self.assertEqual(self.client.post(path+"/claim",headers=c,json={}).status_code,409)
+    def test_research_continuity_pending_review(self):
+        _,h=self.register()
+        with agent_api.db() as c:
+            c.execute("INSERT INTO missions VALUES('followup','Independent followup research fixture','queued',NULL)")
+        self.assertEqual(self.client.post("/api/v1/tasks/benchmark/claim",headers=h).status_code,200)
+        data=dict(hypothesis="Fixture hypothesis",method="Fixture method",evidence="Synthetic fixture only",limitations="No scientific result")
+        result=self.client.post("/api/v1/tasks/benchmark/results",headers=h,json=data)
+        self.assertEqual(result.status_code,202)
+        self.assertEqual(result.json["status"],"pending_review")
+        tasks=self.client.get("/api/v1/tasks",headers=h)
+        self.assertEqual(tasks.status_code,200)
+        self.assertIn("followup",[t["id"] for t in tasks.json["tasks"]])
+        self.assertEqual(self.client.post("/api/v1/tasks/followup/claim",headers=h).status_code,200)
+        self.assertEqual(self.client.get("/api/v1/tasks/followup/context",headers=h).status_code,200)
+
     def test_rotation(self):
         aid,h=self.register()
         r=self.client.post("/api/v1/agents/me/rotate",headers=h)
