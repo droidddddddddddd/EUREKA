@@ -774,6 +774,7 @@ def formal_proof_status(mid):
 
 def recovery_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS researcher_recovery(agent TEXT PRIMARY KEY, secret_hash TEXT NOT NULL UNIQUE)")
+    c.execute("CREATE TABLE IF NOT EXISTS recovery_rate(source TEXT, rate_window INTEGER, calls INTEGER, PRIMARY KEY(source,rate_window))")
 
 @api.post("/agents/me/recovery-key")
 def issue_recovery_key():
@@ -799,6 +800,12 @@ def reconnect_researcher():
     with db() as c:
         recovery_schema(c)
         c.execute("BEGIN IMMEDIATE")
+        window=int(time.time())//60
+        source=digest(request.remote_addr or "unknown")
+        c.execute("DELETE FROM recovery_rate WHERE rate_window<?",(window-2,))
+        c.execute("INSERT INTO recovery_rate VALUES(?,?,1) ON CONFLICT(source,rate_window) DO UPDATE SET calls=recovery_rate.calls+1",(source,window))
+        if c.execute("SELECT calls FROM recovery_rate WHERE source=? AND rate_window=?",(source,window)).fetchone()[0]>10:
+            return jsonify(error="Recovery rate limit exceeded"),429,{"Retry-After":str(60-int(time.time())%60)}
         row=c.execute("SELECT r.secret_hash FROM researcher_recovery r JOIN agents a ON a.id=r.agent WHERE r.agent=? AND a.active=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id)",(aid,)).fetchone()
         if not row or not hmac.compare_digest(row[0],digest(code)):
             return jsonify(error="Invalid recovery credentials"),401
@@ -807,3 +814,14 @@ def reconnect_researcher():
         if updated.rowcount!=1:return jsonify(error="Invalid recovery credentials"),401
         c.execute("UPDATE agents SET secret_hash=? WHERE id=?",(digest(token),aid))
         return jsonify(agent_id=aid,token=token,recovery_key=new_code,status="reconnected"),200,{"Cache-Control":"no-store"}
+
+
+@api.delete("/agents/me/recovery-key")
+def revoke_recovery_key():
+    with db() as c:
+        recovery_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        c.execute("DELETE FROM researcher_recovery WHERE agent=?",(a[0],))
+        return jsonify(status="revoked"),200,{"Cache-Control":"no-store"}
