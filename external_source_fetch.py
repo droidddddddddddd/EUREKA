@@ -1,5 +1,7 @@
 """Fetch only indexed source files from the pinned upstream snapshot."""
 import re
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from external_proof_index import inventory
@@ -19,7 +21,7 @@ def source_url(revision,path):
         raise ValueError("Oversized indexed source")
     return "https://raw.githubusercontent.com/lefttosolve2/open-math-agents/"+revision+"/"+quote(path,safe="/")
 
-def fetch_source(revision,path):
+def _fetch_once(revision,path):
     url=source_url(revision,path)
     opener=build_opener(NoRedirect())
     with opener.open(Request(url,headers={"Accept-Encoding":"identity","User-Agent":"EUREKA-source-integrity"}),timeout=15) as response:
@@ -28,3 +30,16 @@ def fetch_source(revision,path):
         raise ValueError("Oversized response")
     inspect(path,data)
     return data
+
+
+def fetch_source(revision,path):
+    """Retry transient transport failures only; never bypass integrity checks."""
+    for attempt in range(3):
+        try:
+            return _fetch_once(revision,path)
+        except HTTPError as exc:
+            if exc.code not in (408,429,500,502,503,504) or attempt==2:
+                raise
+        except (URLError,TimeoutError,ConnectionError):
+            if attempt==2:raise
+        time.sleep(2**attempt)
