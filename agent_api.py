@@ -259,7 +259,6 @@ def task_context(mid):
                     external_research["dependency_scope"]="recorded_pilot_only"
                     try:
                         from pathlib import Path
-                        import json
                         from external_bulk_dependencies import bulk_graph
                         archived=Path(__file__).resolve().parent / "external/lefttosolve/bulk-diagnostic-summary.json"
                         if archived.is_file():
