@@ -23,4 +23,10 @@ def ingest(c,payload,signature,key,approved_revision):
     if old and old[0]!=digest:raise ValueError("Conflicting authenticated receipt")
     result=stage_report(c,report)
     if not old:c.execute("INSERT INTO authenticated_checker_receipts VALUES(?,?)",(j["artifact"],digest))
+    # Retain the canonical evidence separately from the legacy digest ledger.
+    c.execute("CREATE TABLE IF NOT EXISTS checker_receipt_evidence(artifact TEXT PRIMARY KEY,envelope TEXT,signature TEXT)")
+    evidence=canonical(payload).decode("utf-8")
+    previous=c.execute("SELECT envelope FROM checker_receipt_evidence WHERE artifact=?",(j["artifact"],)).fetchone()
+    if previous and previous[0]!=evidence:raise ValueError("Conflicting receipt evidence")
+    if not previous:c.execute("INSERT INTO checker_receipt_evidence VALUES(?,?,?)",(j["artifact"],evidence,signature))
     return dict(result,checker_authenticated=True)
