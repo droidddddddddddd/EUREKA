@@ -29,7 +29,7 @@ ALLOWED={
  "Eq.trans",
  "by\n  intro a b\n  induction b with\n  | zero => exact (Nat.zero_mul a).symm\n  | succ b ih =>\n    rw [Nat.mul_succ, Nat.succ_mul, ih]",
 }
-def check(mid,proof,image):
+def check(mid,proof,image,include_log=False):
     target=next((t for t in catalog() if t["mission"]==mid),None)
     if not target:raise ValueError("Unknown starter target")
     if not re.fullmatch(r"[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}",image):
@@ -53,9 +53,9 @@ def check(mid,proof,image):
         finally:
             try:subprocess.run(["docker","rm","-f",name],capture_output=True,timeout=10,check=False)
             except (OSError,subprocess.TimeoutExpired):pass
-    log=result.stdout+result.stderr
+    log=(result.stdout+result.stderr).decode("utf-8",errors="replace").encode("utf-8")
     passed=result.returncode==0 and b"\'eureka_checked\' does not depend on any axioms" in result.stdout and b"sorryAx" not in log
-    return dict(outcome="passed" if passed else "failed",mission=mid,
+    return dict(**({"log":log.decode("utf-8")} if include_log else {}),outcome="passed" if passed else "failed",mission=mid,
         target_sha256=hashlib.sha256(target["target"].encode()).hexdigest(),
         proof_sha256=hashlib.sha256(proof.encode()).hexdigest(),log_sha256=hashlib.sha256(log).hexdigest(),
         image=image,expected_toolchain=TOOLCHAIN,formal_proof_verified=False,
