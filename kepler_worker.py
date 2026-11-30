@@ -27,6 +27,25 @@ def cycle(token, fetch=request):
         contexts.append((task["id"],context))
     return contexts
 
+def experiment_cycle(c, max_k=20, limit=1000000, chunk=100):
+    """Round-robin by least explored active k; one bounded batch per call."""
+    from kepler_experiments import step
+    c.execute("""CREATE TABLE IF NOT EXISTS kepler_experiments(
+        k INTEGER NOT NULL, start_n INTEGER NOT NULL, stop_n INTEGER NOT NULL,
+        body TEXT NOT NULL, PRIMARY KEY(k,start_n))""")
+    rows=c.execute("SELECT k,body FROM kepler_experiments ORDER BY k,start_n").fetchall()
+    counts={}
+    terminal=set()
+    for row in rows:
+        k,body=row[0],json.loads(row[1])
+        counts[k]=counts.get(k,0)+1
+        if body["witness"] is not None or body["stop"]>=limit:
+            terminal.add(k)
+    eligible=[k for k in range(max_k+1) if k<limit and k not in terminal]
+    if not eligible:return {"status":"campaign_exhausted"}
+    k=min(eligible,key=lambda x:(counts.get(x,0),x))
+    return step(c,k,limit,chunk)
+
 def main():
     token=os.getenv("KEPLER_AGENT_TOKEN","")
     if not token:
@@ -39,6 +58,10 @@ def main():
             from kepler_state import save
             with db() as c:
                 saved=sum(save(c,mission,context) for mission,context in contexts)
+            with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                experiment=experiment_cycle(c)
+            print("KEPLER experiment "+json.dumps(experiment,sort_keys=True),flush=True)
             print("KEPLER new checkpoints="+str(saved),flush=True)
             print("KEPLER contexts retrieved="+str(len(contexts))+"; no research result submitted",flush=True)
         except Exception as exc:
