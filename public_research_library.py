@@ -1,15 +1,21 @@
-"""Public catalog of explicitly authorized reports; full text remains private pending screening."""
-import re,json
-from publication_registry import schema
+"""Public catalog exposes only explicitly screened summaries."""
+import re
+from public_release_screening import schema,public_summary
 
 def catalog(c):
     schema(c)
-    rows=c.execute("SELECT p.id,p.created FROM publication_registry p LEFT JOIN publication_withdrawals w ON p.id=w.publication WHERE w.publication IS NULL ORDER BY p.created DESC,p.id LIMIT 100").fetchall()
-    return [dict(id=r[0],created=r[1],title="Preliminary research report "+r[0][:12],status="authorized_unverified_report",scientifically_verified=False,full_text_public=False) for r in rows]
+    rows=c.execute("SELECT p.id,p.created FROM publication_registry p JOIN public_release_screenings s ON s.publication=p.id LEFT JOIN publication_withdrawals w ON p.id=w.publication WHERE w.publication IS NULL ORDER BY p.created DESC,p.id LIMIT 100").fetchall()
+    reports=[]
+    for pid,created in rows:
+        s=public_summary(c,pid)
+        if s:reports.append(dict(s,id=pid,created=created,full_text_public=False))
+    return reports
 
 def entry(c,pid):
     if not re.fullmatch(r"[0-9a-f]{64}",pid):return None
     schema(c)
-    row=c.execute("SELECT p.id,p.created,w.publication FROM publication_registry p LEFT JOIN publication_withdrawals w ON p.id=w.publication WHERE p.id=?",(pid,)).fetchone()
+    row=c.execute("SELECT p.id,p.created,w.publication FROM publication_registry p JOIN public_release_screenings s ON s.publication=p.id LEFT JOIN publication_withdrawals w ON p.id=w.publication WHERE p.id=?",(pid,)).fetchone()
     if not row:return None
-    return dict(id=row[0],created=row[1],title="Preliminary research report "+row[0][:12],status="withdrawn" if row[2] else "authorized_unverified_report",scientifically_verified=False,full_text_public=False)
+    if row[2]:return dict(id=pid,title="Withdrawn research report",status="withdrawn",scientifically_verified=False,full_text_public=False)
+    s=public_summary(c,pid)
+    return dict(s,id=pid,created=row[1],full_text_public=False) if s else None
