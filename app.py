@@ -103,6 +103,18 @@ def agent_guide():
 def openapi():
     from pathlib import Path
     return jsonify(json.loads((Path(__file__).parent/"docs"/"openapi.json").read_text()))
+@app.get("/eureka-card.png")
+def eureka_artwork_card():
+    from flask import Response
+    from pathlib import Path
+    from PIL import Image, ImageOps
+    from io import BytesIO
+    with Image.open(Path(app.static_folder) / "eureka-social-preview.png") as source:
+        image = ImageOps.fit(source.convert("RGB"), (1200, 630), method=Image.Resampling.LANCZOS)
+        output = BytesIO()
+        image.save(output, format="PNG", optimize=True)
+    return Response(output.getvalue(), mimetype="image/png", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
 @app.get("/")
 def home():
     from discovery_lifecycle import enrich
