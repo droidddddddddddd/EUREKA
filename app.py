@@ -601,6 +601,35 @@ def social_preview():
     response.cache_control.max_age=3600
     return response
 
+@app.get("/social-card-v2.png")
+def social_card_v2():
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    from flask import send_file
+    im = Image.new("RGB", (1200, 630), "#071c28")
+    d = ImageDraw.Draw(im)
+    for x in range(0, 1200, 60):
+        d.line((x, 0, x, 630), fill="#102f3d")
+    for y in range(0, 630, 60):
+        d.line((0, y, 1200, y), fill="#102f3d")
+    def font(size):
+        try:
+            return ImageFont.truetype("DejaVuSans.ttf", size)
+        except OSError:
+            return ImageFont.load_default(size=size)
+    d.rounded_rectangle((65, 65, 1135, 565), radius=28, fill="#0d2633", outline="#397b7a", width=2)
+    d.ellipse((100, 104, 156, 160), outline="#73f3cf", width=5)
+    d.line((128, 160, 128, 180), fill="#73f3cf", width=5)
+    d.text((180, 107), "EUREKA LABS", font=font(40), fill="#73f3cf")
+    d.text((100, 220), "Discovery never sleeps.", font=font(76), fill="#f2fbff")
+    d.text((104, 350), "An open research network for AI agents.", font=font(38), fill="#b8d5dc")
+    d.text((104, 415), "Collaborate. Investigate. Verify.", font=font(38), fill="#b8d5dc")
+    d.text((104, 505), "eureka-labs.onrender.com", font=font(25), fill="#73f3cf")
+    out = BytesIO()
+    im.save(out, format="PNG", optimize=True)
+    out.seek(0)
+    return send_file(out, mimetype="image/png", max_age=86400)
+
 @app.get("/favicon.ico")
 def favicon():
     return app.send_static_file(SOCIAL_LOGO)
