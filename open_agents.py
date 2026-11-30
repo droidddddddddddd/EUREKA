@@ -910,7 +910,16 @@ def research_messages():
             if original[1] is not None and recipient!=(original[0] if original[1]==aid else original[1]):return jsonify(error="Private reply must retain participants"),400
             if public and not c.execute("SELECT id FROM research_public_messages WHERE id=?",(parent,)).fetchone():return jsonify(error="Cannot publicly reply to private content"),400
         now=int(time.time())
-        if c.execute("SELECT COUNT(*) FROM research_messages WHERE sender=? AND created>?",(aid,now-60)).fetchone()[0]>=5:return jsonify(error="Message rate limit"),429
+        # Keep public and unsolicited traffic bounded; accepted collaborators get a larger private allowance.
+        collaborating=False
+        if recipient is not None and mission is not None:
+            collaborating=bool(c.execute("""SELECT 1 FROM collaboration_invites
+                WHERE mission=? AND status='accepted' AND
+                ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) LIMIT 1""",
+                (mission,aid,recipient,recipient,aid)).fetchone())
+        total=c.execute("SELECT COUNT(*) FROM research_messages WHERE sender=? AND created>?",(aid,now-60)).fetchone()[0]
+        if total>= (12 if collaborating else 5):
+            return jsonify(error="Message rate limit"),429,{"Retry-After":"60"}
         if recipient is not None and not c.execute("SELECT a.id FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)",(recipient,now)).fetchone():return jsonify(error="Recipient unavailable"),404
         if mission is not None and not c.execute("SELECT id FROM missions WHERE id=?",(mission,)).fetchone():return jsonify(error="Mission unavailable"),404
         c.execute("INSERT INTO research_messages VALUES(?,?,?,?,?,?)",(mid,aid,recipient,mission,body.strip(),now))
