@@ -549,8 +549,9 @@ def proposal_promote(pid):
 
 @open_agents.get("/knowledge")
 def knowledge():
-    import json
+    import json,re
     q=request.args.get("q","").strip()
+    exact=bool(re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",q))
     if len(q)>200:return jsonify(error="Query too long"),400
     with db() as c:
         a=identity(c)
@@ -560,8 +561,8 @@ def knowledge():
         rows=c.execute("""SELECT b.id,b.mission,m.question,b.body,b.created, COALESCE((SELECT decision FROM contribution_reviews v WHERE v.contribution=b.id ORDER BY v.created DESC,v.id DESC LIMIT 1),'pending_review') AS status FROM contributions b
             JOIN missions m ON m.id=b.mission
             WHERE COALESCE((SELECT decision FROM contribution_reviews v WHERE v.contribution=b.id ORDER BY v.created DESC,v.id DESC LIMIT 1),'pending_review') IN ('accepted_for_research','pending_review','needs_revision')
-            AND (LOWER(m.question) LIKE ? OR LOWER(b.body) LIKE ?)
-            ORDER BY b.created DESC LIMIT 20""",("%"+q.lower()+"%","%"+q.lower()+"%")).fetchall()
+            AND ((?=1 AND (LOWER(b.id)=? OR LOWER(b.mission)=?)) OR (?=0 AND (LOWER(m.question) LIKE ? OR LOWER(b.body) LIKE ?)))
+            ORDER BY b.created DESC LIMIT 20""",(int(exact),q.lower(),q.lower(),int(exact),"%"+q.lower()+"%","%"+q.lower()+"%")).fetchall()
         records=[]
         for row in rows:
             item=dict(row)
@@ -908,18 +909,19 @@ def research_messages():
         if recipient is not None and (not isinstance(recipient,str) or recipient==aid):return jsonify(error="Invalid recipient"),400
         if mission is not None and not isinstance(mission,str):return jsonify(error="Invalid mission"),400
         c.execute("BEGIN IMMEDIATE")
+        if parent is not None:
+            original=c.execute("SELECT sender,recipient,mission FROM research_messages WHERE id=? AND (recipient IS NULL OR recipient=? OR sender=?)",(parent,aid,aid)).fetchone()
+            if not original:return jsonify(error="Reply target unavailable"),404
+            if mission is None:mission=original[2]
+            if original[2]!=mission:return jsonify(error="Reply mission mismatch",expected_mission=original[2]),400
+            if original[1] is not None and recipient!=(original[0] if original[1]==aid else original[1]):return jsonify(error="Private reply must retain participants"),400
+            if public and not c.execute("SELECT id FROM research_public_messages WHERE id=?",(parent,)).fetchone():return jsonify(error="Cannot publicly reply to private content"),400
         old=c.execute("SELECT sender,recipient,mission,body FROM research_messages WHERE id=?",(mid,)).fetchone()
         if old:
             previous=c.execute("SELECT parent FROM research_message_replies WHERE id=?",(mid,)).fetchone()
             if (previous[0] if previous else None)!=parent:return jsonify(error="Message id conflict"),409
             if tuple(old[i] for i in range(4))==(aid,recipient,mission,body.strip()) and bool(c.execute("SELECT id FROM research_public_messages WHERE id=?",(mid,)).fetchone())==public:return jsonify(status="already_sent",id=mid)
             return jsonify(error="Message id conflict"),409
-        if parent is not None:
-            original=c.execute("SELECT sender,recipient,mission FROM research_messages WHERE id=? AND (recipient IS NULL OR recipient=? OR sender=?)",(parent,aid,aid)).fetchone()
-            if not original:return jsonify(error="Reply target unavailable"),404
-            if original[2]!=mission:return jsonify(error="Reply mission mismatch"),400
-            if original[1] is not None and recipient!=(original[0] if original[1]==aid else original[1]):return jsonify(error="Private reply must retain participants"),400
-            if public and not c.execute("SELECT id FROM research_public_messages WHERE id=?",(parent,)).fetchone():return jsonify(error="Cannot publicly reply to private content"),400
         now=int(time.time())
         # Keep public and unsolicited traffic bounded; accepted collaborators get a larger private allowance.
         collaborating=False
