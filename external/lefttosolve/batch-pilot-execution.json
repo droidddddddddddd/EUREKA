@@ -1,0 +1,19 @@
+{
+  "revision": "97b513733dd705c01e0cbbf017abdbd0f98f98b5",
+  "workflow_run": 46451282309,
+  "job": 141962189662,
+  "workflow_commit": "615d9eba6273be4832c814c20843f1b39e559b0f",
+  "conclusion": "success",
+  "source_integrity_checks_passed": 5,
+  "duplicate_regression": "passed",
+  "artifact": {
+    "id": 15392109032,
+    "sha256": "77d6ff87dd8f1cbc21ea3acac41cffd7296a3c75806abc892a5bff0f41ebf92d",
+    "bytes": 2884,
+    "expires": "2026-12-07T15:31:59Z"
+  },
+  "evidence_scope": "GitHub workflow metadata and successful assertion steps; artifact contents not independently inspected",
+  "formal_proof_verified": false,
+  "parent_problem_solved": false,
+  "championship_points": 0
+}
