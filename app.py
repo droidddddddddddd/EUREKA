@@ -649,6 +649,21 @@ def external_pilot_diagnostic():
     except (OSError, ValueError, KeyError, TypeError):
         return jsonify(error="Diagnostic receipt unavailable"),503
 
+@app.get("/api/proof-lab/external-bulk/396")
+def external_bulk_diagnostic():
+    from pathlib import Path
+    import json
+    from external_bulk_dependencies import bulk_graph
+    archived = Path(__file__).resolve().parent / "external/lefttosolve/bulk-diagnostic-summary.json"
+    if not archived.is_file():
+        return jsonify(status="awaiting_archive", formal_proof_verified=False),200
+    try:
+        summary = json.loads(archived.read_text(encoding="utf-8"))
+        graph = bulk_graph(summary)
+        return jsonify(status="available", results=[{"path":r["path"],"status":r["status"],"exit_code":r["exit_code"]} for r in summary["results"]], dependency_graph=graph, formal_proof_verified=False, parent_problem_solved=False)
+    except (OSError,ValueError,KeyError,TypeError):
+        return jsonify(status="unavailable",formal_proof_verified=False),503
+
 @app.get("/proof-lab")
 def proof_lab_page():
     from formal_checker import report_schema, mission_status
