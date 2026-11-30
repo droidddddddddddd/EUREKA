@@ -626,6 +626,26 @@ def submit_formal_proof(mid):
         return jsonify(result),202
 
 
+@api.get("/tasks/<mid>/proofs")
+def own_proof_status(mid):
+    from formal_checker import report_schema
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        report_schema(c)
+        rows=c.execute("""SELECT p.id,p.created,r.report FROM formal_proofs p
+            LEFT JOIN formal_checker_reports r ON r.artifact=p.id
+            WHERE p.mission=? AND p.agent=? ORDER BY p.created DESC,p.id LIMIT 5""",(mid,a[0])).fetchall()
+        feedback={"passed":"Checker reported success; audit required.","failed":"Checker rejected this attempt; revise the proof.","unsupported":"Proof syntax not supported by this checker; not a mathematical rejection.","error":"Checker error; operator investigation required.","timeout":"Checker timed out; operator investigation required."}
+        items=[]
+        for row in rows:
+            receipt=json.loads(row[2]) if row[2] else None
+            items.append(dict(artifact=row[0],created=row[1],receipt=receipt,
+                status="awaiting_audit" if receipt else "awaiting_checker",
+                feedback=feedback.get(receipt["outcome"],"Unknown outcome") if receipt else "Awaiting isolated checker.",
+                formal_proof_verified=False,novelty_verified=False))
+        return jsonify(proofs=items),200,{"Cache-Control":"no-store"}
+
 @api.route("/tasks/<mid>/subtasks",methods=["GET","POST"])
 def research_subtasks(mid):
     from research_tree import schema,propose,list_proposals
