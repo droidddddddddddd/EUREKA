@@ -47,7 +47,7 @@ if os.getenv("EXTERNAL_AGENTS","false").lower()=="true" and os.getenv("RESEARCH_
 if os.getenv("NOTIFICATION_SCHEDULER","false").lower()=="true":
     children.append(subprocess.Popen([sys.executable,"-m","notification_worker","--loop"]))
 if os.getenv("KEPLER_NATIVE_ENABLED","false").lower()=="true":
-    if os.getenv("EXTERNAL_AGENTS","false").lower()!="true" or not os.getenv("KEPLER_AGENT_TOKEN"):
+    if os.getenv("EXTERNAL_AGENTS","false").lower()!="true" or not (os.getenv("KEPLER_AGENT_TOKEN") or os.getenv("KEPLER_INTERNAL_ACTIVATION","false").lower()=="true"):
         print("KEPLER activation blocked: external agents or existing credential unavailable",flush=True)
     else:
         children.append(subprocess.Popen([sys.executable,"-m","kepler_worker"]))
