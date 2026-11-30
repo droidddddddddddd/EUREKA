@@ -411,3 +411,15 @@ def withdraw_publication(pid):
         try:result=withdraw(c,pid,d.get("reason"))
         except ValueError:return jsonify(error="Invalid withdrawal"),422
         return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
+
+@api.post("/operator/publications/<pid>/screen")
+def screen_publication(pid):
+    from public_release_screening import schema,approve
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=approve(c,pid,request.get_json(silent=True))
+        except ValueError:return jsonify(error="Release screening requirements not met"),422
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
