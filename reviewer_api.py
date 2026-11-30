@@ -382,3 +382,32 @@ def requeue(mid):
         c.execute("UPDATE missions SET status='queued' WHERE id=?",(mid,))
         audit(c,"mission_requeue",mid,"interrupted to queued")
     return jsonify(status="queued")
+
+
+@api.post("/operator/publications/<mid>/<cid>/authorize")
+def authorize_publication(mid,cid):
+    from publication_registry import schema,authorize
+    from publication_approval import schema as editorial_schema
+    from reviewer_credentials import schema as credential_schema
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        schema(c)
+        editorial_schema(c)
+        credential_schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=authorize(c,mid,cid,request.get_json(silent=True))
+        except ValueError:return jsonify(error="Release requirements not met"),422
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
+@api.post("/operator/publications/<pid>/withdraw")
+def withdraw_publication(pid):
+    from publication_registry import schema,withdraw
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict):return jsonify(error="Invalid request"),400
+    with db() as c:
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=withdraw(c,pid,d.get("reason"))
+        except ValueError:return jsonify(error="Invalid withdrawal"),422
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
