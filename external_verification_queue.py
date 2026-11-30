@@ -49,3 +49,32 @@ def complete(c, key, token, data, now=None):
     if result.rowcount != 1:
         raise ValueError("Lease lost")
     return receipt
+
+
+def enqueue_batch(c, paths):
+    """Operator-controlled integrity batch; caller owns transaction."""
+    if not isinstance(paths,list) or not 1<=len(paths)<=25:
+        raise ValueError("Batch must contain 1 to 25 paths")
+    _, rows=inventory()
+    if any(not isinstance(p,str) or p not in rows for p in paths):
+        raise ValueError("Unknown proof in batch")
+    return [enqueue(c,p) for p in dict.fromkeys(paths)]
+
+def claim_next(c, now=None):
+    """Claim one eligible job; expired leases can be recovered."""
+    schema(c)
+    now=int(time.time()) if now is None else now
+    rows=c.execute("""SELECT id FROM external_verification_jobs
+        WHERE attempts<3 AND (state='queued' OR (state='leased' AND expires<=?))
+        ORDER BY attempts,id LIMIT 25""",(now,)).fetchall()
+    for row in rows:
+        job=claim(c,row[0],now)
+        if job is not None:return job
+    return None
+
+def batch_status(c, now=None):
+    schema(c)
+    now=int(time.time()) if now is None else now
+    counts={r[0]:r[1] for r in c.execute("SELECT state,count(*) FROM external_verification_jobs GROUP BY state").fetchall()}
+    exhausted=c.execute("SELECT count(*) FROM external_verification_jobs WHERE state='leased' AND expires<=? AND attempts>=3",(now,)).fetchone()[0]
+    return dict(counts=counts,exhausted=exhausted,formal_proof_verified=False)
