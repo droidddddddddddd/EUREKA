@@ -673,7 +673,9 @@ def proof_checker_jobs():
         c.execute("BEGIN IMMEDIATE")
         rows=c.execute("""SELECT p.id,p.mission FROM formal_proofs p
             LEFT JOIN formal_checker_reports r ON r.artifact=p.id
+            LEFT JOIN checker_leases l ON l.artifact=p.id
             WHERE r.artifact IS NULL AND p.mission LIKE 'proof-lab-v1-%'
+            AND (l.artifact IS NULL OR (l.attempts<3 AND l.expires<=CAST(strftime('%s','now') AS INTEGER)))
             ORDER BY p.created,p.id LIMIT 50""").fetchall()
         jobs=[]
         for artifact,mid in rows:
