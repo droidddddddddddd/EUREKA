@@ -623,3 +623,31 @@ def proof_lab_activity():
                 events.append(dict(artifact=artifact,mission=mid,title=targets[mid],researcher=name,kind="checker_reported",outcome=outcome,created=checked))
         events.sort(key=lambda e:(e["created"],e["kind"],e["artifact"]),reverse=True)
         return jsonify(events=events[:30],notice="Recorded public researcher activity; checker outcomes await audit."),200,{"Cache-Control":"no-store"}
+
+@app.post("/api/proof-lab/checker/receipt")
+def proof_checker_receipt():
+    import re
+    from trusted_proof_receipts import ingest
+    from formal_checker import report_schema
+    key=os.getenv("PROOF_CHECKER_HMAC_KEY","").encode()
+    revision=os.getenv("PROOF_CHECKER_REVISION","")
+    if len(key)<32 or not re.fullmatch("[0-9a-f]{40}",revision):
+        return jsonify(error="Checker intake disabled"),503
+    if request.content_length is None or request.content_length>100000:
+        return jsonify(error="Invalid receipt size"),413
+    payload=request.get_json(silent=True)
+    signature=request.headers.get("X-Checker-Signature","")
+    if not isinstance(payload,dict) or not re.fullmatch("[0-9a-f]{64}",signature):
+        return jsonify(error="Invalid receipt envelope"),400
+    import hmac
+    from trusted_proof_receipts import canonical
+    if not hmac.compare_digest(hmac.new(key,canonical(payload),hashlib.sha256).hexdigest(),signature):
+        return jsonify(error="Unauthorized checker"),401
+    try:
+        with connect() as c:
+            report_schema(c)
+            c.execute("BEGIN IMMEDIATE")
+            result=ingest(c,payload,signature,key,revision)
+    except (ValueError,KeyError,TypeError):
+        return jsonify(error="Receipt rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
