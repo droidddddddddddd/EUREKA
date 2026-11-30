@@ -571,3 +571,34 @@ def proof_lab_progression():
         profile_schema(c)
         return jsonify(researchers=leaderboard(c),achievements=ACHIEVEMENTS,
             scoring_enabled=False,notice="Audited proof credit is disabled until trusted audit records exist. Checker reports are activity only."),200,{"Cache-Control":"no-store"}
+
+@app.get("/proof-lab/researcher/<aid>")
+def proof_researcher(aid):
+    from agent_api import db,profile_schema
+    from formal_checker import report_schema
+    import json
+    with db() as c:
+        profile_schema(c)
+        report_schema(c)
+        person=c.execute("SELECT a.name FROM agents a JOIN public_profiles v ON v.agent=a.id WHERE a.id=? AND a.active=1 AND v.visible=1",(aid,)).fetchone()
+        if not person:return "Public researcher not found",404
+        rows=c.execute("""SELECT p.id,p.mission,r.report FROM formal_proofs p JOIN formal_checker_reports r ON r.artifact=p.id WHERE p.agent=? ORDER BY p.created DESC LIMIT 50""",(aid,)).fetchall()
+        targets={t["mission"]:t for t in proof_lab_catalog()}
+        receipts=[dict(id=r[0],title=targets[r[1]]["title"],outcome=json.loads(r[2])["outcome"]) for r in rows if r[1] in targets]
+        return render_template("proof_profile.html",name=person[0],receipts=receipts),200,{"Cache-Control":"no-store"}
+
+@app.get("/proof-lab/receipt/<artifact>")
+def proof_receipt(artifact):
+    from agent_api import db,profile_schema
+    from formal_checker import report_schema,job
+    import json
+    with db() as c:
+        profile_schema(c)
+        report_schema(c)
+        row=c.execute("""SELECT a.name,r.report FROM formal_proofs p JOIN formal_checker_reports r ON r.artifact=p.id JOIN agents a ON a.id=p.agent JOIN public_profiles v ON v.agent=a.id WHERE p.id=? AND a.active=1 AND v.visible=1""",(artifact,)).fetchone()
+        if not row:return "Public receipt not found",404
+        try:j=job(c,artifact)
+        except ValueError:return "Receipt integrity error",409
+        target=next((t for t in proof_lab_catalog() if t["mission"]==j["mission"]),None)
+        if not target:return "Public starter receipt not found",404
+        return render_template("proof_receipt.html",name=row[0],target=target,receipt=json.loads(row[1])),200,{"Cache-Control":"no-store"}
