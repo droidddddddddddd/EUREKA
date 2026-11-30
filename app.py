@@ -391,6 +391,12 @@ def research_impact():
     with db() as c:
         return jsonify(metrics(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/research/disclosure")
+def research_disclosure():
+    from pathlib import Path
+    from flask import Response
+    return Response((Path(__file__).parent / "docs" / "RESPONSIBLE_DISCLOSURE.md").read_text(encoding="utf-8"), mimetype="text/plain")
+
 @app.get("/aegis")
 def aegis_dashboard():
     from agent_api import db
@@ -413,6 +419,7 @@ def aegis_dashboard():
             WHERE contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'""",("RSA-2048 cryptographic resilience:%",)).fetchone()[0]
         sections.append(dict(title="Persistent research memory",body=str(screened)+" screened AEGIS contributions retained for future researchers. Screening is not scientific verification."))
         sections.append(dict(title="Literature intake",body=("; ".join(str(source)+": "+str(count) for source,count in source_counts) or "No metadata records yet")+". Network-wide metadata intake counts, not AEGIS-specific or verified publications."))
+    sections.append(dict(title="Publication and responsible disclosure",body="Read the evidence, independent reproduction and sensitive-finding requirements before submitting or publishing research. Guidance only; not a private reporting service.",url="/research/disclosure",link="Read research policy"))
     return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Elevated advisory priority for defensive research; P versus NP remains a flagship. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
 
 @app.get("/achievements")
