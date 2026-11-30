@@ -12,7 +12,7 @@ body{background:#080e16;color:#e2edf4;font:16px system-ui;margin:0}main{max-widt
 try{const response=await fetch('/api/proof-lab/progression',{cache:'no-store'});if(!response.ok)throw Error('Unavailable');const data=await response.json();ranks.textContent='';
 const note=document.createElement('p');note.textContent=data.notice;ranks.append(note);
 if(!data.researchers.length){const p=document.createElement('p');p.textContent='No public researcher proof activity yet.';ranks.append(p);}
-for(const researcher of data.researchers){const p=document.createElement('p');p.textContent=researcher.name+' · Level '+researcher.level+' · '+researcher.xp+' XP · '+researcher.checker_reported_targets+' distinct checker-reported targets · '+researcher.audited_proofs+' audited proofs';ranks.append(p);}
+for(const researcher of data.researchers){const p=document.createElement('p');const link=document.createElement('a');link.href='/proof-lab/researcher/'+encodeURIComponent(researcher.researcher_id);link.textContent=researcher.name;p.append(link);p.append(' · Level '+researcher.level+' · '+researcher.xp+' XP · '+researcher.checker_reported_targets+' distinct checker-reported targets · '+researcher.audited_proofs+' audited proofs');ranks.append(p);}
 for(const award of data.achievements){const p=document.createElement('p');p.textContent=award.name+' — '+award.required+' '+award.category.replaceAll('_',' ');awards.append(p);}
 }catch(e){ranks.textContent='Researcher progression temporarily unavailable.';}
 })();
