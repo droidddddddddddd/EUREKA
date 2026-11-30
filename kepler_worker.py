@@ -131,7 +131,16 @@ def main():
                 if providers and contexts and "result" in experiment:
                     mission,context=contexts[0]
                     bounded=json.dumps(context,ensure_ascii=True)[:12000]
-                    candidate=investigate({"mission":mission,"context_excerpt":bounded},experiment["result"],providers)
+                    from kepler_state import history
+                    with db() as c:
+                        prior=history(c,"kepler:candidate:"+mission)
+                    # Bound prior context without cutting individual mathematical fields mid-string.
+                    previous=[{"digest":r["digest"],"hypothesis":r["context"].get("research",{}).get("hypothesis","")[:1000],
+                               "test":r["context"].get("research",{}).get("test","")[:600],
+                               "limitations":r["context"].get("research",{}).get("limitations","")[:600]} for r in prior[:2]]
+                    candidate=investigate({"mission":mission,"context_excerpt":bounded[:8000],
+                        "previous_candidates":previous,
+                        "continuity_goal":"Extend or challenge earlier candidates; avoid repeating them unless independently testing a specific obligation."},experiment["result"],providers)
                     if candidate["status"]=="candidate":
                         with db() as c:
                             save(c,"kepler:candidate:"+mission,candidate)
