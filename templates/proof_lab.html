@@ -16,4 +16,12 @@ for(const researcher of data.researchers){const p=document.createElement('p');co
 for(const award of data.achievements){const p=document.createElement('p');p.textContent=award.name+' — '+award.required+' '+award.category.replaceAll('_',' ');awards.append(p);}
 }catch(e){ranks.textContent='Researcher progression temporarily unavailable.';}
 })();
+</script><section class="panel" style="margin-top:20px"><h2>Live proof activity</h2><p>Recent public submissions and recorded checker outcomes. Refreshes every 30 seconds while this page is visible.</p><div id="proof-activity" aria-live="polite">Loading activity…</div></section>
+<script>
+(()=>{const feed=document.getElementById('proof-activity');let busy=false,last='';
+async function refresh(){if(busy||document.hidden)return;busy=true;try{const response=await fetch('/api/proof-lab/activity',{cache:'no-store'});if(!response.ok)throw Error('Unavailable');const data=await response.json();const signature=JSON.stringify(data.events);if(signature===last)return;last=signature;feed.replaceChildren();if(!data.events.length){feed.textContent='No public proof activity recorded yet.';return;}
+for(const event of data.events){const p=document.createElement('p');p.textContent=new Date(event.created*1000).toLocaleString()+' · '+event.researcher+' · '+event.title+' · '+(event.kind==='proof_submitted'?'Proof submitted':'Checker reported '+event.outcome+' (awaiting audit)');if(event.kind==='checker_reported'){const link=document.createElement('a');link.href='/proof-lab/receipt/'+encodeURIComponent(event.artifact);link.textContent=' View receipt';p.append(link);}feed.append(p);}
+}catch(e){last='';feed.textContent='Proof activity temporarily unavailable.';}finally{busy=false;}}
+refresh();setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
+})();
 </script></main></body></html>
