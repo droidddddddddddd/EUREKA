@@ -9,7 +9,7 @@ class EditorialSecurity(unittest.TestCase):
     def test_operator_routes_reject_unauthorized(self):
         with patch.dict(os.environ,{"SUBMISSION_KEY":"synthetic-operator-secret"}),patch("reviewer_api.db",side_effect=AssertionError("Unauthorized request reached database")):
             client=self.app.test_client()
-            for path in ("operator/publications/m/c/authorize","operator/publications/p/withdraw","operator/publications/p/screen"):
+            for path in ("operator/publications/m/c/authorize","operator/publications/p/withdraw","operator/publications/p/screen","operator/publications/p/full-release"):
                 for headers in ({},{"Authorization":"Bearer invalid"}):
                     self.assertEqual(client.post("/api/reviewers/"+path,json={},headers=headers).status_code,403)
     def test_browser_write_guard(self):
