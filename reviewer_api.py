@@ -162,6 +162,15 @@ def candidate_manuscript_pdf(mid,cid):
     except ValueError:return jsonify(error="Draft exceeds PDF export limits"),422
     return body,200,{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=eureka-draft.pdf","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/evidence.zip")
+def candidate_evidence_zip(mid,cid):
+    from research_bundle import bundle
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:body=bundle(c,mid,cid)
+        except ValueError:return jsonify(error="Unknown, incomplete or oversized evidence snapshot"),422
+    return body,200,{"Content-Type":"application/zip","Content-Disposition":"attachment; filename=eureka-evidence.zip","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
