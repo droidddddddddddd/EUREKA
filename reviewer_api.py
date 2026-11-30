@@ -150,6 +150,18 @@ def candidate_manuscript_tex(mid,cid):
         except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
     return body,200,{"Content-Type":"text/plain; charset=utf-8","Content-Disposition":"attachment; filename=eureka-draft.tex","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/manuscript.pdf")
+def candidate_manuscript_pdf(mid,cid):
+    from scientific_manuscripts import draft
+    from manuscript_pdf import pdf
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:document=draft(c,mid,cid)
+        except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+    try:body=pdf(document)
+    except ValueError:return jsonify(error="Draft exceeds PDF export limits"),422
+    return body,200,{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=eureka-draft.pdf","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
