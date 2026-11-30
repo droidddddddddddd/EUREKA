@@ -257,6 +257,13 @@ def task_context(mid):
                     from external_proof_dependencies import pilot_graph
                     external_research["dependency_graph"]=pilot_graph()
                     external_research["dependency_scope"]="recorded_pilot_only"
+                    try:
+                        from external_diagnostic_receipt import pilot_receipt
+                        external_research["diagnostic_receipt"]=pilot_receipt()
+                        external_research["diagnostic_receipt_status"]="available"
+                    except (OSError,ValueError,KeyError,TypeError):
+                        external_research["diagnostic_receipt_status"]="unavailable"
+
                     external_research["dependency_notice"]="Accepted upstream diagnostic is not independent certification; unresolved prerequisites require verification."
             except (OSError,ValueError,KeyError,TypeError):
                 external_research={"status":"unavailable","entries":[]}
