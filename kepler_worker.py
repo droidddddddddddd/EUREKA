@@ -77,6 +77,13 @@ def main():
                 print("KEPLER collaboration acceptances="+str(len(accepted)),flush=True)
             except Exception as exc:
                 print("KEPLER collaboration check failed: "+type(exc).__name__,flush=True)
+            try:
+                from kepler_replies import respond
+                from kepler_providers import available
+                reply=respond(token,tasks,available(),call)
+                print("KEPLER reply status="+reply["status"],flush=True)
+            except Exception as exc:
+                print("KEPLER reply unavailable: "+type(exc).__name__,flush=True)
             contexts=cycle(token,fetch=call,tasks=tasks)
             from agent_api import db
             from kepler_state import save
