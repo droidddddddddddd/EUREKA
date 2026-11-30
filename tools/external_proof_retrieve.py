@@ -3,6 +3,8 @@ import argparse
 import json
 import re
 import urllib.request
+import urllib.error
+import time
 from urllib.parse import quote
 from external_proof_index import inventory
 from external_proof_integrity import inspect, MAX_BYTES
@@ -20,10 +22,20 @@ def retrieve_bytes(path):
         raise ValueError("Proof exceeds retrieval limit")
     url = BASE + revision + "/" + quote(path, safe="/")
     request = urllib.request.Request(url, headers={"User-Agent": "EUREKA-proof-integrity"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        if response.geturl() != url:
-            raise ValueError("Unexpected source redirect")
-        data = response.read(MAX_BYTES + 1)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                if response.geturl() != url:
+                    raise ValueError("Unexpected source redirect")
+                data = response.read(MAX_BYTES + 1)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 502, 503, 504) or attempt == 2:
+                raise
+            delay = exc.headers.get("Retry-After", "")
+            if delay and (not delay.isdigit() or int(delay) > 30):
+                raise
+            time.sleep(max(5 * (2 ** attempt), int(delay) if delay else 0))
     inspect(path, data)
     return data
 
