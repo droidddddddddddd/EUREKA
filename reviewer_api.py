@@ -203,6 +203,28 @@ def formal_statement_submit(mid):
         except ValueError:return jsonify(error="Invalid, stale or conflicting review"),422
         return jsonify(result),202,{"Cache-Control":"private, no-store"}
 
+@api.post("/applications/<rid>/credentials")
+def assess_credentials(rid):
+    from reviewer_credentials import schema,record
+    if not authorized(request.headers.get("Authorization")):return jsonify(error="Forbidden"),403
+    with db() as c:
+        schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        try:result=record(c,rid,request.get_json(silent=True))
+        except ValueError:return jsonify(error="Invalid assessment or unknown reviewer"),422
+        audit(c,"credential_assessment",rid,result["assessment"])
+        return jsonify(result),202,{"Cache-Control":"private, no-store"}
+
+@api.get("/applications/<rid>/credentials")
+def credential_status(rid):
+    from reviewer_credentials import status
+    with db() as c:
+        a=identity(c)
+        if not authorized(request.headers.get("Authorization")) and (not a or a["id"]!=rid):return jsonify(error="Forbidden"),403
+        try:result=status(c,rid)
+        except ValueError:return jsonify(error="Unknown reviewer"),404
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
