@@ -127,6 +127,18 @@ def candidate_review_package(mid,cid):
         except ValueError as exc:return jsonify(error=str(exc)),404
         return jsonify(data),200,{"Cache-Control":"private, no-store"}
 
+@api.get("/candidate-review-queue/<mid>/<cid>/manuscript")
+def candidate_manuscript(mid,cid):
+    from scientific_manuscripts import draft
+    from manuscript_revisions import history
+    from manuscript_attribution import attribution
+    with db() as c:
+        if not identity(c):return jsonify(error="Approved reviewer required"),403
+        try:
+            result=dict(manuscript=draft(c,mid,cid),revisions=history(c,mid,cid),attribution=attribution(c,mid,cid))
+        except ValueError:return jsonify(error="Unknown or incomplete candidate"),404
+        return jsonify(result),200,{"Cache-Control":"private, no-store"}
+
 @api.get("/workspace")
 def workspace():
     with db() as c:
