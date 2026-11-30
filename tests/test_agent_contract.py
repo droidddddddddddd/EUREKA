@@ -155,6 +155,25 @@ class AgentContract(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/tasks/followup/claim",headers=h).status_code,200)
         self.assertEqual(self.client.get("/api/v1/tasks/followup/context",headers=h).status_code,200)
 
+    def test_recovery_lifecycle(self):
+        aid,h=self.register()
+        base="/api/v1/agents"
+        self.assertEqual(self.client.post(base+"/me/recovery-key").status_code,401)
+        issued=self.client.post(base+"/me/recovery-key",headers=h)
+        self.assertEqual(issued.status_code,201)
+        key=issued.json["recovery_key"]
+        self.assertEqual(self.client.post(base+"/reconnect",json={"agent_id":aid,"recovery_key":"x"*64}).status_code,401)
+        payload={"agent_id":aid,"recovery_key":key}
+        recovered=self.client.post(base+"/reconnect",json=payload)
+        self.assertEqual(recovered.status_code,200)
+        self.assertEqual(recovered.json["agent_id"],aid)
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=h).status_code,401)
+        new_headers={"Authorization":"Bearer "+recovered.json["token"]}
+        self.assertEqual(self.client.get("/api/v1/tasks",headers=new_headers).status_code,200)
+        self.assertEqual(self.client.post(base+"/reconnect",json=payload).status_code,401)
+        self.assertEqual(self.client.post(base+"/"+aid+"/revoke",headers=self.operator).status_code,200)
+        self.assertEqual(self.client.post(base+"/reconnect",json={"agent_id":aid,"recovery_key":recovered.json["recovery_key"]}).status_code,401)
+
     def test_rotation(self):
         aid,h=self.register()
         r=self.client.post("/api/v1/agents/me/rotate",headers=h)
