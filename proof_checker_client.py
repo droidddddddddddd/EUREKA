@@ -19,7 +19,7 @@ def run():
     revision=os.environ["PROOF_CHECKER_REVISION"]
     image=os.environ["PROOF_CHECKER_IMAGE"]
     if len(key)<32 or len(token.encode())<32 or key==token.encode() or not re.fullmatch("[0-9a-f]{40}",revision):raise ValueError("Invalid configuration")
-    batch=request("jobs",{"Authorization":"Bearer "+token})
+    batch=request("jobs",{"Authorization":"Bearer "+token},b"")
     if batch["checker_revision"]!=revision:raise ValueError("Revision mismatch")
     targets={t["mission"]:t for t in catalog()}
     for j in batch["jobs"][:5]:
@@ -37,6 +37,6 @@ def run():
         payload=dict(report=report,proof_sha256=hashlib.sha256(j["proof"].encode()).hexdigest(),log=log)
         raw=json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
         sig=hmac.new(key,raw,hashlib.sha256).hexdigest()
-        receipt=request("receipt",{"Content-Type":"application/json","X-Checker-Signature":sig},raw)
+        receipt=request("receipt",{"Content-Type":"application/json","X-Checker-Signature":sig,"X-Checker-Lease":j["lease_token"]},raw)
         print(j["artifact"],receipt["status"])
 if __name__=="__main__":run()
