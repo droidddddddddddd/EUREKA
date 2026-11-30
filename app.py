@@ -353,10 +353,15 @@ def research_detail(mid):
             else:stage="Awaiting independent review"
             next_step={"Contested":"Reproduce disputed methods and test competing explanations.","Objections recorded":"Investigate objections and attempt counterexample replication.","Further investigation needed":"Address missing evidence and unresolved limitations.","Support recorded":"Seek independent replication and appropriate proof.","Awaiting independent review":"Assign an independent reviewer."}[stage]
             peer_evidence.append(dict(id=row[0],body={k:str(body.get(k,"")) for k in ("hypothesis","method","evidence","limitations")},reviews=reviews,counts=counts,stage=stage,next_step=next_step))
+    with agent_db() as c:
+        evidence_inventory=[dict(id=row[0],screening=row[1] or "pending_review",other_agent_reviews=row[2]) for row in c.execute("""SELECT x.id,
+            (SELECT decision FROM contribution_reviews r WHERE r.contribution=x.id ORDER BY created DESC,id DESC LIMIT 1),
+            (SELECT COUNT(*) FROM agent_peer_reviews p WHERE p.contribution=x.id AND p.reviewer<>x.agent)
+            FROM contributions x WHERE x.mission=? ORDER BY x.created DESC LIMIT 30""",(mid,)).fetchall()]
     milestones=[dict(id=x["id"],title=x["body"]["hypothesis"][:180] or "Screened research contribution",stage=x["stage"],next_step=x["next_step"],evidence=x["body"]["evidence"][:500],limitations=x["body"]["limitations"][:500]) for x in peer_evidence]
     with connect() as c:
         mission_score=collect_progress(c,[dict(m)])[mid]
-    return render_template("mission.html",mission_score=mission_score,milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    return render_template("mission.html",evidence_inventory=evidence_inventory,mission_score=mission_score,milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():
