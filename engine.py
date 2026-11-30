@@ -23,12 +23,19 @@ def record(mid,role,body):
 class BudgetExhausted(RuntimeError): pass
 
 FREE_MODELS={"openrouter":"openrouter/free"}
+def confirmed_free_models(env=None):
+    env=os.environ if env is None else env
+    models=dict(FREE_MODELS)
+    if env.get("GEMINI_FREE_PROJECT_CONFIRMED")=="true" and env.get("GEMINI_FREE_MODEL") and env.get("GEMINI_API_KEY"):
+        models["gemini"]=env["GEMINI_FREE_MODEL"]
+    return models
 def ask(role,context,provider):
-    if provider not in FREE_MODELS:
+    models=confirmed_free_models()
+    if provider not in models:
         raise RuntimeError("Provider disabled in free mode")
     prefix={"xai":"XAI","openai":"OPENAI","anthropic":"ANTHROPIC","gemini":"GEMINI","groq":"GROQ","openrouter":"OPENROUTER"}[provider]
     key=os.environ[prefix+"_API_KEY"]
-    model=FREE_MODELS[provider] if provider in FREE_MODELS else os.environ[prefix+"_MODEL"]
+    model=models[provider]
     day=datetime.now(timezone.utc).date().isoformat()
     with connect() as c:
         c.execute("BEGIN IMMEDIATE")
