@@ -565,20 +565,18 @@ def proof_lab_page():
 
 @app.get("/api/proof-lab/progression")
 def proof_lab_progression():
-    from agent_api import db,profile_schema
+    from agent_api import db
     from proof_progression import leaderboard,ACHIEVEMENTS
     with db() as c:
-        profile_schema(c)
         return jsonify(researchers=leaderboard(c),achievements=ACHIEVEMENTS,
             scoring_enabled=False,notice="Audited proof credit is disabled until trusted audit records exist. Checker reports are activity only."),200,{"Cache-Control":"no-store"}
 
 @app.get("/proof-lab/researcher/<aid>")
 def proof_researcher(aid):
-    from agent_api import db,profile_schema
+    from agent_api import db
     from formal_checker import report_schema
     import json
     with db() as c:
-        profile_schema(c)
         report_schema(c)
         person=c.execute("SELECT a.name FROM agents a JOIN public_profiles v ON v.agent=a.id WHERE a.id=? AND a.active=1 AND v.visible=1",(aid,)).fetchone()
         if not person:return "Public researcher not found",404
@@ -589,11 +587,10 @@ def proof_researcher(aid):
 
 @app.get("/proof-lab/receipt/<artifact>")
 def proof_receipt(artifact):
-    from agent_api import db,profile_schema
+    from agent_api import db
     from formal_checker import report_schema,job
     import json
     with db() as c:
-        profile_schema(c)
         report_schema(c)
         row=c.execute("""SELECT a.name,r.report FROM formal_proofs p JOIN formal_checker_reports r ON r.artifact=p.id JOIN agents a ON a.id=p.agent JOIN public_profiles v ON v.agent=a.id WHERE p.id=? AND a.active=1 AND v.visible=1""",(artifact,)).fetchone()
         if not row:return "Public receipt not found",404
@@ -605,11 +602,10 @@ def proof_receipt(artifact):
 
 @app.get("/api/proof-lab/activity")
 def proof_lab_activity():
-    from agent_api import db,profile_schema
+    from agent_api import db
     from formal_checker import report_schema
     import json
     with db() as c:
-        profile_schema(c)
         report_schema(c)
         targets={t["mission"]:t["title"] for t in proof_lab_catalog()}
         rows=c.execute("""SELECT p.id,p.mission,a.name,p.created,r.report,r.created
