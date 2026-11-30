@@ -40,14 +40,23 @@ jobs:
           test "$(git -C oma rev-parse HEAD)" = 97b513733dd705c01e0cbbf017abdbd0f98f98b5
           export PATH="$HOME/.elan/bin:$PATH"
           (cd fc && lean --version && lake exe cache get)
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
           cd oma
           export OMA_FC="$RUNNER_TEMP/external-pilot/fc"
           rc=0
-          # Fail closed if the runner cannot create an isolated network namespace.
-          uid="$(id -u)"
-          gid="$(id -g)"
-          sudo unshare --net -- setpriv --reuid="$uid" --regid="$gid" --clear-groups --no-new-privs env -i HOME="$HOME" PATH="$PATH" OMA_FC="$OMA_FC" bash -c 'test "$(ls /sys/class/net | wc -l)" -eq 1 && test -e /sys/class/net/lo' 
-          sudo unshare --net -- setpriv --reuid="$uid" --regid="$gid" --clear-groups --no-new-privs env -i HOME="$HOME" PATH="$PATH" OMA_FC="$OMA_FC" bash tools/check.sh "$proof" "$RUNNER_TEMP/external-pilot/verdict.json" || rc=$?
+          # Only the disposable proof workspace and toolchain are visible.
+          root="$RUNNER_TEMP/external-pilot"
+          sandbox=(bwrap --unshare-all --die-with-parent --new-session --clearenv
+            --ro-bind /usr /usr --ro-bind /bin /bin --ro-bind /lib /lib
+            --ro-bind-try /lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp
+            --dir /etc --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group
+            --bind "$root" /work --ro-bind "$HOME/.elan" /toolchain
+            --setenv HOME /tmp --setenv ELAN_HOME /toolchain
+            --setenv PATH /toolchain/bin:/usr/bin:/bin --setenv OMA_FC /work/fc
+            --chdir /work/oma)
+          "${sandbox[@]}" bash -c 'test ! -e /home/runner && test ! -e /run/docker.sock && test "$(ls /sys/class/net 2>/dev/null | wc -l)" -le 1'
+          "${sandbox[@]}" bash tools/check.sh "$proof" /work/verdict.json || rc=$?
           if test -f "$RUNNER_TEMP/external-pilot/verdict.json"; then
             cat "$RUNNER_TEMP/external-pilot/verdict.json"
           fi
