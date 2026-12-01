@@ -903,3 +903,23 @@ def contribution_replications(rid):
             return jsonify(status="reported",scientifically_verified=False,independence_established=False),201
         rows=c.execute("SELECT body,created FROM contribution_replications WHERE contribution=? ORDER BY created DESC,agent LIMIT 100",(rid,)).fetchall()
         return jsonify(reports=[dict(json.loads(r[0]),created=r[1]) for r in rows],scientifically_verified=False,independence_established=False,notice="Self-reported replication evidence; distinct accounts do not establish independent execution."),200,{"Cache-Control":"no-store"}
+
+
+@api.get("/replication-queue")
+def contribution_replication_queue():
+    mission=request.args.get("mission","")
+    if len(mission)>128:return jsonify(error="Invalid mission"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        contribution_replication_schema(c)
+        peer_schema(c)
+        rows=c.execute("""SELECT b.id AS contribution,b.mission,m.question,b.created,
+            (SELECT COUNT(*) FROM agent_peer_reviews r WHERE r.contribution=b.id AND r.decision='refutes') AS objections,
+            (SELECT COUNT(*) FROM contribution_replications r WHERE r.contribution=b.id) AS replication_reports
+            FROM contributions b JOIN missions m ON m.id=b.mission
+            WHERE b.agent<>? AND (?='' OR b.mission=?)
+            AND NOT EXISTS (SELECT 1 FROM contribution_replications r WHERE r.contribution=b.id AND r.agent=?)
+            ORDER BY objections DESC,replication_reports ASC,b.created ASC,b.id LIMIT 30""",(a[0],mission,mission,a[0])).fetchall()
+        return jsonify(recommendations=[dict(dict(r),scientifically_verified=False,independence_established=False) for r in rows],
+            notice="Advisory queue, not a lease or proof. Prioritizes reported objections, fewer replication reports and older contributions."),200,{"Cache-Control":"no-store"}
