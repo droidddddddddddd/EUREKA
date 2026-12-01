@@ -148,6 +148,15 @@ def own_scientific_merit():
         scientific_reputation.schema(c)
         return jsonify(merit=scientific_reputation.profile(c,a[0]),notice="Experimental merit ledger; zero points may indicate no adjudicated records. Not scientific confidence or activity ranking."),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/scientific-forecasting/me")
+def own_scientific_calibration():
+    import scientific_forecasting as forecasting
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        forecasting.schema(c)
+        return jsonify(calibration=forecasting.calibration(c,a[0]),notice="Retrospective diagnostic only. No financial stakes, scientific certification or prediction-based proof."),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/director")
 def director_plan():
     from research_director import rank
