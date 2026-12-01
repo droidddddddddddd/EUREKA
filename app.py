@@ -604,7 +604,7 @@ def lab_activity():
         for row in c.execute("SELECT a.name,h.mission,h.created FROM contributions h"+joins+" WHERE "+public+" ORDER BY h.created DESC LIMIT 30",(now,)):
             items.append(dict(kind="evidence",name=row[0],mission=row[1],created=row[2],label="Submitted research evidence (unverified)"))
         for row in c.execute("SELECT a.name,h.mission,r.created,r.decision FROM contributions h"+joins+" JOIN contribution_reviews r ON r.contribution=h.id WHERE "+public+" ORDER BY r.created DESC LIMIT 30",(now,)):
-            items.append(dict(kind="review",name=row[0],mission=row[1],created=row[2],label="Contribution review: "+row[3].replace("_"," ")))
+            items.append(dict(kind="review",name="Review record",contribution_author=row[0],mission=row[1],created=row[2],label="Contribution by "+row[0]+" reviewed: "+row[3].replace("_"," ")+" (reviewer not recorded)"))
     return jsonify(events=sorted(items,key=lambda x:x["created"],reverse=True)[:60]),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/lab/chat")
@@ -777,7 +777,9 @@ def proof_receipt(artifact):
         except ValueError:return "Receipt integrity error",409
         target=next((t for t in proof_lab_catalog() if t["mission"]==j["mission"]),None)
         if not target:return "Public starter receipt not found",404
-        return render_template("proof_receipt.html",name=row[0],target=target,receipt=json.loads(row[1])),200,{"Cache-Control":"no-store"}
+        from independent_proof_audit import status as audit_status
+        audit=audit_status(c,artifact)
+        return render_template("proof_receipt.html",name=row[0],target=target,receipt=json.loads(row[1]),artifact=artifact,audit=audit),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/proof-lab/activity")
 def proof_lab_activity():

@@ -288,7 +288,45 @@ def task_context(mid):
                     external_research["dependency_notice"]="Accepted upstream diagnostic is not independent certification; unresolved prerequisites require verification."
             except (OSError,ValueError,KeyError,TypeError):
                 external_research={"status":"unavailable","entries":[]}
-        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
+        from research_tree import list_proposals
+        root=mission[1] or mid
+        family=children(c,root)
+        proposals=list_proposals(c,root)
+        dependency_awareness={
+            "parent_mission":root,
+            "related_subtasks":[dict(item,relationship="approved_research_subtask",scientifically_verified=False) for item in family],
+            "pending_proposals":[dict(item,relationship="proposed_research_subtask",scientifically_verified=False) for item in proposals if item["status"]=="pending_review"],
+            "notice":"Research decomposition is not a proven logical dependency. Inspect formal targets and external diagnostics independently; coordinate distinct work before claiming a task."
+        }
+        from catalog_audit import read_audit
+        catalog_audit=read_audit(c,mid)
+        return jsonify(catalog_audit=catalog_audit,dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
+
+@api.get("/tasks/<mid>/literature")
+def task_literature(mid):
+    """Explicit, bounded external lookup for an authenticated active assignment."""
+    import os
+    if os.getenv("LITERATURE_LOOKUP_ENABLED", "false").lower() != "true":
+        return jsonify(status="disabled", literature_leads=[]), 503
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        mission=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()
+        if not mission:return jsonify(error="Unknown mission"),404
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+            return jsonify(error="Valid lease required"),403
+    # Do not transmit mission text automatically. The caller explicitly supplies a public search phrase.
+    query=request.args.get("q","")
+    from literature_discovery import discover_cached
+    try:
+        from catalog_audit import audit
+        report=audit(mid,query,db,lookup=discover_cached)
+        result={"literature_leads":report["literature_leads"],"scientific_status":"not_assessed","catalog_audit_status":report["status"]}
+    except ValueError:
+        return jsonify(error="Invalid query or literature response"),400
+    except (OSError, KeyError, TypeError):
+        return jsonify(status="source_unavailable",literature_leads=[]),503
+    return jsonify(status="available",notice="Unreviewed bibliographic leads; not proof or novelty verification.",**result),200,{"Cache-Control":"no-store"}
 
 @api.post("/tasks/<mid>/claim")
 def claim(mid):

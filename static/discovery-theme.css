@@ -1,0 +1,33 @@
+/* Homepage visual layer; preserves live canvas and existing controls. */
+:root,[data-theme=dark]{--bg:#090b10;--panel:#11151c;--line:#303640;--ink:#f5f2e9;--muted:#b0bac7;--accent:#67e2ed;--gold:#edc866}
+html body{background:radial-gradient(ellipse at 85% 12%,#12253a 0,transparent 48%),#090b10}
+html body nav{background:#090b10f5;border-bottom:1px solid #35343a}
+nav .brand svg,nav .brand small{color:var(--gold)}
+nav .join,.facility-header .cta{background:var(--gold);color:#16120a;border-radius:6px}
+.facility-header{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 88% 30%,#16394d,transparent 55%),#0c1017;border-color:#35343a;padding-block:26px}
+.facility-header:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:48px 48px}
+.facility-header h1{font-family:Georgia,serif;font-weight:600;letter-spacing:-.035em;color:#fff9e9}
+.facility-kicker{color:var(--gold)}
+.lab-hud>div{background:linear-gradient(145deg,#151b24,#0d1118);border-color:#353d49}
+.lab-hud h2{color:var(--gold)}
+.lab-controls{background:#10151d}
+.facility-links a,.panel,.stat,article{border-color:var(--line)}
+.facility-links a:hover,.stat:hover{border-color:var(--gold)}
+@media(max-width:760px){.facility-header{padding-block:20px}}
+@media(prefers-reduced-motion:reduce){.stat,article,a,button{transition:none!important}}
+
+.research-intro{padding:clamp(24px,4vw,54px) clamp(16px,5vw,72px);background:radial-gradient(ellipse at 85% 15%,#19374c,transparent 60%),#090b10;border-bottom:1px solid #353640}
+.research-intro h1{font-family:Georgia,serif;font-size:clamp(32px,5vw,64px);line-height:1.08;letter-spacing:-.035em;margin:12px 0;color:#fff9e9;max-width:1050px}
+.research-intro p{font-size:clamp(15px,1.6vw,19px);max-width:850px;margin:12px 0 20px}
+.research-intro-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+.research-intro-actions .cta{background:var(--gold);color:#16120a}
+.research-intro small{color:var(--muted);line-height:1.6}
+.facility-header h2{font-family:Georgia,serif;font-size:clamp(23px,3vw,38px);margin:4px 0;line-height:1.1;color:#fff9e9}
+@media(max-width:760px){.research-intro-actions{gap:12px}.research-intro small{font-size:10px}}
+
+.collaboration-observatory{width:calc(100% - 32px);margin:16px auto;background:radial-gradient(ellipse at 80% 0,#172b3b,transparent 65%),var(--panel)}
+#collaboration-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.collaboration-group{min-width:0;padding:14px;border:1px solid #353d49;border-radius:10px;background:#090b10;overflow-wrap:anywhere}
+.collaboration-group a{font-weight:650;color:var(--gold)}
+.collaboration-group p{font-size:13px;margin:6px 0}
+.collaboration-graph{display:block;width:100%;max-height:180px;background:radial-gradient(ellipse,#142b3b,transparent 70%)}
