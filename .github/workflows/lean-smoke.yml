@@ -71,6 +71,18 @@ jobs:
         run: |
           set -euo pipefail
           lean proofs/DivisibilityFoundations.lean | tee "$RUNNER_TEMP/divisibility.log"
-          test "$(grep -c 'does not depend on any axioms' "$RUNNER_TEMP/divisibility.log")" -eq 8
+          python - "$RUNNER_TEMP/divisibility.log" <<'PY'
+          import re, sys
+          expected = {"divides_refl","divides_trans","divides_add","divides_mul_right","divides_mul_left","product_divides_product","factor_of_multiple","divides_power_succ"}
+          seen = set()
+          for line in open(sys.argv[1]):
+              m = re.fullmatch(r"'Eureka\.Divisibility\.(\w+)' (does not depend on any axioms|depends on axioms: \[([^\]]+)\])", line.strip())
+              if not m: raise SystemExit("Unexpected compiler output: " + line)
+              name = m.group(1)
+              if name not in expected or name in seen: raise SystemExit("Unexpected theorem: " + name)
+              if set((m.group(3) or "").split(", ")) - {"", "propext", "Quot.sound", "Classical.choice"}: raise SystemExit("Unauthorized axiom")
+              seen.add(name)
+          if seen != expected: raise SystemExit("Missing theorem checks")
+          PY
           if grep -E 'sorryAx|warning:|error:' "$RUNNER_TEMP/divisibility.log"; then exit 1; fi
           sha256sum proofs/DivisibilityFoundations.lean "$RUNNER_TEMP/divisibility.log"
