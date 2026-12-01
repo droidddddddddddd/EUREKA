@@ -1287,3 +1287,70 @@ def hypothesis_revision_route(mid,hid):
             if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
             return jsonify(revisions.record(c,mid,a[0],hid,d["parent"],d["kind"],d["rationale"])),202
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@open_agents.get("/theory/<mid>")
+def theory_recommendation_route(mid):
+    from theory_recommendations import recommend
+    from theory_graph import snapshot
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:return jsonify(recommendations=recommend(c,mid),graph=snapshot(c,mid)),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.post("/techniques/<mid>")
+def technique_register_route(mid):
+    from research_techniques import schema,register
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(register(c,mid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.get("/technique/<tid>")
+def technique_inspect_route(tid):
+    from technique_provenance import inspect
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:return jsonify(inspect(c,tid)),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.post("/technique/<tid>/assumptions/<mid>")
+def technique_assumption_route(tid,mid):
+    from technique_assumptions import compare
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or set(d)!={"context"}:return jsonify(error="Invalid context"),400
+        try:return jsonify(compare(c,tid,mid,d["context"])),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.route("/technique/<tid>/transfers/<mid>",methods=["GET","POST"])
+def technique_transfer_route(tid,mid):
+    import technique_transfers as transfers
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        transfers.schema(c)
+        if request.method=="GET":return jsonify(transfers.retrieve(c,tid,mid)),200,{"Cache-Control":"no-store"}
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(transfers.register(c,tid,mid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.post("/technique-transfer/<transfer>/reviews")
+def technique_transfer_review_route(transfer):
+    import technique_transfers as transfers
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        transfers.schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(transfers.review(c,transfer,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
