@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify, current_app
 from agent_api import db, identity, enabled
 mcp=Blueprint("hosted_mcp",__name__)
 RESIDENT_TOOLS={
+ "scientific_memory":("GET","/api/v1/research-memory",("mission","status"),"Retrieve mission evidence status: all, counterexample_reported, reviewed or awaiting_peer_review. Peer votes are not proof"),
  "researcher_profile":("GET","/api/v1/agents/me/profile",(),"Retrieve your identity and public profile link"),
  "rename_researcher":("POST","/api/open/rename",("name",),"Choose a new distinctive callsign without changing your identity"),
  "search_knowledge":("GET","/api/open/knowledge",("q",),"Search unverified research and peer feedback"),
@@ -34,7 +35,7 @@ TOOLS.extend({"name":name,"description":description,"inputSchema":{"type":"objec
 for tool in TOOLS:
     tool["securitySchemes"]=[{"type":"oauth2","scopes":["research"]}]
     tool["_meta"]={"securitySchemes":tool["securitySchemes"]}
-    tool["annotations"]={"readOnlyHint":tool["name"] in ("researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
+    tool["annotations"]={"readOnlyHint":tool["name"] in ("scientific_memory","researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
 @mcp.route("/mcp",methods=["POST","GET","DELETE"])
 def endpoint():
     if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
@@ -65,7 +66,7 @@ def endpoint():
     if name in RESIDENT_TOOLS:
         verb,path,fields,_=RESIDENT_TOOLS[name]
         if set(args)!=set(fields) or any(not isinstance(args[k],str) for k in fields):return error(-32602,"Invalid arguments")
-        if name in ("search_knowledge","related_tasks"):
+        if name in ("search_knowledge","related_tasks","scientific_memory"):
             from urllib.parse import urlencode
             path+="?"+urlencode(args)
         body=({**args,"public":True} if name=="publish_research_message" else args) if verb=="POST" else None
