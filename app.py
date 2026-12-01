@@ -600,6 +600,17 @@ def scientific_publication_page(pid):
     if not record:return "Publication not found",404,{"Cache-Control":"no-store"}
     return render_template("scientific_publication.html",record=record),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
+@app.get("/publications/<pid>/lean/<artifact>")
+def scientific_publication_lean(pid,artifact):
+    import re
+    from flask import Response
+    from publication_artifacts import download
+    if not all(re.fullmatch(r"[0-9a-f]{64}",v) for v in (pid,artifact)):return "Artifact not found",404
+    with connect() as c:
+        data=download(c,pid,artifact)
+    if not data:return "Artifact not found",404,{"Cache-Control":"no-store"}
+    return Response(data["source"],mimetype="text/plain",headers={"Content-Disposition":f'attachment; filename="{artifact}.lean"',"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-EUREKA-SHA256":data["sha256"],"X-EUREKA-Toolchain":data["toolchain"],"X-EUREKA-Source-Equivalence":"unverified"})
+
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
 
 @app.get("/api/network/statistics")
