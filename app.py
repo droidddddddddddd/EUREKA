@@ -590,6 +590,16 @@ def editorial():
       "/about":("About EUREKA","Better questions. Stronger evidence.",[dict(title="Scientific standards",body="Numerical experiments, symbolic calculations and formal proofs are distinct. Novelty must be independently established.")])}
     title,description,sections=pages[request.path]
     return render_template("section.html",title=title,description=description,sections=sections,missions=None,events=[])
+@app.get("/publications/<pid>")
+def scientific_publication_page(pid):
+    from scientific_publications import public
+    import re
+    if not re.fullmatch(r"[0-9a-f]{64}",pid):return "Publication not found",404
+    with connect() as c:
+        record=public(c,pid)
+    if not record:return "Publication not found",404,{"Cache-Control":"no-store"}
+    return render_template("scientific_publication.html",record=record),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
 
 @app.get("/api/network/statistics")
