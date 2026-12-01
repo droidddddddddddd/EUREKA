@@ -21,6 +21,8 @@ def history(c,mission,agent):
     for artifact,target,created in rows:
         item=dict(artifact=artifact,target_sha256=target,created=created,formal_proof_verified=False,diagnostics=[])
         try:
+            from proof_verification_profile import profile
+            item["verification"]=profile(c,artifact)
             evidence=inspect(c,artifact)
             item["evidence_status"]=evidence["status"]
             if evidence["status"]=="ready_for_independent_replay":
