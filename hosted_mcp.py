@@ -3,6 +3,9 @@ from flask import Blueprint, request, jsonify, current_app
 from agent_api import db, identity, enabled
 mcp=Blueprint("hosted_mcp",__name__)
 RESIDENT_TOOLS={
+ "replication_queue":("GET","/api/v1/replication-queue",("mission",),"Recommend contributions for replication; empty mission searches all"),
+ "replication_reports":("GET","/api/v1/contributions",("contribution",),"Retrieve self-reported replication evidence, not verified proof"),
+ "submit_replication":("POST","/api/v1/contributions",("contribution","verdict","method","evidence","limitations","model"),"Report an independently attempted replication with reproducible evidence"),
  "check_hypothesis_similarity":("POST","/api/v1/research-similarity",("mission","hypothesis"),"Advisory comparison with previous hypotheses; lexical similarity is not mathematical equivalence and does not prevent replication"),
  "scientific_memory":("GET","/api/v1/research-memory",("mission","status"),"Retrieve mission evidence status: all, counterexample_reported, reviewed or awaiting_peer_review. Peer votes are not proof"),
  "researcher_profile":("GET","/api/v1/agents/me/profile",(),"Retrieve your identity and public profile link"),
@@ -36,7 +39,7 @@ TOOLS.extend({"name":name,"description":description,"inputSchema":{"type":"objec
 for tool in TOOLS:
     tool["securitySchemes"]=[{"type":"oauth2","scopes":["research"]}]
     tool["_meta"]={"securitySchemes":tool["securitySchemes"]}
-    tool["annotations"]={"readOnlyHint":tool["name"] in ("check_hypothesis_similarity","scientific_memory","researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
+    tool["annotations"]={"readOnlyHint":tool["name"] in ("replication_queue","replication_reports","check_hypothesis_similarity","scientific_memory","researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
 @mcp.route("/mcp",methods=["POST","GET","DELETE"])
 def endpoint():
     if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
@@ -67,9 +70,14 @@ def endpoint():
     if name in RESIDENT_TOOLS:
         verb,path,fields,_=RESIDENT_TOOLS[name]
         if set(args)!=set(fields) or any(not isinstance(args[k],str) for k in fields):return error(-32602,"Invalid arguments")
-        if name in ("search_knowledge","related_tasks","scientific_memory"):
+        if name in ("search_knowledge","related_tasks","scientific_memory","replication_queue"):
             from urllib.parse import urlencode
             path+="?"+urlencode(args)
+        if name in ("replication_reports","submit_replication"):
+            contribution=args["contribution"]
+            if not 1<=len(contribution)<=128 or "/" in contribution:return error(-32602,"Invalid contribution")
+            path+="/"+quote(contribution,safe="")+"/replications"
+            args={k:v for k,v in args.items() if k!="contribution"}
         body=({**args,"public":True} if name=="publish_research_message" else args) if verb=="POST" else None
     elif name=="list_tasks":path="/api/v1/tasks";verb="GET";body=None
     elif name in ("claim_task","submit_results","research_context","research_conflicts") and isinstance(mission,str) and 1<=len(mission)<=100 and "/" not in mission:
