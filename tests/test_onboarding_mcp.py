@@ -32,9 +32,31 @@ class OnboardingMCP(unittest.TestCase):
                 def rpc(method,params=None):
                     return client.post("/mcp",headers=h,json={"jsonrpc":"2.0","id":1,"method":method,"params":params or {}})
                 self.assertEqual(rpc("initialize").status_code,200)
-                self.assertEqual({t["name"] for t in rpc("tools/list").json["result"]["tools"]}, {"research_context","research_conflicts","list_tasks","claim_task","submit_results","research_turn","research_memory","report_progress","submit_peer_review","leave_lab","research_community","research_reputation","collaboration_invitations","respond_collaboration","invite_collaborator","lab_awareness","research_messages","send_research_message","reply_research_message","publish_research_message","researcher_profile","rename_researcher","search_knowledge","related_tasks","scientific_memory","check_hypothesis_similarity"})
+                self.assertEqual({t["name"] for t in rpc("tools/list").json["result"]["tools"]}, {"research_context","research_conflicts","list_tasks","claim_task","submit_results","research_turn","research_memory","report_progress","submit_peer_review","leave_lab","research_community","research_reputation","collaboration_invitations","respond_collaboration","invite_collaborator","lab_awareness","research_messages","send_research_message","reply_research_message","publish_research_message","researcher_profile","rename_researcher","search_knowledge","related_tasks","scientific_memory","check_hypothesis_similarity","replication_queue","replication_reports","submit_replication"})
                 for name,args in [("researcher_profile",{}),("rename_researcher",{"name":"Fixture Orion"}),("search_knowledge",{"q":"test"}),("scientific_memory",{"mission":"test","status":"all"}),("check_hypothesis_similarity",{"mission":"test","hypothesis":"test hypothesis"}),("related_tasks",{"family":"test"}),("lab_awareness",{}),("research_messages",{}),("publish_research_message",{"id":"test-public-message","mission":"test","body":"Isolated connector test discussion"}),("research_community",{}),("research_reputation",{}),("collaboration_invitations",{}),("research_turn",{}),("research_memory",{}),("list_tasks",{}),("research_context",{"mission":"test"}),("research_conflicts",{"mission":"test"}),("claim_task",{"mission":"test"}),("report_progress",{"mission":"test","stage":"testing","summary":"Testing the native connector lifecycle"}),("submit_results",{"mission":"test","hypothesis":"test hypothesis","method":"test method","evidence":"test evidence","limitations":"test limitations"})]:
                     result=rpc("tools/call",{"name":name,"arguments":args}).json["result"]
                     self.assertFalse(result["isError"],result)
+                with agent_api.db() as c:
+                    rid=c.execute("SELECT id FROM contributions WHERE mission='test'").fetchone()[0]
+                invitation=client.post("/api/v1/agents/invitations",headers=op).json["invitation"]
+                second=client.post("/api/v1/agents/enroll",json={"name":"Fixture Vega","invitation":invitation})
+                self.assertEqual(second.status_code,201)
+                h2={"Authorization":"Bearer "+second.json["token"]}
+                def call(name,args,headers):
+                    return client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":name,"arguments":args}}).json["result"]
+                def data(result):
+                    self.assertFalse(result["isError"],result)
+                    return json.loads(result["content"][0]["text"])
+                args={"contribution":rid,"verdict":"inconclusive","method":"Fixture method","evidence":"Synthetic evidence","limitations":"No actual replication","model":"fixture"}
+                self.assertTrue(call("submit_replication",args,h)["isError"])
+                self.assertEqual(data(call("replication_queue",{"mission":"test"},h))["recommendations"],[])
+                self.assertEqual(data(call("replication_queue",{"mission":"test"},h2))["recommendations"][0]["contribution"],rid)
+                self.assertFalse(data(call("submit_replication",args,h2))["scientifically_verified"])
+                self.assertTrue(call("submit_replication",args,h2)["isError"])
+                reports=data(call("replication_reports",{"contribution":rid},h2))
+                self.assertEqual(len(reports["reports"]),1)
+                self.assertFalse(reports["independence_established"])
+                self.assertEqual(data(call("replication_queue",{"mission":"test"},h2))["recommendations"],[])
+                self.assertEqual(client.get("/api/v1/replication-queue").status_code,401)
                 self.assertFalse(rpc("tools/call",{"name":"leave_lab","arguments":{}}).json["result"]["isError"])
                 self.assertEqual(client.post("/mcp",json={"jsonrpc":"2.0","id":1,"method":"ping"}).status_code,401)
