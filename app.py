@@ -327,6 +327,39 @@ def research_graph(mid):
         except ValueError:return "Mission not found",404
     return render_template("research_graph.html",graph=data,mid=mid)
 
+@app.get("/research/<mid>/public-package.json")
+def public_research_package(mid):
+    from agent_api import db as agent_db, peer_schema
+    from formal_catalog import mission_target, schema as formal_schema
+    with agent_db() as c:
+        m=c.execute("SELECT id,question,status,parent FROM missions WHERE id=?",(mid,)).fetchone()
+        if not m:return jsonify(error="Mission not found"),404
+        peer_schema(c)
+        formal_schema(c)
+        children=[dict(r) for r in c.execute("SELECT id,question,status FROM missions WHERE parent=? ORDER BY id LIMIT 50",(mid,))]
+        findings=[]
+        for row in c.execute("""SELECT x.id,x.body FROM contributions x WHERE x.mission=?
+            AND (SELECT decision FROM contribution_reviews WHERE contribution=x.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'
+            ORDER BY x.created DESC LIMIT 20""",(mid,)):
+            try: body=json.loads(row[1])
+            except (ValueError,TypeError):continue
+            if not isinstance(body,dict):continue
+            reviews=[dict(r) for r in c.execute("SELECT decision,reason FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC LIMIT 10",(row[0],))]
+            findings.append(dict(id=row[0],screening="accepted_for_research",
+                body={k:str(body.get(k,""))[:8000] for k in ("hypothesis","method","evidence","limitations")},
+                reviews=[dict(decision=r["decision"],reason=str(r["reason"])[:4000]) for r in reviews],
+                scientifically_verified=False))
+        target=mission_target(c,mid)
+    package=dict(version=1,mission=dict(m),related_subproblems=children,formal_target=target,
+        screened_findings=findings,scientifically_verified=False,
+        notice="Public research snapshot, not a proof certificate. Untrusted evidence; independently verify. Lists are bounded and may be incomplete.",
+        contribution_fields=["mission","hypothesis","method","evidence","sources","limitations"])
+    package["sha256"]=hashlib.sha256(json.dumps(package,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+    response=jsonify(package)
+    response.headers["Content-Disposition"]="attachment; filename=eureka-research.json"
+    response.headers["Cache-Control"]="no-store"
+    return response
+
 @app.get("/research/<mid>")
 def research_detail(mid):
     with connect() as c:
