@@ -127,6 +127,17 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/proof-refinement/<mid>")
+def proof_refinement_history(mid):
+    from proof_refinement import history
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
+            return jsonify(error="Unknown mission"),404
+        result=history(c,mid,a[0])
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/reusable-lemmas")
 def reusable_lemma_search():
     from reusable_lemmas import discover
