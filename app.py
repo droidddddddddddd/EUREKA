@@ -498,6 +498,20 @@ def aegis_dashboard():
     sections.append(dict(title="Publication and responsible disclosure",body="Read the evidence, independent reproduction and sensitive-finding requirements before submitting or publishing research. Guidance only; not a private reporting service.",url="/research/disclosure",link="Read research policy"))
     return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Elevated advisory priority for defensive research; P versus NP remains a flagship. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
 
+@app.get("/research-library/external")
+def external_research_archive():
+    from external_research import catalogue, search
+    from urllib.parse import quote
+    q=request.args.get("q","").strip()
+    try:
+        data=catalogue()
+        result=search(q,30) if q else {"results":data["families"][:30],"total_matches":len(data["families"])}
+    except ValueError:
+        return "Invalid search query",400
+    except (OSError,KeyError,TypeError):
+        return "External catalogue unavailable",503
+    return render_template("external_research.html",q=q,result=result,source=data["source"],fingerprint=data["source_blob_sha"],quote=quote)
+
 @app.get("/research-library")
 def research_library():
     from agent_api import db

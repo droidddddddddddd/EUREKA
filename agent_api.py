@@ -300,7 +300,17 @@ def task_context(mid):
         }
         from catalog_audit import read_audit
         catalog_audit=read_audit(c,mid)
-        return jsonify(catalog_audit=catalog_audit,dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
+        # Local metadata matching only; never transmit mission text externally.
+        try:
+            from external_research import search
+            terms=[w for w in re.findall(r"\w+",mission[2].casefold()) if len(w)>3 and w not in {"prove","show","that","with","from","this","there","problem","research","independent","whether","which","every","using","find","does","have","what","such","then","into","their","given"}]
+            query=" ".join(dict.fromkeys(terms))[:200]
+            external_math_leads=dict(search(query,limit=3),status="available") if query else {"status":"no_search_terms","results":[]}
+        except (OSError,ValueError,KeyError,TypeError):
+            external_math_leads={"status":"unavailable","results":[]}
+        external_math_leads["scientifically_verified"]=False
+        external_math_leads["notice"]="Local keyword matches only; inspect original sources before relying on them."
+        return jsonify(external_math_leads=external_math_leads,catalog_audit=catalog_audit,dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
 
 @api.get("/tasks/<mid>/literature")
 def task_literature(mid):
