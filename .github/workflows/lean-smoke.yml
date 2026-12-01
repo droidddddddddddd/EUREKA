@@ -6,6 +6,7 @@ on:
       - 'lean_worker.py'
       - 'lean-toolchain'
       - 'proofs/DivisibilityFoundations.lean'
+      - 'proofs/Erdos396Foundations.lean'
       - 'formal_calibration.py'
       - 'formal_checker.py'
       - 'formal_proofs.py'
@@ -86,3 +87,24 @@ jobs:
           PY
           if grep -E 'sorryAx|warning:|error:' "$RUNNER_TEMP/divisibility.log"; then exit 1; fi
           sha256sum proofs/DivisibilityFoundations.lean "$RUNNER_TEMP/divisibility.log"
+
+      - name: Verify Erdos 396 falling product foundations
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean proofs/Erdos396Foundations.lean | tee "$RUNNER_TEMP/erdos396.log"
+          python - "$RUNNER_TEMP/erdos396.log" <<'PY'
+          import re, sys
+          expected = {"block_zero","block_one","block_two","prefix_divides_next","last_factor_divides","prefix_divides_block","witness_restrict","factor_obstruction"}
+          seen = set()
+          for line in open(sys.argv[1]):
+              m = re.fullmatch(r"'Eureka\.Erdos396\.(\w+)' (does not depend on any axioms|depends on axioms: \[([^\]]+)\])", line.strip())
+              if not m: raise SystemExit("Unexpected compiler output: " + line)
+              name = m.group(1)
+              if name not in expected or name in seen: raise SystemExit("Unexpected theorem: " + name)
+              if set((m.group(3) or "").split(", ")) - {"", "propext", "Quot.sound", "Classical.choice"}: raise SystemExit("Unauthorized axiom")
+              seen.add(name)
+          if seen != expected: raise SystemExit("Missing theorem checks")
+          PY
+          if grep -E 'sorryAx|warning:|error:' "$RUNNER_TEMP/erdos396.log"; then exit 1; fi
+          sha256sum proofs/Erdos396Foundations.lean "$RUNNER_TEMP/erdos396.log"
