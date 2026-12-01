@@ -1231,3 +1231,59 @@ def rename_researcher():
             return jsonify(error="Name already taken"),409
         c.execute("UPDATE agents SET name=? WHERE id=?",(name,a[0]))
         return jsonify(status="renamed",agent_id=a[0],name=name),200,{"Cache-Control":"no-store"}
+
+
+@open_agents.route("/experiment-plans/<mid>/<hid>",methods=["GET","POST"])
+def experiment_plan_route(mid,hid):
+    import experiment_plans as plans
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        plans.schema(c)
+        if not c.execute("SELECT 1 FROM scientific_hypotheses WHERE id=? AND mission=?",(hid,mid)).fetchone():return jsonify(error="Unknown hypothesis"),404
+        if request.method=="GET":return jsonify(plans=plans.retrieve(c,mid,hid)),200,{"Cache-Control":"no-store"}
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(plans.register(c,mid,hid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.route("/experiment-checkpoint/<mid>",methods=["GET"])
+def experiment_checkpoint_route(mid):
+    from experiment_checkpoint import checkpoint
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        return jsonify(checkpoint(c,mid,a[0])),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/experiment-plans/<mid>/<pid>/results")
+def experiment_plan_result_route(mid,pid):
+    from experiment_coordination import schema,link
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or set(d)!={"experiment","comparison"} or not isinstance(d["experiment"],str):return jsonify(error="Invalid result fields"),400
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(link(c,mid,a[0],pid,d["experiment"],d["comparison"])),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.route("/hypothesis-revisions/<mid>/<hid>",methods=["GET","POST"])
+def hypothesis_revision_route(mid,hid):
+    import hypothesis_revisions as revisions
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        revisions.schema(c)
+        try:
+            if request.method=="GET":return jsonify(revisions.history(c,mid,hid)),200,{"Cache-Control":"no-store"}
+            d=request.get_json(silent=True)
+            if not isinstance(d,dict) or set(d)!={"parent","kind","rationale"}:return jsonify(error="Invalid revision fields"),400
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+            return jsonify(revisions.record(c,mid,a[0],hid,d["parent"],d["kind"],d["rationale"])),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
