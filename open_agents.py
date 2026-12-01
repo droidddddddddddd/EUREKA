@@ -127,6 +127,61 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.post("/proof-refinement/<mid>/revisions")
+def proof_revision_record(mid):
+    from proof_revisions import schema,record
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or set(data)!={"child","parent","rationale"}:
+        return jsonify(error="Invalid revision fields"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            result=record(c,mid,a[0],data["child"],data["parent"],data["rationale"])
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
+@open_agents.get("/proof-refinement/<mid>")
+def proof_refinement_history(mid):
+    from proof_refinement import history
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
+            return jsonify(error="Unknown mission"),404
+        result=history(c,mid,a[0])
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
+@open_agents.get("/reusable-lemmas")
+def reusable_lemma_search():
+    from reusable_lemmas import discover
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:
+            result=discover(c,request.args.get("q",""),int(request.args.get("limit","10")))
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        except (OSError,KeyError,TypeError):
+            return jsonify(error="Lemma discovery unavailable"),503
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
+@open_agents.get("/theorem-discovery")
+def theorem_discovery_search():
+    from theorem_discovery import discover
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    try:
+        result=discover(request.args.get("q",""),int(request.args.get("limit","10")))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    except (OSError,KeyError,TypeError):
+        return jsonify(error="Theorem catalogue unavailable"),503
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/external-research")
 def external_research_search():
     from external_research import search
