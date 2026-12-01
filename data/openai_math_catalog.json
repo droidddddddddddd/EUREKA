@@ -3417,7 +3417,8 @@
       "family": "337",
       "title": "Sharp Cartan–Hadamard isoperimetry and rigidity",
       "manuscripts": [
-        "preprints/Generalized-Cartan-Hadamard-isoperimetry-and-Euclidean-equality-rigidity-September-23-2026/paper.pdf"
+        "preprints/Generalized-Cartan-Hadamard-isoperimetry-and-Euclidean-equality-rigidity-September-23-2026/paper.pdf",
+        "preprints/Sharp-integral-fillings-in-CAT(0)-spaces-September-23-2026/paper.pdf"
       ],
       "lean": [
         "lean/docs/337.md"
