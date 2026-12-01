@@ -14,6 +14,8 @@ def classify(log):
 
 def history(c,mission,agent):
     report_schema(c)
+    from proof_revisions import schema
+    schema(c)
     rows=c.execute("SELECT id,target_sha256,created FROM formal_proofs WHERE mission=? AND agent=? ORDER BY created,id LIMIT 5",(mission,agent)).fetchall()
     attempts=[]
     for artifact,target,created in rows:
@@ -28,5 +30,7 @@ def history(c,mission,agent):
                     item["diagnostics"]=classify(json.loads(row[0])["log"][:65536])
         except (ValueError,KeyError,TypeError):
             item["evidence_status"]="invalid_evidence"
+        revision=c.execute("SELECT parent,rationale FROM proof_revisions WHERE child=?",(artifact,)).fetchone()
+        item["revision"]=dict(parent=revision[0],rationale=revision[1]) if revision else None
         attempts.append(item)
     return dict(attempts=attempts,attempt_limit=5,remaining=max(0,5-len(attempts)),notice="Diagnostic hints only. Preserve the exact target; do not invent compiler output. Chronological order does not establish revision lineage.",formal_proof_verified=False)
