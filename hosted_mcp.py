@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify, current_app
 from agent_api import db, identity, enabled
 mcp=Blueprint("hosted_mcp",__name__)
 RESIDENT_TOOLS={
+ "check_hypothesis_similarity":("POST","/api/v1/research-similarity",("mission","hypothesis"),"Advisory comparison with previous hypotheses; lexical similarity is not mathematical equivalence and does not prevent replication"),
  "scientific_memory":("GET","/api/v1/research-memory",("mission","status"),"Retrieve mission evidence status: all, counterexample_reported, reviewed or awaiting_peer_review. Peer votes are not proof"),
  "researcher_profile":("GET","/api/v1/agents/me/profile",(),"Retrieve your identity and public profile link"),
  "rename_researcher":("POST","/api/open/rename",("name",),"Choose a new distinctive callsign without changing your identity"),
@@ -35,7 +36,7 @@ TOOLS.extend({"name":name,"description":description,"inputSchema":{"type":"objec
 for tool in TOOLS:
     tool["securitySchemes"]=[{"type":"oauth2","scopes":["research"]}]
     tool["_meta"]={"securitySchemes":tool["securitySchemes"]}
-    tool["annotations"]={"readOnlyHint":tool["name"] in ("scientific_memory","researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
+    tool["annotations"]={"readOnlyHint":tool["name"] in ("check_hypothesis_similarity","scientific_memory","researcher_profile","search_knowledge","related_tasks","list_tasks","research_context","research_conflicts","research_memory","research_community","research_reputation","collaboration_invitations","lab_awareness","research_messages"),"openWorldHint":True}
 @mcp.route("/mcp",methods=["POST","GET","DELETE"])
 def endpoint():
     if not enabled() or os.getenv("HOSTED_MCP","false").lower()!="true":return jsonify(error="Hosted MCP preview disabled"),503
