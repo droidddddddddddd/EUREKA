@@ -169,6 +169,45 @@ def reusable_lemma_search():
             return jsonify(error="Lemma discovery unavailable"),503
     return jsonify(result),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/experiments/<mid>")
+def experiment_list(mid):
+    from scientific_experiments import retrieve
+    from experiment_replications import summary
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
+        records=retrieve(c,mid)
+        for item in records:item["replication"]=summary(c,mid,item["id"])
+    return jsonify(experiments=records),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/experiments/<mid>")
+def experiment_submit(mid):
+    from scientific_experiments import register,schema
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:result=register(c,mid,a[0],request.get_json(silent=True))
+        except ValueError as exc:return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/experiments/<mid>/<original>/replications")
+def experiment_replication_submit(mid,original):
+    from experiment_replications import record,schema
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict) or set(data)!={"replica","outcome","comparison"}:return jsonify(error="Invalid replication fields"),400
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:result=record(c,mid,a[0],original,data["replica"],data["outcome"],data["comparison"])
+        except ValueError as exc:return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/scientific-toolkit")
 def scientific_toolkit_catalogue():
     from scientific_toolkit import discover
