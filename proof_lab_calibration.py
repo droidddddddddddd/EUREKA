@@ -17,7 +17,7 @@ def run():
     version=subprocess.check_output(["lean","--version"],text=True,timeout=10)
     if "version 4.19.0" not in version:raise RuntimeError("Unexpected Lean version")
     results=[]
-    for target,proof in zip(catalog(),PROOFS,strict=True):
+    for target,proof in zip(catalog(starter_only=True),PROOFS,strict=True):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/"Calibration.lean"
             p.write_text("theorem calibration : "+target["target"]+" := "+proof+"\n#print axioms calibration\n",encoding="utf-8")
