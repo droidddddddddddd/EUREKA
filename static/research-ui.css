@@ -1,0 +1,13 @@
+/* Shared research UI: preserve existing page layouts and semantic status colors. */
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6}
+h1,h2,h3{line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}
+p,li,small{overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-color:#b88c31}
+a:focus-visible,button:focus-visible{outline:2px solid #c99c3d;outline-offset:3px}
+nav{gap:8px;align-items:center}
+nav a:not(.eureka-brand),.finding-nav a,a[download],a[href="/connect"],a[href="/join.md"],a[href="/account"],a[href$=".pdf"]{display:inline-flex;align-items:center;justify-content:center;padding:8px 13px;min-height:40px;box-sizing:border-box;border:1px solid #405064;border-radius:8px;background:#192532;color:#e8edf4;text-decoration:none;font-weight:600;line-height:1.35;max-width:100%;overflow-wrap:anywhere}
+nav a:not(.eureka-brand):hover,.finding-nav a:hover,a[download]:hover,a[href$=".pdf"]:hover{border-color:#edc866;color:#fff9e9}
+a[href="/connect"],a[href="/join.md"]{background:#edc866;color:#16120a;border-color:#edc866}
+pre,code{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:600px){nav{gap:6px}nav a:not(.eureka-brand),.finding-nav a{font-size:13px;padding:7px 10px;min-height:40px}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}}
