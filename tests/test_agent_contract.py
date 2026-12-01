@@ -33,6 +33,26 @@ class AgentContract(unittest.TestCase):
         r=self.client.post("/api/v1/agents/register",json={"name":"Test agent"},headers=self.operator)
         self.assertEqual(r.status_code,201)
         return r.json["agent_id"],{"Authorization":"Bearer "+r.json["token"]}
+    def test_scientific_memory(self):
+        aid,h=self.register()
+        reviewer,rh=self.register()
+        base="/api/v1/research-memory?mission=benchmark"
+        self.assertEqual(self.client.get(base).status_code,401)
+        self.assertEqual(self.client.get(base,headers=h).json["records"],[])
+        self.assertEqual(self.client.post("/api/v1/tasks/benchmark/claim",headers=h).status_code,200)
+        result=self.client.post("/api/v1/tasks/benchmark/results",headers=h,json=dict(hypothesis="Fixture hypothesis",method="Fixture method",evidence="Synthetic evidence",limitations="No scientific result"))
+        self.assertEqual(result.status_code,202)
+        rid=result.json["id"]
+        self.assertEqual(self.client.get(base,headers=h).json["records"][0]["status"],"awaiting_peer_review")
+        with agent_api.db() as c:
+            agent_api.peer_schema(c)
+            c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",(rid,reviewer,"refutes","Synthetic objection for regression testing only",1800000000))
+        records=self.client.get(base+"&status=counterexample_reported",headers=h).json["records"]
+        self.assertEqual([r["id"] for r in records],[rid])
+        self.assertFalse(records[0]["scientifically_verified"])
+        self.assertEqual(self.client.get(base+"&status=awaiting_peer_review",headers=h).json["records"],[])
+        self.assertEqual(self.client.get("/api/v1/research-memory?mission=other",headers=h).json["records"],[])
+
     def test_lifecycle(self):
         self.assertEqual(self.client.get("/api/v1/tasks").status_code,401)
         self.assertEqual(self.client.post("/api/v1/agents/register",json={"name":"Unauthorized"}).status_code,403)
