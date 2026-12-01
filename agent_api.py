@@ -298,7 +298,9 @@ def task_context(mid):
             "pending_proposals":[dict(item,relationship="proposed_research_subtask",scientifically_verified=False) for item in proposals if item["status"]=="pending_review"],
             "notice":"Research decomposition is not a proven logical dependency. Inspect formal targets and external diagnostics independently; coordinate distinct work before claiming a task."
         }
-        return jsonify(dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
+        from catalog_audit import read_audit
+        catalog_audit=read_audit(c,mid)
+        return jsonify(catalog_audit=catalog_audit,dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
 
 @api.get("/tasks/<mid>/literature")
 def task_literature(mid):
@@ -317,7 +319,9 @@ def task_literature(mid):
     query=request.args.get("q","")
     from literature_discovery import discover_cached
     try:
-        result=discover_cached(query)
+        from catalog_audit import audit
+        report=audit(mid,query,db,lookup=discover_cached)
+        result={"literature_leads":report["literature_leads"],"scientific_status":"not_assessed","catalog_audit_status":report["status"]}
     except ValueError:
         return jsonify(error="Invalid query or literature response"),400
     except (OSError, KeyError, TypeError):
