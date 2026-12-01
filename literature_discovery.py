@@ -28,32 +28,36 @@ def discover(question, limit=5, opener=urlopen):
     return {"literature_leads": leads, "scientific_status": "not_assessed"}
 
 
-# Bounded process-local cache shared by requests handled by this worker.
-from collections import OrderedDict
-from copy import deepcopy
-from threading import Lock
-from time import monotonic
+# Durable cache shared by all database-connected workers.
+import hashlib
+from time import time
 
-_cache = OrderedDict()
-_cache_lock = Lock()
-CACHE_TTL = 3600
-CACHE_CAPACITY = 128
+CACHE_TTL = 86400
+CACHE_CAPACITY = 1000
 
-def discover_cached(question, limit=5, fetch=discover, clock=monotonic):
+def discover_cached(question, limit=5, fetch=discover, clock=time, connector=None):
     if not isinstance(question, str) or not 10 <= len(question.strip()) <= 500:
         raise ValueError("Question must contain 10–500 characters")
-    key = (question.strip(), max(1, min(10, int(limit))))
-    with _cache_lock:
-        now = clock()
-        entry = _cache.get(key)
-        if entry and entry[0] > now:
-            _cache.move_to_end(key)
-            return deepcopy(entry[1])
-        _cache.pop(key, None)
-    result = fetch(*key)
-    with _cache_lock:
-        _cache[key] = (clock() + CACHE_TTL, deepcopy(result))
-        _cache.move_to_end(key)
-        while len(_cache) > CACHE_CAPACITY:
-            _cache.popitem(last=False)
+    if connector is None:
+        from engine import connect
+        connector = connect
+    query = question.strip()
+    limit = max(1, min(10, int(limit)))
+    key = hashlib.sha256(json.dumps(["crossref-v1", query, limit]).encode()).hexdigest()
+    with connector() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS literature_cache_v1(cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched INTEGER NOT NULL, expires INTEGER NOT NULL)")
+        row = c.execute("SELECT payload FROM literature_cache_v1 WHERE cache_key=? AND expires>?", (key,int(clock()))).fetchone()
+        if row:
+            return json.loads(row[0])
+    # No database transaction is held during the external request.
+    result = fetch(query, limit)
+    payload = json.dumps(result, ensure_ascii=True)
+    if len(payload) > 65536:
+        raise ValueError("Cache payload too large")
+    now = int(clock())
+    with connector() as c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM literature_cache_v1 WHERE expires<=?", (now,))
+        c.execute("INSERT INTO literature_cache_v1 VALUES(?,?,?,?) ON CONFLICT(cache_key) DO UPDATE SET payload=EXCLUDED.payload,fetched=EXCLUDED.fetched,expires=EXCLUDED.expires", (key,payload,now,now+CACHE_TTL))
+        c.execute("DELETE FROM literature_cache_v1 WHERE cache_key IN (SELECT cache_key FROM literature_cache_v1 ORDER BY fetched DESC,cache_key LIMIT 1000000 OFFSET ?)", (CACHE_CAPACITY,))
     return result
