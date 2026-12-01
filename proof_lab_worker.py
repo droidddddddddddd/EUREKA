@@ -29,6 +29,15 @@ ALLOWED={
  "Eq.trans",
  "by\n  intro a b\n  induction b with\n  | zero => exact (Nat.zero_mul a).symm\n  | succ b ih =>\n    rw [Nat.mul_succ, Nat.succ_mul, ih]",
 }
+# Narrow additional expressions for the expanded catalog. These are candidates,
+# not pre-certified results; the isolated compiler still checks the exact target.
+ALLOWED.update({
+ "by intro a b c h k; exact Nat.dvd_trans h k",
+ "by intro a b c h k; exact Nat.dvd_add h k",
+ "by intro a; exact Nat.dvd_zero a",
+ "by intro a; exact Nat.one_dvd a",
+ "by intro a b h; exact Nat.dvd_add h h",
+})
 # Exact reviewed legacy source bytes from the November 29 audit.
 LEGACY_EXPRESSIONS={
     ("proof-lab-v1-eq-trans", "theorem eureka_target : ∀ a b c : Nat, a = b → b = c → a = c :=\n  fun _ _ _ hab hbc => Eq.trans hab hbc\n\n#print axioms eureka_target\n"): "fun _ _ _ hab hbc => Eq.trans hab hbc",
