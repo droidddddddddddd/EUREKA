@@ -127,6 +127,19 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/reusable-lemmas")
+def reusable_lemma_search():
+    from reusable_lemmas import discover
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:
+            result=discover(c,request.args.get("q",""),int(request.args.get("limit","10")))
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        except (OSError,KeyError,TypeError):
+            return jsonify(error="Lemma discovery unavailable"),503
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/theorem-discovery")
 def theorem_discovery_search():
     from theorem_discovery import discover
