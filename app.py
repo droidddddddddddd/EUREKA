@@ -137,6 +137,10 @@ def library():
         for row in rows:row["progress"]=scores[row["id"]]
     if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
+@app.get("/research/graph")
+def scientific_graph_page():
+    return render_template("scientific_graph.html")
+
 @app.get("/research/proposals")
 def public_research_proposals():
     from open_agents import proposal_review_schema
