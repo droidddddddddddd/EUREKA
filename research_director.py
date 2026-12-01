@@ -28,7 +28,12 @@ def rank(c,now):
             disputed_contributions=objections,
             objective="Independent replication and assumption audit" if objections else "Bounded investigation of a precise research question",
             assignment_created=False))
-    return dict(plans=sorted(plans,key=lambda p:(-p["score"],str(p["mission"])))[:20],
+    from scientific_allocation import recommend
+    # Unit costs here are abstract recommendation slots, not measured compute.
+    candidates=[dict(id=str(p["mission"]),kind="replication" if p["disputed_contributions"] else "exploration",units=1,eligible=True,leased=False,requires_payment=False,operator_priority=1 if is_aegis(p["question"]) else 0) for p in plans if p["active_leases"]==0]
+    advisory=recommend(candidates,5,5)
+    return dict(allocation_preview=advisory,allocation_unit="advisory mission slot",
+        plans=sorted(plans,key=lambda p:(-p["score"],str(p["mission"])))[:20],
         notice="Heuristic scheduling suggestions, not scientific significance or solution probabilities.",
         paid_inference=False,automatic_assignment=False)
 

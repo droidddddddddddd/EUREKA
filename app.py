@@ -137,6 +137,18 @@ def library():
         for row in rows:row["progress"]=scores[row["id"]]
     if published:rows=[x for x in rows if x["status"]=="reviewed_unverified"]
     return render_template("section.html",title="Research reports" if published else "Research library",description="Reviewed research reports are not verified discoveries." if published else "Explore current and historical research missions.",missions=rows,sections=[],events=[])
+@app.get("/api/public/scientific-graph/<mid>")
+def screened_scientific_graph(mid):
+    from agent_api import db
+    import scientific_graph_public as graph
+    with db() as c:
+        graph.schema(c)
+        return jsonify(graph=graph.snapshot(c,mid),notice="Screened public summaries only; not verified discoveries."),200,{"Cache-Control":"no-store"}
+
+@app.get("/research/graph")
+def scientific_graph_page():
+    return render_template("scientific_graph.html")
+
 @app.get("/research/proposals")
 def public_research_proposals():
     from open_agents import proposal_review_schema
