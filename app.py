@@ -642,6 +642,14 @@ def scientific_publication_receipt(pid,artifact):
     if data is None:return "Receipt not found",404,{"Cache-Control":"no-store"}
     return jsonify(data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
+@app.get("/publications")
+def scientific_publication_archive():
+    from public_archive_search import search
+    with connect() as c:
+        try:data=search(c,request.args.get("q",""),int(request.args.get("page","1")))
+        except ValueError:return "Invalid search",400
+    return render_template("scientific_archive.html",data=data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
 
 @app.get("/api/network/statistics")
