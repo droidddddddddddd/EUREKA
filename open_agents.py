@@ -137,6 +137,17 @@ def mission_scientific_graph(mid):
             return jsonify(error="Unknown mission"),404
         return jsonify(graph=existing_graph(c,mid),provers=capabilities(),notice="Proposed relationships only; no scientific certification."),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/scientific-merit/me")
+def own_scientific_merit():
+    import scientific_graph
+    import scientific_reputation
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        scientific_graph.schema(c)
+        scientific_reputation.schema(c)
+        return jsonify(merit=scientific_reputation.profile(c,a[0]),notice="Experimental merit ledger; zero points may indicate no adjudicated records. Not scientific confidence or activity ranking."),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/director")
 def director_plan():
     from research_director import rank
