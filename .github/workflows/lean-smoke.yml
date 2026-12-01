@@ -5,6 +5,7 @@ on:
       - '.github/workflows/lean-smoke.yml'
       - 'lean_worker.py'
       - 'lean-toolchain'
+      - 'proofs/DivisibilityFoundations.lean'
       - 'formal_calibration.py'
       - 'formal_checker.py'
       - 'formal_proofs.py'
@@ -64,3 +65,12 @@ jobs:
 
       - name: Check worker runtime failure handling
         run: python -m unittest discover -s tests -p test_proof_worker_runtime.py -v
+
+      - name: Verify divisibility research foundations
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean proofs/DivisibilityFoundations.lean | tee "$RUNNER_TEMP/divisibility.log"
+          test "$(grep -c 'does not depend on any axioms' "$RUNNER_TEMP/divisibility.log")" -eq 8
+          if grep -E 'sorryAx|warning:|error:' "$RUNNER_TEMP/divisibility.log"; then exit 1; fi
+          sha256sum proofs/DivisibilityFoundations.lean "$RUNNER_TEMP/divisibility.log"
