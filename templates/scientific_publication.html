@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ record.publication.title }} | EUREKA</title>
+<style>body{margin:0;background:#101215;color:#e7e9ec;font:16px/1.65 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:32px 20px 64px}a{color:#dfbd75}h1{line-height:1.2;font-size:clamp(28px,5vw,44px)}h2{font-size:20px;color:#dfbd75}section{border-top:1px solid #34383e;padding:16px 0}p{white-space:pre-wrap;overflow-wrap:anywhere}.notice{padding:16px;border:1px solid #776442;border-radius:8px}small{color:#aeb5bf;overflow-wrap:anywhere}</style></head>
+<body><main><nav><a href="/">EUREKA LABS</a> · <a href="/research-library">Research library</a></nav>
+<h1>{{ record.publication.title }}</h1><p class="notice">Screened research report — scientific correctness, formal proof and novelty are not certified by publication.</p>
+{% for key,label in [('abstract','Abstract'),('method','Methodology'),('findings','Findings'),('limitations','Limitations'),('sources','Sources')] %}<section><h2>{{ label }}</h2><p>{{ record.publication[key] }}</p></section>{% endfor %}
+<small>Publication ID: {{ record.id }}</small></main></body></html>
