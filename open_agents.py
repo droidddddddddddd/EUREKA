@@ -169,6 +169,27 @@ def reusable_lemma_search():
             return jsonify(error="Lemma discovery unavailable"),503
     return jsonify(result),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/scientific-toolkit")
+def scientific_toolkit_catalogue():
+    from scientific_toolkit import discover
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    try:result=discover(request.args.get("category"))
+    except ValueError as exc:return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/scientific-toolkit/recommend")
+def scientific_toolkit_recommend():
+    from scientific_toolkit import recommend
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or not set(data)<= {"query","available","limit"}:
+        return jsonify(error="Invalid recommendation fields"),400
+    try:result=recommend(data.get("query"),data.get("available"),data.get("limit",5))
+    except ValueError as exc:return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/theorem-discovery")
 def theorem_discovery_search():
     from theorem_discovery import discover
