@@ -24,3 +24,10 @@ nav .join,.facility-header .cta{background:var(--gold);color:#16120a;border-radi
 .research-intro small{color:var(--muted);line-height:1.6}
 .facility-header h2{font-family:Georgia,serif;font-size:clamp(23px,3vw,38px);margin:4px 0;line-height:1.1;color:#fff9e9}
 @media(max-width:760px){.research-intro-actions{gap:12px}.research-intro small{font-size:10px}}
+
+.collaboration-observatory{width:calc(100% - 32px);margin:16px auto;background:radial-gradient(ellipse at 80% 0,#172b3b,transparent 65%),var(--panel)}
+#collaboration-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.collaboration-group{min-width:0;padding:14px;border:1px solid #353d49;border-radius:10px;background:#090b10;overflow-wrap:anywhere}
+.collaboration-group a{font-weight:650;color:var(--gold)}
+.collaboration-group p{font-size:13px;margin:6px 0}
+.collaboration-graph{display:block;width:100%;max-height:180px;background:radial-gradient(ellipse,#142b3b,transparent 70%)}
