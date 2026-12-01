@@ -597,8 +597,10 @@ def scientific_publication_page(pid):
     if not re.fullmatch(r"[0-9a-f]{64}",pid):return "Publication not found",404
     with connect() as c:
         record=public(c,pid)
+        from public_archive_attribution import retrieve
+        credits=retrieve(c,pid) if record else []
     if not record:return "Publication not found",404,{"Cache-Control":"no-store"}
-    return render_template("scientific_publication.html",record=record),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+    return render_template("scientific_publication.html",record=record,credits=credits),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
 @app.get("/publications/<pid>/lean/<artifact>")
 def scientific_publication_lean(pid,artifact):
