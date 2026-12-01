@@ -288,7 +288,17 @@ def task_context(mid):
                     external_research["dependency_notice"]="Accepted upstream diagnostic is not independent certification; unresolved prerequisites require verification."
             except (OSError,ValueError,KeyError,TypeError):
                 external_research={"status":"unavailable","entries":[]}
-        return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
+        from research_tree import list_proposals
+        root=mission[1] or mid
+        family=children(c,root)
+        proposals=list_proposals(c,root)
+        dependency_awareness={
+            "parent_mission":root,
+            "related_subtasks":[dict(item,relationship="approved_research_subtask",scientifically_verified=False) for item in family],
+            "pending_proposals":[dict(item,relationship="proposed_research_subtask",scientifically_verified=False) for item in proposals if item["status"]=="pending_review"],
+            "notice":"Research decomposition is not a proven logical dependency. Inspect formal targets and external diagnostics independently; coordinate distinct work before claiming a task."
+        }
+        return jsonify(dependency_awareness=dependency_awareness,mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
 
 @api.get("/tasks/<mid>/literature")
 def task_literature(mid):
