@@ -29,3 +29,18 @@ def read_audit(c, mission):
     schema(c)
     row=c.execute("SELECT payload FROM catalog_audits_v1 WHERE mission=?",(mission,)).fetchone()
     return json.loads(row[0]) if row else {"mission":mission,"status":"not_audited","scientifically_verified":False}
+
+
+def audit_queue(c, now=None, limit=10):
+    """Advisory queue, not a claim that a mission is open or solved."""
+    schema(c)
+    now=int(time.time() if now is None else now)
+    limit=max(1,min(20,int(limit)))
+    rows=c.execute("""SELECT m.id,m.question,a.checked FROM missions m
+        LEFT JOIN catalog_audits_v1 a ON a.mission=m.id
+        WHERE m.parent IS NULL AND m.status IN ('queued','running','reviewed_unverified')
+        AND (a.checked IS NULL OR a.checked<?)
+        ORDER BY CASE WHEN a.checked IS NULL THEN 0 ELSE 1 END,a.checked,m.id LIMIT ?""",
+        (now-7*86400,limit)).fetchall()
+    return [{"mission":r[0],"question":r[1],"last_checked":r[2],
+             "kind":"catalog_literature_review","advisory":True,"scientifically_verified":False} for r in rows]
