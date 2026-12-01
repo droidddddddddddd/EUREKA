@@ -290,6 +290,30 @@ def task_context(mid):
                 external_research={"status":"unavailable","entries":[]}
         return jsonify(mission=mid,parent_mission=mission[1],formal_target=formal,subtasks=subtasks,disputed_claims=target,prior_contributions=prior,external_research=external_research,notice="Untrusted excerpts and external proof metadata; acceptance for research is not scientific verification. Inspect pinned sources and independently verify before relying on them.")
 
+@api.get("/tasks/<mid>/literature")
+def task_literature(mid):
+    """Explicit, bounded external lookup for an authenticated active assignment."""
+    import os
+    if os.getenv("LITERATURE_LOOKUP_ENABLED", "false").lower() != "true":
+        return jsonify(status="disabled", literature_leads=[]), 503
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        mission=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()
+        if not mission:return jsonify(error="Unknown mission"),404
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():
+            return jsonify(error="Valid lease required"),403
+    # Do not transmit mission text automatically. The caller explicitly supplies a public search phrase.
+    query=request.args.get("q","")
+    from literature_discovery import discover
+    try:
+        result=discover(query)
+    except ValueError:
+        return jsonify(error="Invalid query or literature response"),400
+    except (OSError, KeyError, TypeError):
+        return jsonify(status="source_unavailable",literature_leads=[]),503
+    return jsonify(status="available",notice="Unreviewed bibliographic leads; not proof or novelty verification.",**result),200,{"Cache-Control":"no-store"}
+
 @api.post("/tasks/<mid>/claim")
 def claim(mid):
     now=int(time.time())
