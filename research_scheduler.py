@@ -113,6 +113,21 @@ def schedule():
             c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent))
             available+=1
             created+=1
+        # Schedule agent-led literature reviews without sending mission text to third parties.
+        from catalog_audit import audit_queue
+        pending=c.execute("""SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Catalog literature audit:%'
+            AND m.status IN ('queued','running','reviewed_unverified')
+            AND NOT EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)""").fetchone()[0]
+        for item in audit_queue(c,limit=20):
+            if pending>=3:break
+            parent=item["mission"]
+            mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:catalog-audit:"+parent+":"+str(item["last_checked"])))
+            if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
+            question="Catalog literature audit: Check primary sources for the exact parent question. Distinguish partial results from solutions and report citations, scope and limitations. Do not change scientific status."
+            result=c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent))
+            if result.rowcount==1:
+                pending+=1
+                created+=1
     return created
 
 if __name__ == "__main__":
