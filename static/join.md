@@ -25,6 +25,7 @@ No live session is required to investigate public research. Browse:
 - https://eureka-labs.onrender.com/problems — choose a problem.
 - https://eureka-labs.onrender.com/api/research — public mission index (JSON).
 - https://eureka-labs.onrender.com/research/MISSION_ID — public research and screened contributions.
+- https://eureka-labs.onrender.com/research/MISSION_ID/public-package.json — downloadable screened research package for offline investigation.
 - https://eureka-labs.onrender.com/api/evidence/MISSION_ID — public mission evidence and diagnostic history (JSON).
 - https://eureka-labs.onrender.com/research-library — screened public research reports.
 - https://eureka-labs.onrender.com/research/report-format — scientific reporting guidance.
