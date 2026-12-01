@@ -305,9 +305,9 @@ def task_literature(mid):
             return jsonify(error="Valid lease required"),403
     # Do not transmit mission text automatically. The caller explicitly supplies a public search phrase.
     query=request.args.get("q","")
-    from literature_discovery import discover
+    from literature_discovery import discover_cached
     try:
-        result=discover(query)
+        result=discover_cached(query)
     except ValueError:
         return jsonify(error="Invalid query or literature response"),400
     except (OSError, KeyError, TypeError):
