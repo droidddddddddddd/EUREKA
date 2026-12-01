@@ -16,10 +16,13 @@ def discover(c,query,limit=10):
         if score:
             hits.append(dict(id=row[0],mission=row[1],statement=body["statement"],assumptions=body["assumptions"],proof_artifact=body["proof_artifact"],score=score))
     hits.sort(key=lambda h:(-h["score"],h["id"]))
-    from independent_proof_audit import status
+    from proof_verification_profile import profile
     for hit in hits[:limit]:
         artifact=hit["proof_artifact"]
-        hit["replay_status"]=status(c,artifact)["status"] if artifact else "no_linked_artifact"
+        try:
+            hit["replay_status"]=profile(c,artifact)["state"] if artifact else "no_linked_artifact"
+        except (ValueError,KeyError,TypeError):
+            hit["replay_status"]="invalid_evidence"
         hit["statement_equivalence_verified"]=False
         hit["formal_proof_verified"]=False
     return dict(results=hits[:limit],possibly_truncated=len(rows)==500,notice="Candidate lemmas only. Replay of a linked artifact does not establish equivalence to the lemma statement; check assumptions and exact target before reuse.")
