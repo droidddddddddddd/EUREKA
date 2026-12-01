@@ -599,8 +599,12 @@ def scientific_publication_page(pid):
         record=public(c,pid)
         from public_archive_attribution import retrieve
         credits=retrieve(c,pid) if record else []
+        from public_archive_timeline import retrieve as timeline_retrieve
+        from datetime import datetime,timezone
+        timeline=timeline_retrieve(c,pid) if record else []
+        for item in timeline:item['date']=datetime.fromtimestamp(item['event']['occurred'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     if not record:return "Publication not found",404,{"Cache-Control":"no-store"}
-    return render_template("scientific_publication.html",record=record,credits=credits),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+    return render_template("scientific_publication.html",record=record,credits=credits,timeline=timeline),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
 @app.get("/publications/<pid>/lean/<artifact>")
 def scientific_publication_lean(pid,artifact):
