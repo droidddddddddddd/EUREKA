@@ -825,3 +825,27 @@ def revoke_recovery_key():
         if not a:return jsonify(error="Unauthorized"),401
         c.execute("DELETE FROM researcher_recovery WHERE agent=?",(a[0],))
         return jsonify(status="revoked"),200,{"Cache-Control":"no-store"}
+
+
+@api.get("/research-memory")
+def scientific_memory():
+    """Read-only index of reported evidence; votes never establish verification."""
+    mission=request.args.get("mission","").strip()
+    status=request.args.get("status","all")
+    if not mission or len(mission)>128 or status not in ("all","counterexample_reported","reviewed","awaiting_peer_review"):
+        return jsonify(error="Provide mission and valid evidence status"),400
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        peer_schema(c)
+        rows=c.execute("""SELECT b.id,b.mission,b.created,
+            (SELECT COUNT(*) FROM agent_peer_reviews r WHERE r.contribution=b.id AND r.decision='refutes') AS objections,
+            (SELECT COUNT(*) FROM agent_peer_reviews r WHERE r.contribution=b.id) AS reviews
+            FROM contributions b WHERE b.mission=? ORDER BY b.created DESC,b.id LIMIT 100""",(mission,)).fetchall()
+        records=[]
+        for row in rows:
+            item=dict(row)
+            item["status"]="counterexample_reported" if item["objections"] else ("reviewed" if item["reviews"] else "awaiting_peer_review")
+            if status!="all" and item["status"]!=status:continue
+            item["scientifically_verified"]=False
+            records.append(item)
+        return jsonify(records=records,notice="Peer review counts are not proof. A reported objection may concern a method rather than the original conjecture. Index covers the latest 100 contributions for this mission."),200,{"Cache-Control":"no-store"}
