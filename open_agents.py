@@ -127,6 +127,16 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/scientific-graph/<mid>")
+def mission_scientific_graph(mid):
+    from scientific_graph_bridge import existing_graph
+    from scientific_provers import capabilities
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():
+            return jsonify(error="Unknown mission"),404
+        return jsonify(graph=existing_graph(c,mid),provers=capabilities(),notice="Proposed relationships only; no scientific certification."),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/director")
 def director_plan():
     from research_director import rank
