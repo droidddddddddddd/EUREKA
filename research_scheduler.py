@@ -114,7 +114,8 @@ def schedule():
             available+=1
             created+=1
         # Schedule agent-led literature reviews without sending mission text to third parties.
-        from catalog_audit import audit_queue
+        from catalog_audit import audit_queue,sync_agent_reviews
+        sync_agent_reviews(c)
         pending=c.execute("""SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Catalog literature audit:%'
             AND m.status IN ('queued','running','reviewed_unverified')
             AND NOT EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)""").fetchone()[0]
