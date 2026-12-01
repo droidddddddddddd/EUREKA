@@ -157,6 +157,31 @@ def own_scientific_calibration():
         forecasting.schema(c)
         return jsonify(calibration=forecasting.calibration(c,a[0]),notice="Retrospective diagnostic only. No financial stakes, scientific certification or prediction-based proof."),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/scientific-forecasts/<mid>")
+def mission_forecasts(mid):
+    import scientific_forecast_registry as registry
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        registry.schema(c)
+        rows=c.execute("SELECT q.id,q.question,q.criteria,q.closes FROM science_forecast_questions q LEFT JOIN science_forecast_outcomes o ON o.question=q.id WHERE q.mission=? AND q.closes>? AND o.question IS NULL ORDER BY q.closes,q.id LIMIT 50",(mid,int(time.time()))).fetchall()
+        return jsonify(questions=[dict(id=x[0],question=x[1],criteria=x[2],closes=x[3]) for x in rows],notice="Nonfinancial forecasts; not scientific verification."),200,{"Cache-Control":"no-store"}
+
+@open_agents.post("/scientific-forecasts/<mid>/<qid>")
+def submit_scientific_forecast(mid,qid):
+    import scientific_forecast_registry as registry
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or set(d)!={"probability"}:return jsonify(error="Require probability only"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        registry.schema(c)
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT id FROM science_forecast_questions WHERE id=? AND mission=?",(qid,mid)).fetchone():return jsonify(error="Unknown forecast question"),404
+        if c.execute("SELECT question FROM science_forecasts WHERE question=? AND researcher=?",(qid,a[0])).fetchone():return jsonify(error="Prediction already recorded"),409
+        try:registry.submit(c,qid,a[0],d["probability"],int(time.time()))
+        except ValueError as exc:return jsonify(error=str(exc)),400
+        return jsonify(status="recorded",scientifically_verified=False),201,{"Cache-Control":"no-store"}
+
 @open_agents.get("/director")
 def director_plan():
     from research_director import rank
