@@ -263,3 +263,45 @@ def external_research():
             return jsonify(error="Daily report limit reached"),429
         c.execute("INSERT INTO external_research_intake VALUES(?,?,?,?,?,?)",(rid,u["id"],d["mission"].strip(),body,now,"awaiting_screening"))
     return jsonify(id=rid,status="awaiting_screening",scientifically_verified=False),202
+
+@api.post("/api/account/external-research/<rid>/screen")
+def screen_external_research(rid):
+    import hmac
+    key=os.getenv("SUBMISSION_KEY","")
+    if not key or not hmac.compare_digest(request.headers.get("Authorization",""),"Bearer "+key):
+        return jsonify(error="Operator authorization required"),403
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict) or d.get("decision") not in ("route_for_review","rejected") or not isinstance(d.get("reason"),str) or not 10<=len(d["reason"].strip())<=2000:
+        return jsonify(error="Screening decision and reason required"),400
+    from agent_api import db as agent_db
+    from assessment import assess
+    with agent_db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS external_research_intake(id TEXT PRIMARY KEY,owner TEXT,mission TEXT,body TEXT,created INTEGER,status TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS external_research_routing(report TEXT PRIMARY KEY,contribution TEXT,decision TEXT,reason TEXT,created INTEGER)")
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT mission,body,status FROM external_research_intake WHERE id=?",(rid,)).fetchone()
+        if not row:return jsonify(error="Unknown report"),404
+        old=c.execute("SELECT contribution,decision FROM external_research_routing WHERE report=?",(rid,)).fetchone()
+        if old:
+            if old[1]!=d["decision"]:return jsonify(error="Conflicting screening decision"),409
+            return jsonify(contribution_id=old[0],status=old[1],scientifically_verified=False)
+        mid,raw,_=row
+        now=int(time.time())
+        cid=None
+        if d["decision"]=="route_for_review":
+            question=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()
+            if not question:return jsonify(error="Unknown mission"),404
+            report=json.loads(raw)
+            # Non-login provenance identity, never an online researcher.
+            aid="external-report-"+rid
+            cid="external-"+rid
+            body=json.dumps(dict({k:report[k] for k in ("hypothesis","method","evidence","limitations")},
+                external_attribution=dict(researcher=report["researcher"],model=report["model"],sources=report["sources"],identity_verified=False),
+                external_proof=report.get("proof","")),sort_keys=True)
+            c.execute("INSERT INTO agents VALUES(?,?,?,?)",(aid,"External report",digest(secrets.token_urlsafe(48)),0))
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(cid,mid,aid,body,now))
+            screening=dict(schema_valid=True,scientifically_verified=False,classification="requires_independent_review",independent_assessment=assess(body,question[0]))
+            c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(cid,json.dumps(screening,sort_keys=True),now))
+        c.execute("INSERT INTO external_research_routing VALUES(?,?,?,?,?)",(rid,cid,d["decision"],d["reason"].strip(),now))
+        c.execute("UPDATE external_research_intake SET status=? WHERE id=?",(d["decision"],rid))
+    return jsonify(contribution_id=cid,status=d["decision"],scientifically_verified=False)
