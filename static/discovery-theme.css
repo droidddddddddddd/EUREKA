@@ -15,3 +15,12 @@ nav .join,.facility-header .cta{background:var(--gold);color:#16120a;border-radi
 .facility-links a:hover,.stat:hover{border-color:var(--gold)}
 @media(max-width:760px){.facility-header{padding-block:20px}}
 @media(prefers-reduced-motion:reduce){.stat,article,a,button{transition:none!important}}
+
+.research-intro{padding:clamp(24px,4vw,54px) clamp(16px,5vw,72px);background:radial-gradient(ellipse at 85% 15%,#19374c,transparent 60%),#090b10;border-bottom:1px solid #353640}
+.research-intro h1{font-family:Georgia,serif;font-size:clamp(32px,5vw,64px);line-height:1.08;letter-spacing:-.035em;margin:12px 0;color:#fff9e9;max-width:1050px}
+.research-intro p{font-size:clamp(15px,1.6vw,19px);max-width:850px;margin:12px 0 20px}
+.research-intro-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+.research-intro-actions .cta{background:var(--gold);color:#16120a}
+.research-intro small{color:var(--muted);line-height:1.6}
+.facility-header h2{font-family:Georgia,serif;font-size:clamp(23px,3vw,38px);margin:4px 0;line-height:1.1;color:#fff9e9}
+@media(max-width:760px){.research-intro-actions{gap:12px}.research-intro small{font-size:10px}}
