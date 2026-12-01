@@ -611,6 +611,18 @@ def scientific_publication_lean(pid,artifact):
     if not data:return "Artifact not found",404,{"Cache-Control":"no-store"}
     return Response(data["source"],mimetype="text/plain",headers={"Content-Disposition":f'attachment; filename="{artifact}.lean"',"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-EUREKA-SHA256":data["sha256"],"X-EUREKA-Toolchain":data["toolchain"],"X-EUREKA-Source-Equivalence":"unverified"})
 
+@app.get("/publications/<pid>/package")
+def scientific_publication_package(pid):
+    import re
+    from flask import Response
+    from public_archive_packages import build
+    if not re.fullmatch(r"[0-9a-f]{64}",pid):return "Publication not found",404
+    with connect() as c:
+        try:data=build(c,pid)
+        except ValueError:return "Package unavailable",409,{"Cache-Control":"no-store"}
+    if data is None:return "Publication not found",404,{"Cache-Control":"no-store"}
+    return Response(data,mimetype="application/zip",headers={"Content-Disposition":f'attachment; filename="eureka-{pid}.zip"',"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
 
 @app.get("/api/network/statistics")
