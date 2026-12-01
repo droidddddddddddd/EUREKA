@@ -127,6 +127,24 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.post("/proof-refinement/<mid>/revisions")
+def proof_revision_record(mid):
+    from proof_revisions import schema,record
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or set(data)!={"child","parent","rationale"}:
+        return jsonify(error="Invalid revision fields"),400
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            result=record(c,mid,a[0],data["child"],data["parent"],data["rationale"])
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/proof-refinement/<mid>")
 def proof_refinement_history(mid):
     from proof_refinement import history
