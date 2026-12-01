@@ -599,12 +599,14 @@ def scientific_publication_page(pid):
         record=public(c,pid)
         from public_archive_attribution import retrieve
         credits=retrieve(c,pid) if record else []
+        from public_archive_receipts import listing
+        artifacts=listing(c,pid) if record else []
         from public_archive_timeline import retrieve as timeline_retrieve
         from datetime import datetime,timezone
         timeline=timeline_retrieve(c,pid) if record else []
         for item in timeline:item['date']=datetime.fromtimestamp(item['event']['occurred'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     if not record:return "Publication not found",404,{"Cache-Control":"no-store"}
-    return render_template("scientific_publication.html",record=record,credits=credits,timeline=timeline),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+    return render_template("scientific_publication.html",record=record,credits=credits,timeline=timeline,artifacts=artifacts),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
 @app.get("/publications/<pid>/lean/<artifact>")
 def scientific_publication_lean(pid,artifact):
@@ -628,6 +630,17 @@ def scientific_publication_package(pid):
         except ValueError:return "Package unavailable",409,{"Cache-Control":"no-store"}
     if data is None:return "Publication not found",404,{"Cache-Control":"no-store"}
     return Response(data,mimetype="application/zip",headers={"Content-Disposition":f'attachment; filename="eureka-{pid}.zip"',"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+@app.get("/publications/<pid>/receipt/<artifact>")
+def scientific_publication_receipt(pid,artifact):
+    import re
+    from public_archive_receipts import retrieve
+    if not all(re.fullmatch(r"[0-9a-f]{64}",v) for v in (pid,artifact)):return "Receipt not found",404
+    with connect() as c:
+        try:data=retrieve(c,pid,artifact)
+        except ValueError:return "Receipt unavailable",409,{"Cache-Control":"no-store"}
+    if data is None:return "Receipt not found",404,{"Cache-Control":"no-store"}
+    return jsonify(data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
 
