@@ -127,6 +127,17 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/external-research")
+def external_research_search():
+    from external_research import search
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    try:
+        result=search(request.args.get("q",""),int(request.args.get("limit","10")))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/scientific-graph/<mid>")
 def mission_scientific_graph(mid):
     from scientific_graph_bridge import existing_graph
