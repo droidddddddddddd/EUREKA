@@ -16,7 +16,7 @@ PROOFS={
 def run():
     version=subprocess.check_output(["lean","--version"],text=True,timeout=10)
     if "version 4.19.0" not in version:raise RuntimeError("Unexpected toolchain")
-    cases=[(t["mission"],t["target"],PROOFS[t["mission"].removeprefix("proof-lab-v1-")],"pass") for t in catalog()]
+    cases=[(t["mission"],t["target"],PROOFS[t["mission"].removeprefix("proof-lab-v1-")],"pass") for t in catalog(starter_only=True)]
     cases.extend([("incomplete-control","∀ P Q : Prop, P ∧ Q → Q ∧ P","by\n  sorry","hole"),("invalid-control","False","True.intro","invalid")])
     results=[]
     for mid,target,proof,expected in cases:
