@@ -127,6 +127,19 @@ def negative_results(mid):
         except ValueError as exc:return jsonify(error=str(exc)),400
         return jsonify(result),202
 
+@open_agents.get("/theorem-discovery")
+def theorem_discovery_search():
+    from theorem_discovery import discover
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    try:
+        result=discover(request.args.get("q",""),int(request.args.get("limit","10")))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    except (OSError,KeyError,TypeError):
+        return jsonify(error="Theorem catalogue unavailable"),503
+    return jsonify(result),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/external-research")
 def external_research_search():
     from external_research import search
