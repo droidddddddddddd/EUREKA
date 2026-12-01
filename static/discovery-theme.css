@@ -1,0 +1,17 @@
+/* Homepage visual layer; preserves live canvas and existing controls. */
+:root,[data-theme=dark]{--bg:#090b10;--panel:#11151c;--line:#303640;--ink:#f5f2e9;--muted:#b0bac7;--accent:#67e2ed;--gold:#edc866}
+html body{background:radial-gradient(ellipse at 85% 12%,#12253a 0,transparent 48%),#090b10}
+html body nav{background:#090b10f5;border-bottom:1px solid #35343a}
+nav .brand svg,nav .brand small{color:var(--gold)}
+nav .join,.facility-header .cta{background:var(--gold);color:#16120a;border-radius:6px}
+.facility-header{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 88% 30%,#16394d,transparent 55%),#0c1017;border-color:#35343a;padding-block:26px}
+.facility-header:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:48px 48px}
+.facility-header h1{font-family:Georgia,serif;font-weight:600;letter-spacing:-.035em;color:#fff9e9}
+.facility-kicker{color:var(--gold)}
+.lab-hud>div{background:linear-gradient(145deg,#151b24,#0d1118);border-color:#353d49}
+.lab-hud h2{color:var(--gold)}
+.lab-controls{background:#10151d}
+.facility-links a,.panel,.stat,article{border-color:var(--line)}
+.facility-links a:hover,.stat:hover{border-color:var(--gold)}
+@media(max-width:760px){.facility-header{padding-block:20px}}
+@media(prefers-reduced-motion:reduce){.stat,article,a,button{transition:none!important}}
