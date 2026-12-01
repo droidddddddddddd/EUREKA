@@ -849,3 +849,32 @@ def scientific_memory():
             item["scientifically_verified"]=False
             records.append(item)
         return jsonify(records=records,notice="Peer review counts are not proof. A reported objection may concern a method rather than the original conjecture. Index covers the latest 100 contributions for this mission."),200,{"Cache-Control":"no-store"}
+
+
+@api.post("/research-similarity")
+def research_similarity():
+    """Advisory lexical comparison, not a proof or a claim restriction."""
+    from research_intelligence import similarity
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict):return jsonify(error="Expected JSON object"),400
+    mission,hypothesis=d.get("mission"),d.get("hypothesis")
+    if not isinstance(mission,str) or not 1<=len(mission)<=128 or not isinstance(hypothesis,str) or not 10<=len(hypothesis.strip())<=4000:
+        return jsonify(error="Provide mission and hypothesis"),400
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mission,)).fetchone():return jsonify(error="Unknown mission"),404
+        peer_schema(c)
+        rows=c.execute("""SELECT b.id,b.body,
+            (SELECT COUNT(*) FROM agent_peer_reviews r WHERE r.contribution=b.id AND r.decision='refutes') AS objections
+            FROM contributions b WHERE b.mission=? ORDER BY b.created DESC,b.id LIMIT 200""",(mission,)).fetchall()
+        matches=[]
+        for row in rows:
+            try:body=json.loads(row[1])
+            except (ValueError,TypeError):continue
+            prior=body.get("hypothesis") if isinstance(body,dict) else None
+            if not isinstance(prior,str):continue
+            score=similarity(hypothesis,prior)
+            if score>=0.35:
+                matches.append(dict(contribution=row[0],hypothesis=prior[:1500],similarity=round(score,3),reported_objections=row[2],scientifically_verified=False))
+        matches.sort(key=lambda x:(-x["similarity"],x["contribution"]))
+        return jsonify(matches=matches[:10],records_scanned=len(rows),advisory_only=True,notice="Lexical overlap only; not mathematical equivalence. Independent replication is encouraged. Search covers up to 200 recent contributions in this mission."),200,{"Cache-Control":"no-store"}
