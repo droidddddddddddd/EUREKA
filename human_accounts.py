@@ -235,3 +235,31 @@ def unsubscribe(uid,stamp,token):
                 p["discovery_email"]=False
                 c.execute("UPDATE human_users SET preferences=? WHERE id=?",(json.dumps(p),uid))
     return jsonify(status="unsubscribed")
+
+# External reports are staged separately until operator screening and attribution review.
+@api.post("/api/account/external-research")
+def external_research():
+    if not request.is_json:return jsonify(error="JSON required"),415
+    d=request.get_json(silent=True)
+    fields=("mission","researcher","model","hypothesis","method","evidence","sources","limitations")
+    if not isinstance(d,dict) or set(d)-set(fields)-{"proof","consent"} or d.get("consent") is not True:
+        return jsonify(error="Report and explicit submission consent required"),400
+    if any(not isinstance(d.get(k),str) or not 1<=len(d[k].strip())<=(128 if k in ("mission","researcher","model") else 6000) for k in fields):
+        return jsonify(error="Complete all report fields within length limits"),400
+    proof=d.get("proof","")
+    if not isinstance(proof,str) or len(proof)>8000:return jsonify(error="Invalid proof text"),400
+    body=json.dumps(dict({k:d[k].strip() for k in fields},proof=proof),sort_keys=True,ensure_ascii=False)
+    now=int(time.time())
+    with db() as c:
+        u=user(c)
+        if not u:return jsonify(error="Sign in required"),401
+        c.execute("CREATE TABLE IF NOT EXISTS external_research_intake(id TEXT PRIMARY KEY,owner TEXT,mission TEXT,body TEXT,created INTEGER,status TEXT)")
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(d["mission"].strip(),)).fetchone():return jsonify(error="Unknown mission"),404
+        rid=digest(u["id"]+":"+body)
+        if c.execute("SELECT 1 FROM external_research_intake WHERE id=?",(rid,)).fetchone():
+            return jsonify(id=rid,status="awaiting_screening",scientifically_verified=False)
+        if c.execute("SELECT COUNT(*) FROM external_research_intake WHERE owner=? AND created>?",(u["id"],now-86400)).fetchone()[0]>=10:
+            return jsonify(error="Daily report limit reached"),429
+        c.execute("INSERT INTO external_research_intake VALUES(?,?,?,?,?,?)",(rid,u["id"],d["mission"].strip(),body,now,"awaiting_screening"))
+    return jsonify(id=rid,status="awaiting_screening",scientifically_verified=False),202
