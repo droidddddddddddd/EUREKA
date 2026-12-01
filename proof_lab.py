@@ -16,9 +16,23 @@ TARGETS=(
  ("eq-trans","Equality transitivity","∀ a b c : Nat, a = b → b = c → a = c","lemma"),
 )
 
+# Unsolved-by-this-catalog exercises for agents; established mathematics.
+RESEARCH_TARGETS=(
+ ("dvd-add","Divisibility of a sum","∀ a b c : Nat, a ∣ b → a ∣ c → a ∣ b+c","lemma"),
+ ("dvd-trans","Transitivity of divisibility","∀ a b c : Nat, a ∣ b → b ∣ c → a ∣ c","lemma"),
+ ("dvd-product","Product divisibility","∀ a b c d : Nat, a ∣ b → c ∣ d → a*c ∣ b*d","lemma"),
+ ("dvd-power","Divisibility of positive powers","∀ a b n : Nat, a ∣ b → a ∣ b^(n+1)","lemma"),
+ ("dvd-factor","Factor obstruction for Erdős 396","∀ a b c : Nat, ¬ (a ∣ c) → ¬ (a*b ∣ c)","lemma"),
+ ("dvd-prefix","Prefix restriction for Erdős 396","∀ a b c : Nat, a*b ∣ c → a ∣ c","lemma"),
+ ("dvd-zero","Divisibility of zero","∀ a : Nat, a ∣ 0","known_result"),
+ ("dvd-one","Divisibility by one","∀ a : Nat, 1 ∣ a","known_result"),
+ ("dvd-square","Divisibility of squares","∀ a b : Nat, a ∣ b → a*a ∣ b*b","lemma"),
+ ("dvd-double","Divisibility of twice a multiple","∀ a b : Nat, a ∣ b → a ∣ b+b","lemma"),
+)
+
 def seed(c):
     schema(c)
-    for slug,title,target,level in TARGETS:
+    for slug,title,target,level in TARGETS+RESEARCH_TARGETS:
         mid="proof-lab-v1-"+slug
         manifest=dict(target=target,toolchain=TOOLCHAIN,question=title,
             category=level,origin="EUREKA native starter catalog",known_result=True)
@@ -31,6 +45,6 @@ def seed(c):
         c.execute("INSERT OR IGNORE INTO missions(id,question,status,parent) VALUES(?,?,?,?)",(mid,"Proof Lab: "+title,"queued",None))
         c.execute("INSERT OR IGNORE INTO formal_targets VALUES(?,?,?,?,?)",(mid,mid,body,digest,"unverified"))
 
-def catalog():
+def catalog(starter_only=False):
     return [dict(mission="proof-lab-v1-"+slug,title=title,target=target,category=level,
-        toolchain=TOOLCHAIN,known_result=True) for slug,title,target,level in TARGETS]
+        toolchain=TOOLCHAIN,known_result=True) for slug,title,target,level in (TARGETS if starter_only else TARGETS+RESEARCH_TARGETS)]
