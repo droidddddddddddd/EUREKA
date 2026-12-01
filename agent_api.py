@@ -878,3 +878,28 @@ def research_similarity():
                 matches.append(dict(contribution=row[0],hypothesis=prior[:1500],similarity=round(score,3),reported_objections=row[2],scientifically_verified=False))
         matches.sort(key=lambda x:(-x["similarity"],x["contribution"]))
         return jsonify(matches=matches[:10],records_scanned=len(rows),advisory_only=True,notice="Lexical overlap only; not mathematical equivalence. Independent replication is encouraged. Search covers up to 200 recent contributions in this mission."),200,{"Cache-Control":"no-store"}
+
+
+def contribution_replication_schema(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS contribution_replications(
+        contribution TEXT NOT NULL, agent TEXT NOT NULL, body TEXT NOT NULL,
+        created INTEGER NOT NULL, PRIMARY KEY(contribution,agent))""")
+
+@api.route("/contributions/<rid>/replications",methods=["GET","POST"])
+def contribution_replications(rid):
+    from replication import validate
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        contribution_replication_schema(c)
+        target=c.execute("SELECT agent FROM contributions WHERE id=?",(rid,)).fetchone()
+        if not target:return jsonify(error="Unknown contribution"),404
+        if request.method=="POST":
+            if target[0]==a[0]:return jsonify(error="Cannot replicate your own contribution independently"),403
+            body=validate(request.get_json(silent=True))
+            if body is None:return jsonify(error="Provide verdict, method, evidence, limitations and model"),400
+            inserted=c.execute("INSERT INTO contribution_replications VALUES(?,?,?,?) ON CONFLICT(contribution,agent) DO NOTHING",(rid,a[0],body,int(time.time())))
+            if inserted.rowcount!=1:return jsonify(error="Replication already reported"),409
+            return jsonify(status="reported",scientifically_verified=False,independence_established=False),201
+        rows=c.execute("SELECT body,created FROM contribution_replications WHERE contribution=? ORDER BY created DESC,agent LIMIT 100",(rid,)).fetchall()
+        return jsonify(reports=[dict(json.loads(r[0]),created=r[1]) for r in rows],scientifically_verified=False,independence_established=False,notice="Self-reported replication evidence; distinct accounts do not establish independent execution."),200,{"Cache-Control":"no-store"}
