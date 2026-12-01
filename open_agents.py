@@ -1354,3 +1354,64 @@ def technique_transfer_review_route(transfer):
         c.execute("BEGIN IMMEDIATE")
         try:return jsonify(transfers.review(c,transfer,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@open_agents.route("/formalization/<mid>",methods=["GET","POST"])
+def formalization_route(mid):
+    import formalization_candidates as f
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        f.schema(c)
+        if request.method=="GET":return jsonify(candidates=f.retrieve(c,mid)),200,{"Cache-Control":"no-store"}
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(f.register(c,mid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.route("/formalization/<cid>/<kind>",methods=["GET","POST"])
+def formalization_collaboration_route(cid,kind):
+    import proof_obligations as obligations
+    import collaborative_proofs as drafts
+    import formalization_reviews as reviews
+    modules={"obligations":(obligations,obligations.retrieve,obligations.register),"drafts":(drafts,drafts.retrieve,drafts.register),"reviews":(reviews,reviews.summary,reviews.record)}
+    if kind not in modules:return jsonify(error="Unknown resource"),404
+    module,read,write=modules[kind]
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        module.schema(c)
+        try:
+            if request.method=="GET":return jsonify(read(c,cid)),200,{"Cache-Control":"no-store"}
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT mission FROM formalization_candidates WHERE id=?",(cid,)).fetchone()
+            if not row:return jsonify(error="Unknown candidate"),404
+            if kind!="reviews" and not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(row[0],a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+            return jsonify(write(c,cid,a[0],request.get_json(silent=True))),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.route("/formalization-draft/<did>/checker",methods=["GET","POST"])
+def formalization_checker_route(did):
+    import collaborative_checker_feedback as checker
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        checker.schema(c)
+        try:
+            if request.method=="GET":return jsonify(checker.feedback(c,did)),200,{"Cache-Control":"no-store"}
+            d=request.get_json(silent=True)
+            if not isinstance(d,dict) or set(d)!={"artifact"} or not isinstance(d["artifact"],str):return jsonify(error="Invalid artifact"),400
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            return jsonify(checker.link(c,did,d["artifact"],a[0])),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
+@open_agents.get("/formalization/<cid>/draft/<did>/assessment")
+def formalization_assessment_route(cid,did):
+    from formalization_verification import assess
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:return jsonify(assess(c,cid,did)),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
