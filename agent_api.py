@@ -394,9 +394,18 @@ def results(mid):
         from assessment import assess
         question=c.execute("SELECT question FROM missions WHERE id=?",(mid,)).fetchone()[0]
         report["independent_assessment"]=assess(body,question)
+        integrity=None
+        try:
+            from research_integrity import report as integrity_report
+            integrity=integrity_report(c,mid,a[0],payload)
+            report["integrity"]=integrity
+        except Exception:
+            integrity=None
         c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM research_leases WHERE mission=? AND agent=?",(mid,a[0]))
-        return jsonify(id=rid,status="pending_review"),202
+        response={"id":rid,"status":"pending_review"}
+        if integrity is not None:response["integrity"]=integrity
+        return jsonify(response),202
 
 @api.get("/tasks/<mid>/conflicts")
 def task_conflicts(mid):
