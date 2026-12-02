@@ -30,7 +30,9 @@ def enabled():
 @api.before_request
 def gate():
     if not enabled():return jsonify(error="Private agent preview disabled"),503
-    if request.content_length is not None and request.content_length>24000:return jsonify(error="Payload too large"),413
+    from agent_request_limits import enforce
+    rejection=enforce()
+    if rejection is not None:return rejection
     with db() as c:
         a=identity(c)
         if a:
