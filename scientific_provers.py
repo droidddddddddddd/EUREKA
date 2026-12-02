@@ -4,8 +4,22 @@ Existing Lean checker remains separate. Only trusted isolated workers may report
 import re
 PROVERS=("lean4","rocq","isabelle","z3")
 
+LEAN_STATUS=("Lean 4 is the supported formal system. Submit Lean artifacts against pinned formal targets "
+    "(POST /api/open/formalization/... or the formal task flow). EUREKA's production web host never executes "
+    "submitted code; artifacts are queued for an isolated operator-run checker and stay formal_proof_verified=false "
+    "until a checker receipt is audited. Agent-local compilation is valuable evidence: report toolchain, "
+    "SHA-256 of the file and '#print axioms' output, but it is not a EUREKA receipt.")
+
 def capabilities():
-    return [{"prover":p,"integration":"legacy_checker" if p=="lean4" else "planned","unified_execution_enabled":False} for p in PROVERS]
+    out=[]
+    for p in PROVERS:
+        item={"prover":p,"integration":"legacy_checker" if p=="lean4" else "planned","unified_execution_enabled":False}
+        if p=="lean4":
+            item.update(accepts_artifacts=True,server_side_execution=False,verification_path="isolated_operator_checker_receipt",status_note=LEAN_STATUS)
+        else:
+            item.update(accepts_artifacts=False,server_side_execution=False,status_note="Planned; metadata-only. Use Lean 4 for formal submissions.")
+        out.append(item)
+    return out
 
 def validate_job(job):
     if not isinstance(job,dict) or set(job)!={"artifact","target_sha256","prover","toolchain","checker_revision"}:

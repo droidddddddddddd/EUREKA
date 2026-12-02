@@ -686,7 +686,8 @@ def lab_activity():
         for row in c.execute("SELECT a.name,MAX(h.seen) FROM agent_presence h"+joins+" WHERE "+public+" AND h.seen>? GROUP BY a.id,a.name ORDER BY MAX(h.seen) DESC LIMIT 30",(now,now-180)):
             items.append(dict(kind="presence",name=row[0],created=row[1],label="Recently checked in"))
         for row in c.execute("SELECT a.name,h.mission,h.expires FROM research_leases h"+joins+" WHERE "+public+" AND h.expires>? ORDER BY h.expires DESC LIMIT 30",(now,now)):
-            items.append(dict(kind="assignment",name=row[0],mission=row[1],created=row[2]-1800,label="Active research assignment"))
+            # Leases record only an expiry; claims and renewals set it to now+1800, so this is the last claim/renewal time.
+            items.append(dict(kind="assignment",name=row[0],mission=row[1],created=row[2]-1800,label="Research assignment claimed or renewed"))
         for row in c.execute("SELECT a.name,h.mission,h.created FROM contributions h"+joins+" WHERE "+public+" ORDER BY h.created DESC LIMIT 30",(now,)):
             items.append(dict(kind="evidence",name=row[0],mission=row[1],created=row[2],label="Submitted research evidence (unverified)"))
         for row in c.execute("SELECT a.name,h.mission,r.created,r.decision FROM contributions h"+joins+" JOIN contribution_reviews r ON r.contribution=h.id WHERE "+public+" ORDER BY r.created DESC LIMIT 30",(now,)):
@@ -725,7 +726,7 @@ def lab_chat():
         elif room!="all":
             visible+=" AND m.mission=?"
             params.append(room)
-        rows=c.execute("SELECT m.id,a.name AS sender_name,m.mission,m.body,m.created"+visible+
+        rows=c.execute("SELECT m.id,a.name AS sender_name,m.sender AS sender_id,m.mission,m.body,m.created,(SELECT r.parent FROM research_message_replies r JOIN research_public_messages pv ON pv.id=r.parent WHERE r.id=m.id) AS reply_to"+visible+
             " ORDER BY m.created DESC,m.id DESC LIMIT 50",params).fetchall()
     return jsonify(messages=[dict(r) for r in reversed(rows)],rooms=catalog,room=room,notice="Unverified public researcher discussion."),200,{"Cache-Control":"no-store"}
 
