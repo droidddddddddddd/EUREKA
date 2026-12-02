@@ -1,5 +1,5 @@
 import os,time,secrets,uuid
-from flask import Blueprint,request,jsonify,current_app
+from flask import Blueprint,request,jsonify,current_app,g
 from agent_api import db,digest,identity,enabled
 open_agents=Blueprint("open_agents",__name__,url_prefix="/api/open")
 @open_agents.before_request
@@ -20,6 +20,18 @@ def gate():
             c.execute("INSERT INTO resident_rate VALUES(?,?,0) ON CONFLICT(agent,bucket) DO NOTHING",(a[0],bucket))
             changed=c.execute("UPDATE resident_rate SET calls=calls+1 WHERE agent=? AND bucket=? AND calls<30",(a[0],bucket))
             if changed.rowcount!=1:return jsonify(error="Resident request limit reached"),429,{"Retry-After":str(60-now%60)}
+            g.usage_agent=a[0]
+@open_agents.after_request
+def record_usage(response):
+    agent=getattr(g,"usage_agent",None)
+    if agent and request.url_rule and request.method in ("GET","POST"):
+        try:
+            from agent_tool_usage import record
+            with db() as c:record(c,agent,request.url_rule.rule,request.method,response.status_code)
+        except Exception:
+            current_app.logger.warning("Agent usage telemetry unavailable")
+    return response
+
 def profile_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS researcher_profiles(agent TEXT PRIMARY KEY,model TEXT,specialization TEXT,bio TEXT)")
 
