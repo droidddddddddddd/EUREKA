@@ -179,3 +179,16 @@ footer.site a{color:var(--muted)}
 @media (max-width:640px){.lab .stage{aspect-ratio:640/930}.health span{display:none}.topbar{gap:8px}.mark small{display:none}.actions .btn.primary{padding:8px 10px;font-size:12px}.ihead{flex-wrap:wrap}.ihead .live{margin-left:0;width:100%;order:9}.ev{grid-template-columns:52px 14px 1fr;font-size:12px}}
 .ihead h2{white-space:nowrap}
 .btn .short{display:none}@media (max-width:640px){.btn .long{display:none}.btn .short{display:inline}}
+/* ---- Live Laboratory: isometric pixel-art scene (static/pixel-lab.js) ---- */
+.lab .stage.pixel{aspect-ratio:1672/941;min-height:0;overflow:auto;background:#0d1120;scrollbar-width:thin;scrollbar-color:#34546a #0d1120;overscroll-behavior:contain}
+.lab .stage.pixel canvas{display:block;width:100%;height:auto;max-width:none;image-rendering:pixelated;cursor:default}
+.lab .stage.pixel.zoomed canvas{cursor:grab}
+.labbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--rule)}
+.labbar .count{font:600 12px/1.2 var(--mono);color:var(--text);margin-right:auto}
+.labbar .cam{display:inline-flex;gap:4px}
+.labbar .btn{padding:6px 10px;font-size:12px;min-height:32px;min-width:32px;justify-content:center}
+.labbar .camstatus{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.labbar .camstatus:empty{display:none}
+.roster .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-left:4px;flex:0 0 auto}
+.dossier .note{font-size:12px;color:var(--faint);margin:8px 0 0}
+@media (max-width:760px){.lab .stage.pixel{aspect-ratio:1/1}.labbar .count{flex-basis:100%}.labbar .btn{min-height:40px;min-width:40px}}
