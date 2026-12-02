@@ -1,3 +1,4 @@
+from discovery_events import discovery_events as bounded_discovery_events
 import os,json,uuid,secrets,hashlib,time,hmac
 from flask import Blueprint,request,jsonify,render_template,make_response
 from engine import connect
@@ -78,7 +79,7 @@ def submit_review(did):
         if not isinstance(d,dict):return jsonify(error="Invalid review"),400
         v=validate(dict(d,reviewer=a["name"],expertise=a["expertise"]))
         if not v:return jsonify(error="Invalid review"),400
-        if not any(x["id"]==did and x["status"]!="Retracted candidate" for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")])):return jsonify(error="Unknown or retracted candidate"),404
+        if not any(x["id"]==did and x["status"]!="Retracted candidate" for x in enrich(bounded_discovery_events(c))):return jsonify(error="Unknown or retracted candidate"),404
         if c.execute("SELECT 1 FROM reviewer_submissions WHERE reviewer=? AND discovery=?",(a["id"],did)).fetchone():return jsonify(error="Review already submitted"),409
         c.execute("INSERT INTO reviewer_submissions VALUES(?,?,?,?,?,?)",(v["id"],a["id"],did,json.dumps(v),"pending",int(time.time())))
     return jsonify(id=v["id"],status="pending"),202
@@ -95,7 +96,7 @@ def publish(sid):
         if not s:return jsonify(error="Unknown review"),404
         if s["status"]=="published":return jsonify(status="published")
         if s["status"]!="pending":return jsonify(error="Review is not pending"),409
-        d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==s["discovery"]),None)
+        d=next((x for x in enrich(bounded_discovery_events(c)) if x["id"]==s["discovery"]),None)
         if not d or d["status"]=="Retracted candidate":return jsonify(error="Unknown or retracted discovery"),404
         if not c.execute("SELECT 1 FROM reviewers WHERE id=? AND status='approved'",(s["reviewer"],)).fetchone():return jsonify(error="Reviewer no longer approved"),409
         from datetime import datetime,timezone
@@ -329,7 +330,7 @@ def workspace():
         a=identity(c)
         if not a:return jsonify(error="Approved reviewer required"),403
         submitted={x[0] for x in c.execute("SELECT discovery FROM reviewer_submissions WHERE reviewer=?",(a["id"],))}
-        candidates=[d for d in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if d["status"]!="Retracted candidate" and d["id"] not in submitted][-100:][::-1]
+        candidates=[d for d in enrich(bounded_discovery_events(c)) if d["status"]!="Retracted candidate" and d["id"] not in submitted][-100:][::-1]
     response=make_response(render_template("review_workspace.html",candidates=candidates))
     response.headers["Cache-Control"]="private, no-store"
     return response

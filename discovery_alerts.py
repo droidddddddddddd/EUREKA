@@ -1,4 +1,5 @@
 """Persistent operator inbox; no external delivery or paid services."""
+from discovery_events import discovery_events as bounded_discovery_events
 import time
 from discovery_lifecycle import enrich
 
@@ -7,7 +8,7 @@ def initialize(c):
 
 def sync(c):
     initialize(c)
-    for d in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]):
+    for d in enrich(bounded_discovery_events(c)):
         c.execute("INSERT INTO discovery_alerts VALUES(?,?,?,?,?,0) ON CONFLICT(id) DO NOTHING",(d["id"],d["id"],d["mission"],"candidate_breakthrough",d["created"]))
         for i,h in enumerate(d["history"]):
             c.execute("INSERT INTO discovery_alerts VALUES(?,?,?,?,?,0) ON CONFLICT(id) DO NOTHING",(d["id"]+":"+str(i),d["id"],d["mission"],h["decision"],h["created"]))

@@ -1,8 +1,9 @@
+from discovery_events import discovery_events as bounded_discovery_events
 import json,time,uuid
 from discovery_lifecycle import enrich
 
 def candidates(c):
-    events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+    events=bounded_discovery_events(c)
     return [d for d in enrich(events) if d["status"]!="Retracted candidate"]
 
 def initialize(c):

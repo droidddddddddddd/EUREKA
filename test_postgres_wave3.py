@@ -66,5 +66,31 @@ class PostgresWave3(unittest.TestCase):
                 self.assertTrue(all(r["role"] in ("Discovery assessment", "Discovery disposition") for r in rows))
 
 
+    def test_bounded_discovery_routes(self):
+        import json
+        from app import app
+        from engine import submit, connect, record
+        from discovery_lifecycle import enrich
+        from discovery_events import records
+        with self.env():
+            q = "Discovery fixture " + uuid.uuid4().hex
+            submit(q)
+            with connect() as c:
+                mid = c.execute("SELECT id FROM missions WHERE question=?", (q,)).fetchone()[0]
+            record(mid, "Discovery assessment", json.dumps({"potential_breakthrough": True, "answer": "Fixture candidate " + q, "novelty_rationale": "fixture", "limitations": "fixture only"}))
+            record(mid, "Breakthrough challenge", "fixture challenge")
+            with connect() as c:
+                full = enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")])
+                self.assertEqual(records(c), full)
+                names = {r[0] for r in c.execute("SELECT indexname FROM pg_indexes WHERE indexname='events_mission_role_id'").fetchall()}
+            self.assertEqual(names, {"events_mission_role_id"})
+            client = app.test_client()
+            self.assertEqual(client.get("/api/discoveries").status_code, 200)
+            self.assertEqual(client.get("/discoveries").status_code, 200)
+            self.assertEqual(client.get("/api/watchtower").status_code, 200)
+            did = next(d["id"] for d in full if d["mission"] == mid)
+            self.assertEqual(client.get("/api/discoveries/" + did + "/certificate").status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
