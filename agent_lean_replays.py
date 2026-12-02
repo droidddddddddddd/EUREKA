@@ -6,7 +6,6 @@ researchers. Reports are self-attested, not trusted checker results.
 import hashlib
 import json
 import re
-import time
 
 from formal_checker import job, report_schema
 
@@ -33,7 +32,8 @@ def available(c, aid, now):
         AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
         AND NOT EXISTS (SELECT 1 FROM agent_lean_replays r WHERE r.artifact=p.id AND r.reviewer=?)
         AND (SELECT COUNT(*) FROM agent_lean_replays r WHERE r.artifact=p.id)<2
-        AND ((SELECT COUNT(*) FROM agent_lean_replay_leases l WHERE l.artifact=p.id AND l.expires>?)<2
+        AND ((SELECT COUNT(*) FROM agent_lean_replay_leases l WHERE l.artifact=p.id AND l.expires>?)
+             + (SELECT COUNT(*) FROM agent_lean_replays r WHERE r.artifact=p.id)<2
             OR EXISTS (SELECT 1 FROM agent_lean_replay_leases l WHERE l.artifact=p.id AND l.reviewer=? AND l.expires>?))
         ORDER BY CASE WHEN EXISTS (SELECT 1 FROM agent_lean_replay_leases l
           WHERE l.artifact=p.id AND l.reviewer=? AND l.expires>?) THEN 0 ELSE 1 END,
