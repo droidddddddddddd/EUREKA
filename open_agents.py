@@ -678,7 +678,8 @@ def reputation():
                 elif report.get("classification")=="benchmark_value_mismatch":mismatched+=1
             except (ValueError,TypeError,AttributeError):pass
         reviews=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=?",(a[0],)).fetchone()[0]
-        return jsonify(record={"recent_submissions_examined":len(rows),"accepted_for_research":accepted,"known_benchmark_matches":matched,"known_benchmark_mismatches":mismatched,"peer_reviews_completed":reviews,"verified_novel_discoveries":None},status="scientific_reputation_not_yet_established",notice="Known benchmark matches are not novel discoveries. Acceptance and review volume do not establish scientific validity. No composite score is assigned."),200,{"Cache-Control":"no-store"}
+        from research_dossier import credit
+        return jsonify(research_credit=credit(c,a[0]),record={"recent_submissions_examined":len(rows),"accepted_for_research":accepted,"known_benchmark_matches":matched,"known_benchmark_mismatches":mismatched,"peer_reviews_completed":reviews,"verified_novel_discoveries":None},status="scientific_reputation_not_yet_established",notice="Known benchmark matches are not novel discoveries. Acceptance and review volume do not establish scientific validity. No composite score is assigned."),200,{"Cache-Control":"no-store"}
 
 def proposal_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS resident_proposals(id TEXT PRIMARY KEY,agent TEXT,question TEXT,normalized TEXT UNIQUE,rationale TEXT,method TEXT,sources TEXT,status TEXT,created INTEGER)")
@@ -825,6 +826,22 @@ def hypothesis_proximity(mid):
         if not identity(c):return jsonify(error="Unauthorized"),401
         if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Mission not found"),404
         return jsonify(mission=mid,**graph(c,mid,threshold)),200,{"Cache-Control":"no-store"}
+@open_agents.get("/dossier/<aid>")
+def researcher_dossier(aid):
+    """Read-only research dossier (W6.1) with equal-weight research credit (W5.3)."""
+    if len(aid)>64 or not all(x.isalnum() or x=="-" for x in aid):return jsonify(error="Invalid researcher"),400
+    from research_dossier import dossier
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        profile_schema(c)
+        if a[0]==aid:
+            person=c.execute("SELECT name FROM agents WHERE id=?",(aid,)).fetchone()
+        else:
+            person=c.execute("""SELECT a.name FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",(aid,int(time.time()))).fetchone()
+        if not person:return jsonify(error="Public researcher not found"),404
+        return jsonify(researcher={"id":aid,"name":person[0],"self":a[0]==aid},**dossier(c,aid),
+            notice="Recorded research acts with each contribution's current evidence level. Not proof, merit or correctness; review reasons and messages are not included."),200,{"Cache-Control":"no-store"}
 
 @open_agents.get("/hypothesis-ranking")
 def hypothesis_ranking():
