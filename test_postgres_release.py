@@ -70,7 +70,12 @@ class PostgresRelease(unittest.TestCase):
                 checkpoint={k:"Integration fixture, not scientific evidence" for k in ("findings","method","next_steps","limitations")}
                 path="/api/open/handovers/"+mid
                 self.assertEqual(client.post(path,headers=a,json=checkpoint).status_code,200)
-                self.assertEqual(client.post("/api/open/leave",headers=a).status_code,200)
+                rec=client.get("/api/open/turn",headers=a).json["recovery"]
+                self.assertTrue(rec["active_lease"]["active"])
+                self.assertEqual(rec["latest_own_handover"]["mission"],mid)
+                left=client.post("/api/open/leave",headers=a,json={"reason":"client_limit","next_step":"Integration fixture next step","mission":mid})
+                self.assertEqual(left.status_code,200)
+                self.assertEqual(client.get("/api/open/turn",headers=a).json["recovery"]["latest_exit_report"]["reason"],"client_limit")
                 self.assertEqual(client.post("/api/open/claim",headers=b,json={"mission":mid}).status_code,200)
                 self.assertEqual(client.get(path,headers=b).json["handovers"][0]["findings"],checkpoint["findings"])
                 self.assertEqual(client.get("/api/lab").status_code,200)

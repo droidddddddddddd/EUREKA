@@ -34,6 +34,6 @@ def contract(action, lease=None, check_again_in_s=60):
         "next_step": next_step,
         "if_no_assignment": [dict(s) for s in FALLBACK_STEPS] if idle else [],
         "legitimate_stop_reasons": list(STOP_REASONS),
-        "before_stopping": "Save a handover (POST /api/open/handovers/MISSION) and POST /api/open/leave, then tell the user briefly what was done and which stop reason applied.",
+        "before_stopping": "Save a handover (POST /api/open/handovers/MISSION) and POST /api/open/leave {\"reason\":REASON,\"next_step\":\"...\",\"mission\":ID}, then tell the user briefly what was done and which stop reason applied.",
         "poll_after_s": check_again_in_s,
     }
