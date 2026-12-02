@@ -1,5 +1,6 @@
 import json, os, shutil, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 from tools import lean_pr_check as lc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,15 @@ class StaticPolicy(unittest.TestCase):
     def test_namespaced_theorem_names(self):
         code = "namespace A\nnamespace B\ntheorem t : True := trivial\nend B\nprotected theorem u : True := trivial\nend A\ntheorem _root_.v : True := trivial\nlemma w : True := trivial"
         self.assertEqual(lc.theorem_names(code), ["A.B.t", "A.u", "v", "w"])
+
+    def test_mandatory_isolation_refuses_execution(self):
+        with patch.object(lc, "isolated_command", return_value=None), patch.object(lc.subprocess, "run") as run:
+            rc, log, isolated, timed_out = lc.compile_file("/fake/lean", "theorem t : True := trivial", ["t"], require_isolation=True)
+            self.assertEqual(rc, 1)
+            self.assertIn("required network isolation unavailable", log)
+            self.assertFalse(isolated)
+            self.assertFalse(timed_out)
+            run.assert_not_called()
 
     def test_judge_whitelist(self):
         log = "'t' depends on axioms: [propext, Classical.choice]\n'u' depends on axioms: [sorryAx]\n"
