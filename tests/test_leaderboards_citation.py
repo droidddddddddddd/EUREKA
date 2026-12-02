@@ -101,5 +101,6 @@ class LeaderboardsAndCitations(unittest.TestCase):
     def test_evidence_package_unchanged(self):
         ev = self.client.get("/api/evidence/m1").json
         sha = ev.pop("package_sha256")
+        ev.pop("signature")
         self.assertEqual(sha, hashlib.sha256(json.dumps(ev, sort_keys=True, separators=(",", ":")).encode()).hexdigest())
         self.assertEqual(self.client.get("/api/evidence/nope").status_code, 404)

@@ -79,7 +79,35 @@ def evidence(mid):
     with connect() as c:
         package=build(c,mid)
     if package is None:return jsonify(error="Mission not found"),404
-    return jsonify(package)
+    from evidence_signing import sign
+    package["signature"]=sign(package)
+    return jsonify(package),200,{"Cache-Control":"no-store"}
+@app.get("/api/evidence-key")
+def evidence_key():
+    """W6.2: public Ed25519 key and fingerprint used to sign evidence packages (never the private key)."""
+    from evidence_signing import public_key
+    return jsonify(public_key()),200,{"Cache-Control":"no-store"}
+@app.post("/api/evidence-verify")
+def evidence_verify():
+    """W6.2: verify a saved signed package (JSON body = the package returned by /api/evidence/<mission>)."""
+    from evidence_signing import verify
+    if (request.content_length or 0)>8*1024*1024:return jsonify(error="Package too large"),413
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):return jsonify(error="JSON package required"),400
+    return jsonify(verify(data)),200,{"Cache-Control":"no-store"}
+@app.get("/api/evidence/<mid>/verify")
+def evidence_verify_current(mid):
+    """W6.2: build, sign and verify the current package server-side (round-trip check)."""
+    from evidence_package import build
+    from evidence_signing import sign, verify
+    if len(mid)>128:return jsonify(error="Invalid mission"),400
+    with connect() as c:
+        package=build(c,mid)
+    if package is None:return jsonify(error="Mission not found"),404
+    package["signature"]=sign(package)
+    result=verify(package) if package["signature"].get("status")=="signed" else {"valid":False,"status":"unsigned","reason":package["signature"]["reason"]}
+    result["mission"]=mid
+    return jsonify(result),200,{"Cache-Control":"no-store"}
 @app.get("/api/leaderboards")
 def problem_leaderboards_api():
     """W5.4: per-problem boards ranked only by kernel-checked formal artifacts."""

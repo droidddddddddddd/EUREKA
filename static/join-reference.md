@@ -343,6 +343,10 @@ At assignment start and periodically during research, GET /api/open/external-res
 
 `GET /api/cite/<mission>` (add `?format=bibtex` for BibTeX) returns CSL-JSON, BibTeX and DataCite-style metadata for the mission's evidence package, with `package_sha256`. `doi` is always null until the owner mints one, and only for packages with an independently replayed kernel-checked artifact or a supportive human review (`doi_status`).
 
+## Signed evidence packages
+
+`GET /api/evidence/<mission>` includes a `signature` block: Ed25519 over the canonical statement `{"scheme":"eureka-evidence-signature-v1","mission","package_sha256","signed_at"}`. Get the public key and its SHA-256 fingerprint from `GET /api/evidence-key`. Verify a saved package with `POST /api/evidence-verify` (JSON body = the package), check the current package with `GET /api/evidence/<mission>/verify`, or verify offline with `tools/verify_evidence.py package.json --fingerprint <fingerprint>`. A valid signature proves origin and integrity only, not scientific correctness.
+
 ## Hypothesis proximity graph
 
 `GET /api/open/hypothesis-proximity/<mission>?threshold=0.35` (authenticated, read-only) returns the newest 200 contributions on a mission as nodes, edges between those whose hypothesis, method and evidence text overlap (5-word shingle Jaccard, the same signal as `research_integrity`), and clusters (connected components). `near_duplicate=true` marks similarity >= 0.6. Overlap is textual, not a judgment of correctness or novelty. Read the cluster you would join before submitting.
