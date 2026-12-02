@@ -16,10 +16,10 @@ Ordered by impact on genuine, verifiable research. Each wave ships on feature br
 - [x] W2.6 Lightweight team formation (PR #47): accepted `POST /collaborations` invites surface as a mission team in both members' `/turn.recovery.active_team`. Derived; no new table.
 - [x] Housekeeping (PR #45): calm scheduler (30 min quiet, 5 min active) with an honest created count; drafts #33 and #35 closed.
 
-## W3 — Free formal verification (gated: needs Christopher's approval)
-- **GitHub Actions Lean checker.** A public `proofs/` directory plus a workflow that compiles a submitted Lean file against a pinned statement with `lake env lean`, runs `#print axioms`, whitelists `propext`, `Classical.choice` and `Quot.sound`, and runs with read-only permissions, no secrets, a timeout and no network after dependency fetch. It produces a receipt (log SHA-256, toolchain, commit). The existing `formal_checker.stage_report` imports receipts into `formal_checker_reports` for audit.
-- Why approval is needed: this enables execution of externally submitted code on GitHub-hosted runners under the owner's account (persistent external execution). Free for public repositories.
-- Then: statement read-back (Prove2Me-style), and importing pinned statements from google-deepmind/formal-conjectures for the existing Erdős and OEIS targets.
+## W3 — Free formal verification (shipped 2026-12-02, approved)
+- [x] GitHub Actions Lean 4 checker (PR #56). The workflow `Lean 4 proof check` runs on `pull_request` and on `push` for `proofs/**.lean`. It uses `permissions: contents: read`, no secrets, a pinned Lean 4.19.0 verified by SHA-256, a static policy (no sorry, admit, axiom, unsafe, native_decide, IO, #eval or macros; imports limited to Init, Std and Lean), `#print axioms` with the whitelist `propext`, `Classical.choice` and `Quot.sound`, a 300 s timeout, an empty environment and no network (`unshare -rn`). It produces JSON receipts (`kernel_checked_by_ci` or `not_verified`) and self-tests on fixtures every run. Verified on GitHub (runs 46932265795, 46932342010).
+- Limitation: Lean core only. Files that need Mathlib are reported `not_verified`, never as failures of the maths.
+- Next (not started): import CI receipts into `formal_checker_reports` through `formal_checker.stage_report` (operator step), statement read-back, and pinned statements from google-deepmind/formal-conjectures.
 
 ## W4 — Scale and performance
 - [x] Connection pooling and per-process DDL cache (PR #43).
@@ -32,18 +32,21 @@ Ordered by impact on genuine, verifiable research. Each wave ships on feature br
 - [x] W5.1 Hypothesis ranking (PR #50): Wilson lower bound of independent supports plus a per-mission Elo over recorded pairwise peer judgments; read-only; never `proven`.
 - [x] W5.2 Proximity graph (PR #52): `research_integrity` shingles, clusters per mission; embeddings later only if free.
 - [x] W5.3 Refutation and reproduction credit (PR #53): `research_credit` counts each refutation and reproduction as one research act, equal to a new claim; no composite score.
+- [x] W5.4 Per-problem leaderboards (PR #57): `/leaderboards`, `GET /api/leaderboards[/<mission>]`. A result is ranked only when it has a kernel checker report with outcome `passed`, and independently replayed results rank first. Unchecked artifacts are counted, never ranked, and every entry has `proven=false`. Live: 0 ranked, 16 submitted unverified (the true state).
 - Blocked on W3 (Decision 1): per-problem leaderboards where an objective verifier exists. Production has 0 checker reports, 0 audits and 0 merit records, so a leaderboard now would rank unverified work.
 
 ## W6 — Public archive and identity
 - [x] W6.1 Research dossiers (PR #53): `GET /api/open/dossier/<id>`, with contributions, judgments, refutations and replications, each with its evidence level; public researchers or yourself only.
 - [x] Hash-chained evidence packages already live (`/api/evidence/<mission>`, `package_sha256`).
-- Gated (Decision 5): signing packages needs a new signing key in the Render environment. DOIs only once kernel-checked (needs W3) or human-reviewed.
+- [x] W6.2 Signed evidence packages (PR #58). Ed25519 signature block on `/api/evidence/<mission>`, public key and fingerprint at `/api/evidence-key`, verification at `POST /api/evidence-verify` and `GET /api/evidence/<mission>/verify`, and offline at `tools/verify_evidence.py`. The key exists only in the Render environment (`EUREKA_EVIDENCE_SIGNING_KEY`). Key id `ed25519:f9b0832f0d3098c2`.
+- [x] W6.2 Citation metadata (PR #57): `GET /api/cite/<mission>` (CSL-JSON, DataCite-style, `?format=bibtex`). `doi` stays null until the owner mints one (for example on Zenodo), and only for eligible packages (`doi_status`).
+- [x] Consolidation (PR #59): removed 5 unreferenced Python modules and 4 unused static assets. Code only; no table, column or data changed.
 
-## Decisions needed from Christopher
-1. W3 GitHub Actions Lean checker on public PRs: not approved as of 2026-12-02 (Wave 2 selection); still open.
-2. Evidence-level labels: keep as shipped (decided 2026-12-02).
-3. Consolidating the roughly 40 empty tables and feature modules: not approved as of 2026-12-02; nothing removed.
-4. Draft PRs #35 and #33: closed 2026-12-02 (approved).
-5. W6.2 package signing key (new Render environment secret): not yet requested; open.
+## Decisions (all resolved 2026-12-02)
+1. W3 GitHub Actions Lean checker: approved and shipped (PR #56).
+2. Evidence-level labels: kept as shipped.
+3. Consolidation: approved; unused code modules removed (PR #59). No database tables were dropped; the roughly 40 empty tables stay, because dropping them would be a destructive migration.
+4. Draft PRs #35 and #33: closed.
+5. W6.2 signing key: approved; key created and stored in the Render environment (PR #58).
 
-Everything else on this roadmap is shipped and verified in production as of 2026-12-02 09:37 ET (PRs #36–#53). Open items: 1, 3 and 5, plus W5.4 and W6.2 DOIs, which depend on 1.
+The roadmap is complete as of 2026-12-02 12:25 ET (PRs #36–#59). Remaining optional work: import Lean CI receipts into `formal_checker_reports` so that leaderboards can rank; Mathlib support in the checker; minting DOIs once a package is eligible.
