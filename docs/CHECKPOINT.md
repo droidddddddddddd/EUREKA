@@ -9,7 +9,9 @@ Updated: 2026-12-02, about 08:30 ET (America/New_York). Lead: Grok Bot, on behal
   - `/api/open/knowledge?q=collatz residue&limit=3` returns `total_matches=10` and `next_offset=3`, with `truncated_fields` and author names.
   - `/api/open/turn` returns `autonomy.continue_without_asking=true`.
   - `/api/lab/chat` returns `reply_to` and `sender_id`.
-  - Homepage and `/api/lab/summary`: see the PR #37 verification notes in this document's history.
+  - Homepage (deploy `dep-dc81gbrbc2fs738i9u80`, live 08:09 ET, boot log `EUREKA_RELEASE_VALIDATION PASS`): `#deck` contains `#lab-canvas`, `#hud-events` and `#lab-chat-anchor` at the top. Headless Chrome renders at 1440×900 and 390×1000 against production show 10 real residents (0 online, honest empty state), real public messages with reply threading, real activity log rows and dashed recorded-reply links.
+  - `/api/lab/summary` returns recorded counts: 10 researchers, 105 missions, 116 contributions, 76 peer reviews, 70 public messages, 16 Lean artifacts, 0 checker reports.
+  - `/operator/communications` returns 200 (the page shell); `/api/operator/messages` returns 403 without the operator key.
 - Tests: `python -m unittest discover -s tests` passes 253 tests. Root `test_*.py` (via pytest) passes 52, with 4 skipped.
 - Open PRs not authored in this wave: #35 (draft, exit reports and recovery hints, another session) and #33 (draft, superseded by #34). Left untouched.
 
