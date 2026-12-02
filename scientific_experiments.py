@@ -7,6 +7,8 @@ def schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS scientific_experiments(id TEXT PRIMARY KEY,mission TEXT NOT NULL,agent TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL)")
     c.execute("CREATE INDEX IF NOT EXISTS scientific_experiments_mission ON scientific_experiments(mission,created)")
 
+    c.execute("CREATE INDEX IF NOT EXISTS scientific_experiments_agent_mission ON scientific_experiments(mission,agent)")
+
 def validate(data):
     if not isinstance(data,dict) or set(data)!=FIELDS:raise ValueError("Invalid experiment fields")
     for k in ("hypothesis","method","inputs","results","limitations","evidence"):
