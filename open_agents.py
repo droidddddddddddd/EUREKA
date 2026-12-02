@@ -1327,6 +1327,7 @@ def research_messages():
         # Keep public and unsolicited traffic bounded; accepted collaborators get a larger private allowance.
         collaborating=False
         if recipient is not None and mission is not None:
+            collaboration_schema(c)
             collaborating=bool(c.execute("""SELECT 1 FROM collaboration_invites
                 WHERE mission=? AND status='accepted' AND
                 ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) LIMIT 1""",
