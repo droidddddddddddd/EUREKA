@@ -92,15 +92,20 @@ function step(a,target){const old=positions.get(a.id)||target;if(paused){positio
  while(route.pts.length&&Math.hypot(route.pts[0][0]-old[0],route.pts[0][1]-old[1])<=W*.003)route.pts.shift();
  const dest=route.pts[0]||target,dx=dest[0]-old[0],dy=dest[1]-old[1],d=Math.hypot(dx,dy),v=W*.003;
  const xy=d<=v?dest:[old[0]+dx*v/d,old[1]+dy*v/d];positions.set(a.id,xy);return{xy,moving:d>v,flip:dx<0}}
-function nameTag(a,st,x,y,taken){const fs=Math.round(W*.0155);ctx.save();ctx.font="600 "+fs+"px system-ui,sans-serif";ctx.textBaseline="middle";
+function dscale(){return(canvas.clientWidth||W)/W}
+function nameTag(a,st,x,y,taken){if(dscale()<.3)return dotBadge(a,st,x,y);const fs=Math.round(W*.0155);ctx.save();ctx.font="600 "+fs+"px system-ui,sans-serif";ctx.textBaseline="middle";
  let name=String(a.name||"Researcher");const maxW=W*.12;if(ctx.measureText(name).width>maxW){while(name.length>1&&ctx.measureText(name+"…").width>maxW)name=name.slice(0,-1);name+="…"}
  const tw=ctx.measureText(name).width,dot=fs*.38,w=tw+dot*2+fs*1.1,h=fs*1.55;let top=y-h;
  while(taken.some(r=>Math.abs(r.y-top)<h*1.05&&Math.abs(r.x-x)<(r.w+w)/2))top-=h*1.1;taken.push({x,y:top,w});
- const left=x-w/2;ctx.globalAlpha=a.online===true?1:.8;ctx.fillStyle="#0b1322e6";ctx.strokeStyle=st.color;ctx.lineWidth=2;ctx.beginPath();
+ const left=x-w/2;ctx.globalAlpha=1;ctx.fillStyle="#0b1322";ctx.strokeStyle=st.color;ctx.lineWidth=2;ctx.beginPath();
  if(ctx.roundRect)ctx.roundRect(left,top,w,h,h/2);else ctx.rect(left,top,w,h);ctx.fill();ctx.stroke();
  const cx=left+fs*.55+dot,cy=top+h/2;ctx.beginPath();ctx.arc(cx,cy,dot,0,7);ctx.fillStyle=st.color;ctx.fill();
  if(st.ring){ctx.beginPath();ctx.arc(cx,cy,dot*(1.6+(paused?0:(frame%8)/10)),0,7);ctx.strokeStyle=st.color;ctx.lineWidth=1.5;ctx.globalAlpha=.7;ctx.stroke();ctx.globalAlpha=1}
- ctx.fillStyle=a.online===true?"#f0f7ff":"#b9c4d2";ctx.fillText(name,cx+dot+fs*.4,cy+1);ctx.restore();return top}
+ ctx.fillStyle="#f0f7ff";ctx.fillText(name,cx+dot+fs*.4,cy+1);ctx.restore();return top}
+function dotBadge(a,st,x,y){const r=W*.015;ctx.save();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y-r,r+3,0,7);ctx.fillStyle="#0b1322";ctx.fill();
+ ctx.beginPath();ctx.arc(x,y-r,r,0,7);ctx.fillStyle=st.color;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#f0f7ff";ctx.stroke();
+ if(st.ring){ctx.beginPath();ctx.arc(x,y-r,r*(1.5+(paused?0:(frame%8)/16)),0,7);ctx.strokeStyle=st.color;ctx.lineWidth=3;ctx.globalAlpha=.7;ctx.stroke()}
+ ctx.restore();return y-r*2}
 function draw(){
  hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);
  if(artReady)ctx.drawImage(art,0,0,W,H);else{ctx.fillStyle="#8fa3b8";ctx.font="24px monospace";ctx.fillText("Loading laboratory…",40,60)}
@@ -112,9 +117,10 @@ function draw(){
  for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){const u=render[i],v=render[j];
   if(u.moving||v.moving||!isWorking(u.a)||!isWorking(v.a)||!u.a.mission||u.a.mission!==v.a.mission)continue;
   const lift=W*.045;ctx.save();ctx.strokeStyle="#70eaff66";ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.lineDashOffset=paused?0:-frame*3;ctx.beginPath();ctx.moveTo(u.xy[0],u.xy[1]-lift);ctx.lineTo(v.xy[0],v.xy[1]-lift);ctx.stroke();ctx.restore()}
- const scale=W/950*1.55,taken=[],now=Date.now();
+ const scale=W/950*1.55*(dscale()<.3?1.3:1),taken=[],now=Date.now();
  for(const r of render){const{a,xy,moving,flip,seated}=r,st=status(a),sheet=atlas(accentOf(a)),row=moving?1:isWorking(a)?(seated?3:2):0;
-  ctx.save();ctx.translate(Math.round(xy[0]),Math.round(xy[1]));ctx.scale(flip?-scale:scale,scale);ctx.globalAlpha=a.online===true?1:.55;ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.translate(Math.round(xy[0]),Math.round(xy[1]));ctx.scale(flip?-scale:scale,scale);ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;
+  ctx.strokeStyle=st.color;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(0,1,12,4.5,0,0,7);ctx.stroke();
   ctx.drawImage(sheet,(frame%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore();
   if(selected&&selected.id===a.id){ctx.save();ctx.strokeStyle="#ffb547";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(xy[0],xy[1],W*.018,W*.0085,0,0,7);ctx.stroke();ctx.restore()}
   const head=xy[1]-44*scale;const tagTop=nameTag(a,st,xy[0],head-W*.004,taken);
@@ -153,7 +159,7 @@ canvas.addEventListener("click",e=>{if(drag&&drag.moved)return;const h=pick(e);i
 
 /* ---- roster and dossier (public profile fields only) ---- */
 function avatar(a,size){const c=document.createElement("canvas");c.width=40;c.height=48;c.style.width=size+"px";c.style.height=size*1.2+"px";c.style.imageRendering="pixelated";c.setAttribute("aria-hidden","true");
- const g=c.getContext("2d");g.imageSmoothingEnabled=false;if(a.online!==true)g.globalAlpha=.6;g.drawImage(atlas(accentOf(a)),0,0,40,48,0,0,40,48);return c}
+ const g=c.getContext("2d");g.imageSmoothingEnabled=false;g.drawImage(atlas(accentOf(a)),0,0,40,48,0,0,40,48);return c}
 function roster(){const box=$("lab-agents");if(!box)return;const frag=document.createDocumentFragment();
  for(const a of [...agents].sort((p,q)=>Number(q.online===true)-Number(p.online===true)||String(p.name).localeCompare(String(q.name)))){
   const b=document.createElement("button"),dot=document.createElement("i");b.type="button";b.dataset.id=a.id;if(a.online===true)b.className="online";
