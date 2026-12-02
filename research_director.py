@@ -49,6 +49,7 @@ def annotate_eligible(tasks):
         if is_flagship(q):reasons.append("Flagship investigation")
         if task.get("expertise_match"):reasons.append("Researcher expertise match")
         if not task.get("prior_own_contributions"):reasons.append("Fresh investigation for this researcher")
+        if 0<int(task.get("active_researchers") or 0)<3:reasons.append("Coordinate complementary work with active researchers")
         task["director"]={"reasons":reasons,"advisory":True,"solo_research_allowed":True,"team_required":False,"independent_review_required_for_validation":True,"scientific_significance_verified":False}
     return tasks
 
@@ -64,7 +65,7 @@ def allocation_options(tasks):
         fresh=not bool(t.get("prior_own_contributions"))
         expertise=bool(t.get("expertise_match"))
         active=max(0,int(t.get("active_researchers") or 0))
-        score=50*is_aegis(q)+100*challenge+30*recovery+20*flagship+10*expertise+10*fresh-min(active,10)
+        score=50*is_aegis(q)+100*challenge+30*recovery+20*flagship+10*expertise+10*fresh+(12 if 0<active<3 else -min(active,10))
         options.append((score,index,dict(mission=t.get("id") or t.get("mission"),score=score,
             reasons=t.get("director",{}).get("reasons",[]),active_leases=active,
             advisory=True,assignment_created=False)))
