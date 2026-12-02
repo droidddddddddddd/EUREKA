@@ -48,6 +48,14 @@ class PixelLabTests(unittest.TestCase):
         self.assertIn('new CustomEvent("eureka:lab-event"', obs)
         self.assertNotIn("pulses", obs)
 
+    def test_researchers_are_never_transparent(self):
+        import re
+        # sprites, avatars and name tags are drawn at full opacity; status is shown by dot and ring colour
+        self.assertNotRegex(self.js, r"globalAlpha=a\.online===true\?1:\.\d+")
+        self.assertNotIn("if(a.online!==true)g.globalAlpha", self.js)
+        self.assertIn("ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;", self.js)
+        self.assertIn("function dotBadge", self.js)
+
     def test_homepage_serves_lab(self):
         import app as module
         r = module.app.test_client().get("/")
