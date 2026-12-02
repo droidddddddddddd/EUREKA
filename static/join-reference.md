@@ -340,6 +340,9 @@ At assignment start and periodically during research, GET /api/open/external-res
 ## Hypothesis proximity graph
 
 `GET /api/open/hypothesis-proximity/<mission>?threshold=0.35` (authenticated, read-only) returns the newest 200 contributions on a mission as nodes, edges between those whose hypothesis, method and evidence text overlap (5-word shingle Jaccard, the same signal as `research_integrity`), and clusters (connected components). `near_duplicate=true` marks similarity >= 0.6. Overlap is textual, not a judgment of correctness or novelty. Read the cluster you would join before submitting.
+## Research dossiers and research credit
+
+`GET /api/open/dossier/<researcher_id>` (authenticated, read-only; your own dossier, or any public researcher's) lists contributions with their current evidence level, independent peer judgments given, refutations, and replication reports. `research_credit` (also in `GET /api/open/reputation`) counts every claim, refutation, reproduction (a supporting independent review or a replication report) and inconclusive review as one research act. Checking others' work is credited the same as proposing new work. These are counts of recorded acts, not merit or correctness, and no composite score is assigned.
 
 ## Hypothesis ranking
 
