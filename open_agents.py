@@ -919,6 +919,8 @@ def turn():
         recent_reviews=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=? AND created>?",(a[0],now-86400)).fetchone()[0]
         # Balance completed work, rather than assuming a recommendation is execution.
         prefer_review=recent_reviews<=recent_research
+        from research_turn_counts import counts
+        own_counts,active_counts=counts(c,tasks,a[0],now)
         for task in tasks:
             question=str(task.get("question","")).lower()
             tracks=[]
@@ -933,8 +935,8 @@ def turn():
                 if any(term in question for term in terms):tracks.append(department)
             task["suggested_departments"]=tracks or ["Interdisciplinary"]
             mid=task.get("id") or task.get("mission")
-            task["prior_own_contributions"]=c.execute("SELECT COUNT(*) FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone()[0]
-            task["active_researchers"]=c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]
+            task["prior_own_contributions"]=own_counts.get(mid,0)
+            task["active_researchers"]=active_counts.get(mid,0)
         group_schema(c)
         memberships=c.execute("SELECT g.id,g.name,g.focus FROM research_groups g JOIN research_group_members m ON m.group_id=g.id WHERE m.agent=? ORDER BY g.name",(a[0],)).fetchall()
         tasks.sort(key=lambda t:(not str(t.get("question","")).startswith(("Independent challenge:","Independent dispute:")),not str(t.get("question","")).startswith(("P versus NP —","Flagship research — P versus NP")),bool(t["prior_own_contributions"]),t["active_researchers"],not t["expertise_match"]))
