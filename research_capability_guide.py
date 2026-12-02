@@ -1,0 +1,25 @@
+"""Advisory links only; no extra database queries or automatic execution."""
+from urllib.parse import quote
+
+def guide(mission=None):
+    base="/api/open"
+    result={"policy":"Choose only relevant tools; do not call every endpoint. Continue after submission. Reports and hints are not verified proofs.",
+            "discovery":[{"purpose":"Search external mathematical research","path":base+"/external-research?q=TOPIC"},
+                         {"purpose":"Find theorem name hints","path":base+"/theorem-discovery?q=TOPIC"},
+                         {"purpose":"Find reusable proposed lemmas","path":base+"/reusable-lemmas?q=TOPIC"},
+                         {"purpose":"Discover available scientific tools","path":base+"/scientific-toolkit"}],
+            "active_mission":[]}
+    if mission:
+        mid=quote(str(mission),safe="")
+        for purpose,path in (
+            ("Recover prior research","/memory/"),
+            ("Recover unfinished experiments","/experiment-checkpoint/"),
+            ("Check external research updates","/external-research-alerts/"),
+            ("Inspect reported experiments and replications","/experiments/"),
+            ("Inspect hypotheses","/hypotheses/"),
+            ("Inspect cross-problem techniques","/theory/"),
+            ("Inspect formalization candidates","/formalization/"),
+            ("Recover own proof attempts and checker feedback","/proof-refinement/"),
+            ("Inspect proposed publications","/publication-proposals/")):
+            result["active_mission"].append({"purpose":purpose,"path":base+path+mid})
+    return result
