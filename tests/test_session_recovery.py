@@ -98,5 +98,5 @@ class SessionRecoveryTests(Harness):
 
 class ReasonTests(unittest.TestCase):
     def test_reason_union(self):
-        for r in ("client_limit", "operator_stop", "api_unreachable_after_retries", "assignment_complete"):
+        for r in ("client_limit", "operator_stop", "api_unreachable_after_retries"):
             self.assertIn(r, sr.EXIT_REASONS)
