@@ -117,9 +117,11 @@ class GeneralChatAndFreshReviewTests(Harness):
         now = int(time.time())
         with agent_api.db() as c:
             for i in range(7):
-                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("old-"+str(i),"m1",b,"{}",i+1))
+                c.execute("INSERT INTO missions VALUES(?,?,?,NULL)", ("old-m"+str(i),"Old fixture "+str(i),"queued"))
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("old-"+str(i),"old-m"+str(i),b,"{}",i+1))
             for i in range(3):
-                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("new-"+str(i),"m1",b,"{}",now-i))
+                c.execute("INSERT INTO missions VALUES(?,?,?,NULL)", ("new-m"+str(i),"New fixture "+str(i),"queued"))
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("new-"+str(i),"new-m"+str(i),b,"{}",now-i))
             c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("own","m1",a,"{}",now))
         response = self.client.get("/api/v1/peer-reviews/tasks", headers=ha)
         self.assertEqual(response.status_code, 200, response.json)
