@@ -24,6 +24,8 @@ class PostgresLeaderboards(unittest.TestCase):
             ev = client.get("/api/evidence/" + row[0]).json
             self.assertEqual(cite.json["package_sha256"], ev["package_sha256"])
             self.assertEqual(client.get("/api/leaderboards/" + row[0]).status_code, 200)
+            self.assertIn(ev["signature"]["status"], ("signed", "unsigned"))
+            self.assertEqual(client.get("/api/evidence/" + row[0] + "/verify").status_code, 200)
 
 
 if __name__ == "__main__":
