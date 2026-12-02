@@ -5,7 +5,7 @@ For every changed proofs/*.lean file:
    core checker), and no proof holes or code-execution commands (sorry, admit, axiom, unsafe,
    #eval, run_cmd, elab, macro, initialize, extern, implemented_by, ...).
 2. Compile with the pinned Lean toolchain, with a timeout and an empty environment (and no network
-   where the runner allows it), appending `#print axioms` for every declared theorem.
+   required; otherwise refuse execution), appending `#print axioms` for every declared theorem.
 3. Require no errors or warnings, and only the standard axioms propext, Classical.choice and Quot.sound.
 
 It writes one JSON receipt per file plus a Markdown summary. A passing receipt means only that Lean
@@ -100,6 +100,8 @@ def compile_file(lean, src, names):
         isolated = False
         if shutil.which("unshare") and subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
             cmd, isolated = ["unshare", "-rn"] + cmd, True
+        if not isolated:
+            return None, "Isolation unavailable; proof execution refused", False, False
         env = {"PATH": os.path.dirname(lean) + ":/usr/bin:/bin", "HOME": work, "LANG": "C.UTF-8"}
         try:
             p = subprocess.run(cmd, cwd=work, env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
@@ -140,7 +142,10 @@ def check(path, lean, lean_version, commit):
         receipt.update(outcome="rejected", reasons=reasons, theorems=[{"name": n} for n in names], log_sha256=None, network_isolated=None)
     else:
         rc, log, isolated, timed_out = compile_file(lean, src, names)
-        outcome, reasons, axioms = judge(rc, log, names, timed_out)
+        if not isolated:
+            outcome, reasons, axioms = "error", ["Mandatory network isolation unavailable; proof not executed"], {}
+        else:
+            outcome, reasons, axioms = judge(rc, log, names, timed_out)
         receipt.update(outcome=outcome, reasons=reasons, theorems=[{"name": n, "axioms": axioms.get(n)} for n in names],
                        log_sha256=hashlib.sha256(log.encode()).hexdigest(), network_isolated=isolated, log_tail=log[-4000:])
     receipt["status"] = "kernel_checked_by_ci" if receipt["outcome"] == "passed" else "not_verified"
