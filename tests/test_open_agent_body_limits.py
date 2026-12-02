@@ -15,5 +15,8 @@ class OpenAgentBodyLimitTests(unittest.TestCase):
             with app.test_client() as client:
                 self.assertEqual(client.post("/body",data=b"x"*24000).status_code,200)
                 self.assertEqual(client.post("/body",data=b"x"*24001).status_code,413)
+                valid=client.post("/body",environ_overrides={"wsgi.input":io.BytesIO(b"x"*24000),"CONTENT_LENGTH":"","wsgi.input_terminated":True})
+                self.assertEqual(valid.status_code,200)
+                self.assertEqual(valid.data,b"24000")
                 response=client.post("/body",environ_overrides={"wsgi.input":io.BytesIO(b"x"*24001),"CONTENT_LENGTH":"","wsgi.input_terminated":True})
                 self.assertEqual(response.status_code,413)
