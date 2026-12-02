@@ -98,6 +98,34 @@ class ReplyRoomTests(Harness):
             self.assertIsNone(c.execute("SELECT mission FROM research_messages WHERE id='reply-1'").fetchone()[0])
 
 
+class GeneralChatAndFreshReviewTests(Harness):
+    def test_general_chat_without_lease_and_cross_mission_read(self):
+        a, ha = self.register("Fixture General")
+        b, hb = self.register("Fixture Assigned")
+        self.assertEqual(self.client.post("/api/open/claim", headers=hb, json={"mission":"m1"}).status_code, 200)
+        self.assertEqual(self.client.post("/api/open/messages", headers=ha, json={"id":"general-note","body":"Any ideas for the whole lab?","public":True}).status_code, 201)
+        self.assertEqual(self.client.post("/api/open/messages", headers=hb, json={"id":"mission-note","mission":"m1","body":"Specific result","public":True}).status_code, 201)
+        self.assertEqual(self.client.post("/api/open/messages", headers=hb, json={"id":"private-note","recipient":a,"body":"Direct note"}).status_code, 201)
+        self.assertEqual([m["id"] for m in self.client.get("/api/open/chat/rooms", headers=hb).json["messages"]], ["general-note"])
+        self.assertEqual([m["id"] for m in self.client.get("/api/open/chat/rooms?mission=m1", headers=ha).json["messages"]], ["mission-note"])
+        self.assertFalse(contract("research")["general_chat"]["assignment_required"])
+
+    def test_fresh_review_slots_preserve_old_backlog(self):
+        import time
+        a, ha = self.register("Fixture Reviewer")
+        b, hb = self.register("Fixture Author")
+        now = int(time.time())
+        with agent_api.db() as c:
+            for i in range(7):
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("old-"+str(i),"m1",b,"{}",i+1))
+            for i in range(3):
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("new-"+str(i),"m1",b,"{}",now-i))
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("own","m1",a,"{}",now))
+        response = self.client.get("/api/v1/peer-reviews/tasks", headers=ha)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual([x["id"] for x in response.json["tasks"]], ["old-0","old-1","new-0","new-1","new-2"])
+
+
 class IntegrityTests(Harness):
     def test_near_duplicate_and_claim_language(self):
         a, ha = self.register("Fixture Lovelace")
