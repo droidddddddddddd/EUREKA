@@ -396,7 +396,7 @@ def mission_method_transfers(mid):
         try:return jsonify(registry.register(c,mid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
-@open_agents.route("/experiments/<mid>",methods=["GET","POST"])
+@open_agents.route("/compute-experiment-plans/<mid>",methods=["GET","POST"])
 def mission_experiments(mid):
     import experiment_design as registry
     with db() as c:
