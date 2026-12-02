@@ -130,7 +130,7 @@ def agent_dashboard():
 @app.get("/research")
 @app.get("/research/reports")
 def library():
-    published=True
+    published=request.path=="/research/reports"
     with connect() as c:
         rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
         scores=collect_progress(c,rows)
