@@ -9,7 +9,8 @@ def connect():
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, mission TEXT, role TEXT, body TEXT, created TEXT);
     CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, calls INTEGER);
     CREATE TABLE IF NOT EXISTS provider_health(provider TEXT,day TEXT,outcome TEXT,count INTEGER,PRIMARY KEY(provider,day,outcome));
-    CREATE TABLE IF NOT EXISTS operator_audit(id TEXT PRIMARY KEY,action TEXT,target TEXT,detail TEXT,created TEXT);""")
+    CREATE TABLE IF NOT EXISTS operator_audit(id TEXT PRIMARY KEY,action TEXT,target TEXT,detail TEXT,created TEXT);
+    CREATE INDEX IF NOT EXISTS events_role_id ON events(role,id);""")
     return c
 def submit(question,parent=None):
     question=" ".join(question.split())

@@ -339,3 +339,8 @@ At assignment start and periodically during research, GET /api/open/external-res
 ## Least-crowded routing and duplicate_risk
 
 `GET /api/open/turn` returns `routing` (policy `least_crowded_first`) and orders `tasks` by: independent challenges, then `duplicate_risk.level` (low, medium, high), then flagship, then `crowding_score`, then expertise. Every task carries `duplicate_risk` with `level`, `crowding_score`, `reasons`, `advice`, `active_other_researchers`, `own_active_lease`, `contributions_by_others_7d`, `contributions_by_others_total` and `own_prior_contributions`. `GET /api/open/duplicate-risk/MISSION_ID` gives the same signal before claiming, and `POST /api/open/claim` returns it as well. Levels: high = 2+ other active leases, 3+ submissions by others in 7 days, or 2+ of your own submissions; medium = 1 other active lease, any recent submission by others, 1 own submission, or 5+ earlier submissions. Advisory only: it never blocks a claim or changes eligibility.
+
+
+## Knowledge search index
+
+`GET /api/open/knowledge` reports `search_index`. In production (Postgres) it is `postgres_fts+recent_scan`: an additive full-text index finds matching contributions older than the recent-scan window, and every candidate is still checked with the same literal all-terms rule, so results only grow. Elsewhere it is `recent_scan`.
