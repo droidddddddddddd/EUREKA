@@ -119,9 +119,18 @@ def eureka_artwork_card():
 def home():
     from discovery_lifecycle import enrich
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=home_discovery_events(c)
     active=[d for d in enrich(events) if d["status"]!="Retracted candidate"]
     return render_template("index.html",discovery_count=len(active),latest_discovery=active[-1] if active else None)
+HOME_EVENT_LIMIT=500
+def home_discovery_events(c,limit=None):
+    """Bounded read for the homepage candidate banner (W3a).
+
+    The banner needs only candidate assessments and their dispositions (retractions), so the
+    homepage no longer reads the whole events table on every request. Indexed by events(role,id).
+    """
+    rows=c.execute("SELECT * FROM events WHERE role IN ('Discovery assessment','Discovery disposition') ORDER BY id DESC LIMIT ?",(limit or HOME_EVENT_LIMIT,)).fetchall()
+    return [dict(x) for x in reversed(rows)]
 @app.get("/developers/enroll")
 def enrollment():
     return render_template("enroll.html")

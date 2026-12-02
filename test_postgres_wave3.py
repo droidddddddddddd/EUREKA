@@ -17,5 +17,54 @@ class PostgresWave3(unittest.TestCase):
             self.assertEqual(rs.schedule(), 0)
 
 
+    def test_knowledge_fts_finds_older_than_scan_window(self):
+        import json, time
+        import knowledge_search as ks
+        from app import app
+        from engine import submit, connect
+        with self.env():
+            client = app.test_client()
+            reg = client.post("/api/open/register", json={"name": "CI-" + uuid.uuid4().hex[:12], "consent": True, "public": False})
+            self.assertEqual(reg.status_code, 201, reg.json)
+            aid, h = reg.json["agent_id"], {"Authorization": "Bearer " + reg.json["token"]}
+            marker = "zq" + uuid.uuid4().hex[:10]
+            q1, q2 = "FTS fixture old " + uuid.uuid4().hex, "FTS fixture new " + uuid.uuid4().hex
+            submit(q1); submit(q2)
+            now = int(time.time())
+            with connect() as c:
+                m1 = c.execute("SELECT id FROM missions WHERE question=?", (q1,)).fetchone()[0]
+                m2 = c.execute("SELECT id FROM missions WHERE question=?", (q2,)).fetchone()[0]
+                old = {"hypothesis": "Residues " + marker + " descend", "method": "m", "evidence": "e", "limitations": "l"}
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("fts-old-" + marker, m1, aid, json.dumps(old), now - 100000))
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("fts-new-" + marker, m2, aid, json.dumps(dict(old, hypothesis="unrelated")), now))
+            with patch.object(ks, "SCAN_LIMIT", 1):
+                r = client.get("/api/open/knowledge?q=" + marker + " residues", headers=h)
+                self.assertEqual(r.status_code, 200, r.json)
+                self.assertEqual(r.json["search_index"], "postgres_fts+recent_scan")
+                self.assertEqual([x["id"] for x in r.json["records"]], ["fts-old-" + marker])
+                # Literal phrase semantics preserved after the FTS prefilter.
+                r = client.get("/api/open/knowledge?q=%22residues " + marker + " descend%22", headers=h)
+                self.assertEqual([x["id"] for x in r.json["records"]], ["fts-old-" + marker])
+                r = client.get("/api/open/knowledge?q=%22descend residues%22 " + marker, headers=h)
+                self.assertEqual(r.json["total_matches"], 0)
+                r = client.get("/api/open/knowledge?q=" + marker + " absentword", headers=h)
+                self.assertEqual(r.json["total_matches"], 0)
+                with patch.dict(os.environ, {"EUREKA_KNOWLEDGE_FTS": "off"}):
+                    r = client.get("/api/open/knowledge?q=" + marker, headers=h)
+                self.assertEqual(r.json["search_index"], "recent_scan")
+            with connect() as c:
+                names = {row[0] for row in c.execute("SELECT indexname FROM pg_indexes WHERE indexname IN ('contributions_body_fts','missions_question_fts','events_role_id')").fetchall()}
+            self.assertEqual(names, {"contributions_body_fts", "missions_question_fts", "events_role_id"})
+
+    def test_homepage_bounded_events(self):
+        from app import app, home_discovery_events
+        from engine import connect
+        with self.env():
+            self.assertEqual(app.test_client().get("/").status_code, 200)
+            with connect() as c:
+                rows = home_discovery_events(c, 5)
+                self.assertTrue(all(r["role"] in ("Discovery assessment", "Discovery disposition") for r in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
