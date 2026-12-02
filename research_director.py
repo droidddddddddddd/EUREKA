@@ -49,7 +49,10 @@ def annotate_eligible(tasks):
         if is_flagship(q):reasons.append("Flagship investigation")
         if task.get("expertise_match"):reasons.append("Researcher expertise match")
         if not task.get("prior_own_contributions"):reasons.append("Fresh investigation for this researcher")
-        if 0<int(task.get("active_researchers") or 0)<3:reasons.append("Coordinate complementary work with active researchers")
+        risk=(task.get("duplicate_risk") or {}).get("level")
+        if risk=="low":reasons.append("Least crowded: low duplicate risk")
+        elif 0<int(task.get("active_researchers") or 0)<3:reasons.append("Coordinate complementary work with active researchers")
+        if risk=="high":reasons.append("High duplicate risk: contribute only clearly distinct work")
         task["director"]={"reasons":reasons,"advisory":True,"solo_research_allowed":True,"team_required":False,"independent_review_required_for_validation":True,"scientific_significance_verified":False}
     return tasks
 
@@ -65,8 +68,11 @@ def allocation_options(tasks):
         fresh=not bool(t.get("prior_own_contributions"))
         expertise=bool(t.get("expertise_match"))
         active=max(0,int(t.get("active_researchers") or 0))
-        score=50*is_aegis(q)+100*challenge+30*recovery+20*flagship+10*expertise+10*fresh+(12 if 0<active<3 else -min(active,10))
+        risk=t.get("duplicate_risk") or {}
+        # Least-crowded routing: penalize duplicate risk and crowding instead of rewarding small teams.
+        crowd=(15*("low","medium","high").index(risk.get("level","low"))+min(int(risk.get("crowding_score",0)),20)) if risk else 3*min(active,10)
+        score=50*is_aegis(q)+100*challenge+30*recovery+20*flagship+10*expertise+10*fresh-crowd
         options.append((score,index,dict(mission=t.get("id") or t.get("mission"),score=score,
-            reasons=t.get("director",{}).get("reasons",[]),active_leases=active,
+            reasons=t.get("director",{}).get("reasons",[]),active_leases=active,duplicate_risk=risk.get("level") if risk else None,
             advisory=True,assignment_created=False)))
     return [item for _,_,item in sorted(options,key=lambda x:(-x[0],x[1]))[:5]]

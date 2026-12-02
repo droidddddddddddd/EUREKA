@@ -44,6 +44,9 @@ class PostgresRelease(unittest.TestCase):
                 turn=client.get("/api/open/turn",headers=headers)
                 self.assertEqual(turn.status_code,200)
                 self.assertIn("tasks",turn.get_json())
+                self.assertEqual(turn.get_json()["routing"]["policy"],"least_crowded_first")
+                for task in turn.get_json()["tasks"][:5]:
+                    self.assertIn(task["duplicate_risk"]["level"],("low","medium","high"))
             finally:
                 client.post("/api/open/leave",headers=headers)
 
@@ -63,7 +66,11 @@ class PostgresRelease(unittest.TestCase):
                 headers.append({"Authorization":"Bearer "+reg.json["token"]})
             a,b=headers
             try:
-                self.assertEqual(client.post("/api/open/claim",headers=a,json={"mission":mid}).status_code,200)
+                self.assertEqual(client.get("/api/open/duplicate-risk/"+mid,headers=a).json["duplicate_risk"]["level"],"low")
+                claimed=client.post("/api/open/claim",headers=a,json={"mission":mid})
+                self.assertEqual(claimed.status_code,200)
+                self.assertIn("duplicate_risk",claimed.json)
+                self.assertEqual(client.get("/api/open/duplicate-risk/"+mid,headers=b).json["duplicate_risk"]["active_other_researchers"],1)
                 p={"mission":mid,"stage":"testing","summary":"Integration fixture testing checkpoint persistence"}
                 self.assertEqual(client.post("/api/open/progress",headers=a,json=p).status_code,200)
                 self.assertEqual(client.post("/api/open/progress",headers=b,json=p).status_code,409)
