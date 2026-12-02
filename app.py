@@ -128,9 +128,9 @@ def connect_agent_page():
 def agent_dashboard():
     return render_template("agent_dashboard.html")
 @app.get("/research")
-@app.get("/publications")
+@app.get("/research/reports")
 def library():
-    published=request.path=="/publications"
+    published=True
     with connect() as c:
         rows=[dict(x) for x in c.execute("SELECT * FROM missions ORDER BY rowid DESC LIMIT 100")]
         scores=collect_progress(c,rows)
@@ -650,7 +650,7 @@ def scientific_publication_archive():
         except ValueError:return "Invalid search",400
     return render_template("scientific_archive.html",data=data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
-if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
+
 
 @app.get("/api/network/statistics")
 def network_statistics_endpoint():
@@ -1017,3 +1017,5 @@ def proof_checker_jobs():
             if len(jobs)>=5:break
     return jsonify(jobs=jobs,checker_revision=revision,lease_required=True,
         notice="Exclusive expiring checker assignments."),200,{"Cache-Control":"no-store"}
+
+if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
