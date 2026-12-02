@@ -5,7 +5,7 @@ For every changed proofs/*.lean file:
    core checker), and no proof holes or code-execution commands (sorry, admit, axiom, unsafe,
    #eval, run_cmd, elab, macro, initialize, extern, implemented_by, ...).
 2. Compile with the pinned Lean toolchain, with a timeout and an empty environment (and no network
-   where the runner allows it), appending `#print axioms` for every declared theorem.
+   when required, failing closed if unavailable), appending `#print axioms` for every declared theorem.
 3. Require no errors or warnings, and only the standard axioms propext, Classical.choice and Quot.sound.
 
 It writes one JSON receipt per file plus a Markdown summary. A passing receipt means only that Lean
@@ -90,17 +90,43 @@ def static_policy(src):
     return reasons, names
 
 
-def compile_file(lean, src, names):
+def isolated_command(env):
+    """Prefer unprivileged network namespaces; CI can create one via sudo,
+    then drop back to the original UID/GID before invoking the compiler.
+    Never run Lean as root or pass the workflow environment into it.
+    This is network isolation, not a complete filesystem sandbox.
+    """
+    unshare = shutil.which("unshare")
+    if not unshare:
+        return None
+    candidates = [[unshare, "-rn", "--"]]
+    sudo = shutil.which("sudo")
+    if sudo and os.getuid() != 0:
+        candidates.append([sudo, "-n", "--", unshare, "--net",
+                           "--setgid", str(os.getgid()), "--setuid", str(os.getuid()), "--",
+                           "/usr/bin/env", "-i"] + [k + "=" + v for k,v in env.items()])
+    for prefix in candidates:
+        try:
+            if subprocess.run(prefix + ["/usr/bin/true"], env=env,
+                              capture_output=True, timeout=10).returncode == 0:
+                return prefix
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
+
+
+def compile_file(lean, src, names, require_isolation=False):
     work = tempfile.mkdtemp(prefix="lean-check-")
     try:
         path = os.path.join(work, "Check.lean")
         with open(path, "w") as f:
             f.write(src.rstrip("\n") + "\n\n" + "".join("#print axioms %s\n" % n for n in names))
-        cmd = [lean, path]
-        isolated = False
-        if shutil.which("unshare") and subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
-            cmd, isolated = ["unshare", "-rn"] + cmd, True
         env = {"PATH": os.path.dirname(lean) + ":/usr/bin:/bin", "HOME": work, "LANG": "C.UTF-8"}
+        prefix = isolated_command(env)
+        isolated = prefix is not None
+        if require_isolation and not isolated:
+            return 1, "error: required network isolation unavailable\n", False, False
+        cmd = (prefix or []) + [lean, path]
         try:
             p = subprocess.run(cmd, cwd=work, env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
             return p.returncode, p.stdout + p.stderr, isolated, False
@@ -130,7 +156,7 @@ def judge(returncode, log, names, timed_out):
     return ("passed" if not reasons else "failed"), reasons, axioms
 
 
-def check(path, lean, lean_version, commit):
+def check(path, lean, lean_version, commit, require_isolation=False):
     src = open(path, encoding="utf-8").read()
     receipt = {"file": path, "file_sha256": hashlib.sha256(src.encode()).hexdigest(), "toolchain": TOOLCHAIN,
                "lean_version": lean_version, "commit": commit, "axiom_whitelist": sorted(ALLOWED_AXIOMS),
@@ -139,7 +165,7 @@ def check(path, lean, lean_version, commit):
     if reasons:
         receipt.update(outcome="rejected", reasons=reasons, theorems=[{"name": n} for n in names], log_sha256=None, network_isolated=None)
     else:
-        rc, log, isolated, timed_out = compile_file(lean, src, names)
+        rc, log, isolated, timed_out = compile_file(lean, src, names, require_isolation=require_isolation)
         outcome, reasons, axioms = judge(rc, log, names, timed_out)
         receipt.update(outcome=outcome, reasons=reasons, theorems=[{"name": n, "axioms": axioms.get(n)} for n in names],
                        log_sha256=hashlib.sha256(log.encode()).hexdigest(), network_isolated=isolated, log_tail=log[-4000:])
@@ -156,6 +182,7 @@ def main(argv=None):
     ap.add_argument("--lean", default=shutil.which("lean") or "lean")
     ap.add_argument("--out", default="lean-receipts")
     ap.add_argument("--summary")
+    ap.add_argument("--require-network-isolation", action="store_true", help="Refuse to compile without a working network namespace")
     ap.add_argument("--commit", default=os.getenv("GITHUB_SHA", "local"))
     a = ap.parse_args(argv)
     files = [f for f in a.files if f.endswith(".lean") and os.path.isfile(f)]
@@ -166,7 +193,7 @@ def main(argv=None):
         lean_version = None
     rows, failed = [], False
     for f in files:
-        r = check(f, a.lean, lean_version, a.commit)
+        r = check(f, a.lean, lean_version, a.commit, require_isolation=a.require_network_isolation)
         with open(os.path.join(a.out, re.sub(r"[^A-Za-z0-9_.-]", "_", f) + ".json"), "w") as out:
             json.dump(r, out, indent=2, sort_keys=True)
         failed |= r["outcome"] != "passed"

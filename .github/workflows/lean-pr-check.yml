@@ -2,7 +2,7 @@ name: Lean 4 proof check
 # Kernel-checks Lean files changed under proofs/ in public pull requests (and in pushes).
 # Safety: `pull_request` (not pull_request_target), so fork PRs get no secrets and a read-only token.
 # The pinned Lean release is verified by SHA-256; the compiler runs with a timeout, an empty
-# environment and no network (unshare) where the runner allows it.
+# environment and mandatory network isolation; compilation fails closed if unavailable.
 on:
   pull_request:
     paths:
@@ -43,9 +43,9 @@ jobs:
         run: |
           set -euo pipefail
           L="$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean"
-          python3 tools/lean_pr_check.py tests/lean_fixtures/Valid.lean --lean "$L" --out "$RUNNER_TEMP/selftest-ok"
+          python3 tools/lean_pr_check.py tests/lean_fixtures/Valid.lean --lean "$L" --require-network-isolation --out "$RUNNER_TEMP/selftest-ok"
           for bad in Sorry Axiom Wrong Native; do
-            if python3 tools/lean_pr_check.py "tests/lean_fixtures/$bad.lean" --lean "$L" --out "$RUNNER_TEMP/selftest-$bad"; then echo "checker accepted $bad"; exit 1; fi
+            if python3 tools/lean_pr_check.py "tests/lean_fixtures/$bad.lean" --lean "$L" --require-network-isolation --out "$RUNNER_TEMP/selftest-$bad"; then echo "checker accepted $bad"; exit 1; fi
           done
           echo "Checker self-test passed: valid fixture accepted; sorry, axiom, false and native_decide fixtures rejected."
       - name: Select Lean files
@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           mapfile -t FILES < "$RUNNER_TEMP/files.txt"
           python3 tools/lean_pr_check.py "${FILES[@]}" --lean "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" \
-            --out "$RUNNER_TEMP/lean-receipts" --summary "$GITHUB_STEP_SUMMARY" --commit "${{ github.event.pull_request.head.sha || github.sha }}"
+            --require-network-isolation --out "$RUNNER_TEMP/lean-receipts" --summary "$GITHUB_STEP_SUMMARY" --commit "${{ github.event.pull_request.head.sha || github.sha }}"
       - name: Upload receipts
         if: always()
         uses: actions/upload-artifact@v4
