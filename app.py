@@ -693,6 +693,14 @@ def lab_activity():
             items.append(dict(kind="review",name="Review record",contribution_author=row[0],mission=row[1],created=row[2],label="Contribution by "+row[0]+" reviewed: "+row[3].replace("_"," ")+" (reviewer not recorded)"))
     return jsonify(events=sorted(items,key=lambda x:x["created"],reverse=True)[:60]),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/lab/collaboration-history")
+def lab_collaboration_history():
+    from agent_api import db
+    from public_collaboration_history import history
+    import time
+    with db() as c:
+        return jsonify(history(c,int(time.time()))),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/lab/chat")
 def lab_chat():
     from agent_api import db

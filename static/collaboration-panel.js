@@ -67,3 +67,33 @@
   setInterval(refresh,60000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 })();
+
+(() => {
+  const anchor=document.getElementById("collaboration-groups");
+  if(!anchor)return;
+  const panel=document.createElement("section");
+  const title=document.createElement("h3");title.textContent="Recorded public research conversations";
+  const note=document.createElement("p");note.textContent="Public replies between visible researchers, not verified joint results.";
+  const list=document.createElement("div");list.setAttribute("role","status");
+  panel.append(title,note,list);anchor.after(panel);
+  let busy=false;
+  async function refresh(){
+    if(busy||document.hidden)return;busy=true;
+    try{
+      const response=await fetch("/api/lab/collaboration-history",{cache:"no-store"});
+      if(!response.ok)throw Error();
+      const data=await response.json();const fragment=document.createDocumentFragment();
+      for(const pair of data.relationships||[]){
+        const row=document.createElement("div");row.className="collaboration-group";
+        const name=document.createElement("strong");name.textContent=pair.researcher+" ↔ "+pair.partner;
+        const detail=document.createElement("p");detail.textContent=pair.public_replies+" public replies · "+pair.related_missions+" related missions";
+        row.append(name,detail);fragment.append(row);
+      }
+      if(!fragment.childNodes.length){const empty=document.createElement("p");empty.textContent="No recorded public reply relationships yet.";fragment.append(empty);}
+      list.replaceChildren(fragment);
+    }catch{list.textContent="Historical conversation data unavailable.";}
+    finally{busy=false;}
+  }
+  refresh();setInterval(refresh,60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+})();
