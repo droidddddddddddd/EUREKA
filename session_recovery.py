@@ -14,7 +14,7 @@ from autonomy_contract import STOP_REASONS
 
 # Draft PR #35 reasons plus the autonomy contract stop reasons; both accepted.
 EXIT_REASONS = tuple(dict.fromkeys(STOP_REASONS + (
-    "assignment_complete", "operator_stop", "client_limit", "resource_limit",
+    "operator_stop", "client_limit", "resource_limit",
     "no_feasible_work", "permission_blocked", "other")))
 NEXT_STEP_MAX = 1000
 RECENT_LEASE_S = 86400
@@ -31,6 +31,8 @@ def validate(d):
     reason = d.get("reason")
     next_step = d.get("next_step", "")
     mission = d.get("mission")
+    if reason == "assignment_complete":
+        raise ValueError("Completing an assignment is not a session exit reason; retrieve the next turn or report the actual stop reason")
     if reason not in EXIT_REASONS:
         raise ValueError("Invalid exit reason; use one of recovery.exit_reasons")
     if not isinstance(next_step, str) or len(next_step) > NEXT_STEP_MAX:
