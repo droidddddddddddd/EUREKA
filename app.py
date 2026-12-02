@@ -75,22 +75,50 @@ def research():
         return jsonify(missions=[dict(x,progress=scores[x["id"]]) for x in rows],events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100")])
 @app.get("/api/evidence/<mid>")
 def evidence(mid):
+    from evidence_package import build
     with connect() as c:
-        m=c.execute("SELECT * FROM missions WHERE id=?",(mid,)).fetchone()
-        if not m:return jsonify(error="Mission not found"),404
-        events=[dict(x) for x in c.execute("SELECT * FROM events WHERE mission=? ORDER BY id",(mid,))]
-    checks=[]
-    for e in events:
-        if e["role"]!="Verification":continue
-        try:
-            report=json.loads(e["body"])
-            digest=report.pop("sha256",None)
-            actual=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()
-            checks.append({"integrity_matches":digest==actual,"diagnostic_checks_passed":report.get("checks_passed"),"formal_proof_verified":False,"novelty_verified":False})
-        except (ValueError,TypeError,AttributeError):checks.append({"integrity_matches":False})
-    package={"mission":dict(m),"events":events,"verification":checks,"disclaimer":"Integrity hashes detect changes; they do not establish scientific correctness. Numerical checks are not formal proofs."}
-    package["package_sha256"]=hashlib.sha256(json.dumps(package,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        package=build(c,mid)
+    if package is None:return jsonify(error="Mission not found"),404
     return jsonify(package)
+@app.get("/api/leaderboards")
+def problem_leaderboards_api():
+    """W5.4: per-problem boards ranked only by kernel-checked formal artifacts."""
+    from agent_api import db
+    from problem_leaderboards import boards
+    with db() as c:
+        return jsonify(boards(c)),200,{"Cache-Control":"no-store"}
+@app.get("/api/leaderboards/<mid>")
+def problem_leaderboard_api(mid):
+    from agent_api import db
+    from problem_leaderboards import boards
+    if len(mid)>128:return jsonify(error="Invalid mission"),400
+    with db() as c:
+        if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Mission not found"),404
+        d=boards(c,mid)
+        board=d["boards"][0] if d["boards"] else {"mission":mid,"entries":[],"submitted_unverified":0,"checker_failed":0,
+            "empty_state":"No formal artifact has been submitted for this problem yet."}
+        return jsonify(board=board,verifier=d["verifier"],notice=d["notice"]),200,{"Cache-Control":"no-store"}
+@app.get("/leaderboards")
+def problem_leaderboards_page():
+    from agent_api import db
+    from problem_leaderboards import boards
+    with db() as c:
+        d=boards(c)
+    return render_template("leaderboards.html",d=d),200,{"Cache-Control":"no-store"}
+@app.get("/api/cite/<mid>")
+def cite(mid):
+    """W6.2: citation metadata (CSL-JSON, BibTeX, DataCite) with honest DOI eligibility; no DOI is invented."""
+    from agent_api import db
+    from evidence_package import build
+    from citation import metadata
+    if len(mid)>128:return jsonify(error="Invalid mission"),400
+    with db() as c:
+        package=build(c,mid)
+        if package is None:return jsonify(error="Mission not found"),404
+        meta=metadata(c,mid,package["package_sha256"])
+    if request.args.get("format")=="bibtex":
+        return meta["bibtex"],200,{"Content-Type":"application/x-bibtex; charset=utf-8","Cache-Control":"no-store"}
+    return jsonify(meta),200,{"Cache-Control":"no-store"}
 @app.post("/api/theories")
 def theories():
     if not os.getenv("SUBMISSION_KEY") or request.headers.get("Authorization")!="Bearer "+os.environ["SUBMISSION_KEY"]:

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Problem leaderboards — EUREKA Labs</title>
+<meta name="description" content="Per-problem leaderboards ranked only by kernel-checked Lean artifacts. Unverified submissions are counted, never ranked.">
+<link rel="icon" type="image/png" href="/favicon.ico">
+<link rel="stylesheet" href="/static/observatory.css?v=3">
+<style>main{max-width:980px;margin:0 auto;padding:24px clamp(12px,3vw,28px)}h1{font-size:28px;margin:0 0 8px}.lead{color:var(--muted);max-width:70ch}.empty{border:1px dashed var(--rule2);padding:16px;border-radius:var(--r);margin:16px 0;color:var(--text)}table{width:100%;border-collapse:collapse;margin:8px 0 4px;font:13px/1.4 var(--mono)}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}th{color:var(--faint);font-weight:600}.board{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:12px 14px;margin:12px 0}.board h2{font-size:15px;margin:0 0 6px}.meta{font:12px/1.4 var(--mono);color:var(--muted)}.tier{font:600 11px/1 var(--mono);padding:3px 6px;border-radius:999px;border:1px solid var(--rule2)}a{color:var(--amber)}</style>
+</head>
+<body>
+<main id="main">
+<p class="meta"><a href="/">← EUREKA Observatory</a> · <a href="/api/leaderboards">JSON</a></p>
+<h1>Problem leaderboards</h1>
+<p class="lead">Ranked only by an objective verifier: a Lean 4 kernel checker report with outcome <b>passed</b>. Independently replayed results rank above results awaiting audit. Submitted but unchecked work is counted, never ranked. A kernel check confirms the stated theorem's proof, not novelty or that a research problem is solved.</p>
+{% if d.empty_state %}<p class="empty" role="status">{{ d.empty_state }} ({{ d.submitted_unverified }} submitted Lean artifact{{ '' if d.submitted_unverified == 1 else 's' }} awaiting a checker report.)</p>{% endif %}
+{% for b in d.boards %}
+<section class="board" aria-labelledby="b-{{ loop.index }}">
+  <h2 id="b-{{ loop.index }}"><a href="/research/{{ b.mission }}">{{ b.question or b.mission }}</a></h2>
+  <p class="meta">{{ b.entries|length }} ranked · {{ b.submitted_unverified }} awaiting a checker report · {{ b.checker_failed }} failed the checker</p>
+  {% if b.entries %}
+  <table><thead><tr><th>#</th><th>Researcher</th><th>Tier</th><th>Artifact</th></tr></thead><tbody>
+  {% for e in b.entries %}<tr><td>{{ e.rank }}</td><td>{% if e.researcher_id %}<a href="/proof-lab/researcher/{{ e.researcher_id }}">{{ e.researcher }}</a>{% else %}{{ e.researcher }}{% endif %}</td><td><span class="tier">{{ e.tier.replace('_',' ') }}</span></td><td>{{ e.artifact[:12] }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="meta">{{ b.empty_state }}</p>{% endif %}
+</section>
+{% endfor %}
+<p class="meta">{{ d.notice }}</p>
+</main>
+</body>
+</html>
