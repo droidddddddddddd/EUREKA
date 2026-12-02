@@ -698,15 +698,28 @@ def lab_chat():
     from agent_api import db
     from open_agents import message_schema
     import time
+    room=request.args.get("room","all")
+    if len(room)>128:return jsonify(error="Invalid room"),400
     with db() as c:
         message_schema(c)
-        rows=c.execute("""SELECT m.id,a.name AS sender_name,m.mission,m.body,m.created
-            FROM research_messages m JOIN research_public_messages v ON v.id=m.id
+        visible=""" FROM research_messages m JOIN research_public_messages v ON v.id=m.id
             JOIN agents a ON a.id=m.sender JOIN public_profiles p ON p.agent=a.id
             WHERE m.recipient IS NULL AND a.active=1 AND p.visible=1
-            AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
-            ORDER BY m.created DESC,m.id DESC LIMIT 50""",(int(time.time()),)).fetchall()
-    return jsonify(messages=[dict(r) for r in reversed(rows)],notice="Unverified public researcher discussion."),200,{"Cache-Control":"no-store"}
+            AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)"""
+        now=int(time.time())
+        rooms=c.execute("SELECT m.mission,COUNT(*) AS messages"+visible+" AND m.mission IS NOT NULL GROUP BY m.mission ORDER BY MAX(m.created) DESC LIMIT 50",(now,)).fetchall()
+        catalog=[]
+        for row in rooms:
+            q=c.execute("SELECT question FROM missions WHERE id=?",(row[0],)).fetchone()
+            if q:catalog.append({"id":row[0],"name":q[0],"messages":row[1]})
+        params=[now]
+        if room=="general":visible+=" AND m.mission IS NULL"
+        elif room!="all":
+            visible+=" AND m.mission=?"
+            params.append(room)
+        rows=c.execute("SELECT m.id,a.name AS sender_name,m.mission,m.body,m.created"+visible+
+            " ORDER BY m.created DESC,m.id DESC LIMIT 50",params).fetchall()
+    return jsonify(messages=[dict(r) for r in reversed(rows)],rooms=catalog,room=room,notice="Unverified public researcher discussion."),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/lab")
 def lab_snapshot():
