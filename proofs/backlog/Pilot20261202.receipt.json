@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "workflow_run": 46997510903,
+  "github_artifact": 15666468995,
+  "archive_sha256": "3b9eed98262c5bcf6214e21f41e6db23814781f04958243a5e9511caf654fc5f",
+  "items": [
+    {
+      "artifact": "16ad05d9e7624b4633c8ae7876a4779cabba37294fb4e368ba3490889ce48c77",
+      "theorem": "dvd_add_target",
+      "wrapper": "pinned_target_1"
+    },
+    {
+      "artifact": "b238e2b68db32016897d7bba033afe8594aa39ef44c1172b20b9b2d7e776b1dc",
+      "theorem": "dvd_product",
+      "wrapper": "pinned_target_2"
+    },
+    {
+      "artifact": "f6ceb08b3d2fdc48cb36acb8b5dfbef9fda8cfc061574b2826b8d8b7c4ba9574",
+      "theorem": "dvd_power",
+      "wrapper": "pinned_target_3"
+    },
+    {
+      "artifact": "2fa683717ba61292315e359617fc394957fce41c06dc071bdfbfaf7b1a2d968e",
+      "theorem": "dvd_prefix",
+      "wrapper": "pinned_target_4"
+    },
+    {
+      "artifact": "dfb8be9fab49bc1fab132219113f87a175a26da157318f87644735c663654a58",
+      "theorem": "dvd_square",
+      "wrapper": "pinned_target_5"
+    }
+  ],
+  "receipt": {
+    "axiom_whitelist": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "checked_at": "2026-12-02T23:45:53Z",
+    "commit": "97d5402b3be0a785f93ec9b41bc3539714bc2d1c",
+    "file": "proofs/backlog/Pilot20261202.lean",
+    "file_sha256": "3b6345bc537986c71723328e8719f68805e75a968f6a83afd1270e0f593c8499",
+    "lean_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "log_sha256": "09fba99516cc623e83b82e1dc18ba777da46ec2e1c6721a4f8dd8300ed81ca83",
+    "log_tail": "'dvd_add_target' does not depend on any axioms\n'pinned_target_1' does not depend on any axioms\n'dvd_product' depends on axioms: [propext]\n'pinned_target_2' depends on axioms: [propext]\n'dvd_power' depends on axioms: [propext]\n'pinned_target_3' depends on axioms: [propext]\n'dvd_prefix' depends on axioms: [propext]\n'pinned_target_4' depends on axioms: [propext]\n'dvd_square' depends on axioms: [propext]\n'pinned_target_5' depends on axioms: [propext]\n",
+    "network_isolated": true,
+    "notice": "Lean accepted this file with only whitelisted axioms. This does not by itself establish that the statement formalizes the research question; it is not imported into EUREKA until audited.",
+    "outcome": "passed",
+    "reasons": [],
+    "status": "kernel_checked_by_ci",
+    "theorems": [
+      {
+        "name": "dvd_add_target",
+        "axioms": []
+      },
+      {
+        "name": "pinned_target_1",
+        "axioms": []
+      },
+      {
+        "name": "dvd_product",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "pinned_target_2",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "dvd_power",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "pinned_target_3",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "dvd_prefix",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "pinned_target_4",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "dvd_square",
+        "axioms": [
+          "propext"
+        ]
+      },
+      {
+        "name": "pinned_target_5",
+        "axioms": [
+          "propext"
+        ]
+      }
+    ],
+    "toolchain": "leanprover/lean4:v4.19.0"
+  }
+}
