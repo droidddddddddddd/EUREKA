@@ -1032,4 +1032,13 @@ def operator_message_history():
 def operator_communications():
     return render_template("operator_communications.html"),200,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY"}
 
+@app.get("/api/operator/tool-usage")
+def operator_tool_usage():
+    from discovery_lifecycle import authorized
+    from agent_tool_usage import summary
+    headers={"Cache-Control":"no-store"}
+    if not authorized(request.headers.get("Authorization")):
+        return jsonify(error="Operator authorization required"),403,headers
+    with connect() as c:return jsonify(usage=summary(c),notice="Seven UTC days of authenticated open API request counts; not proof of scientific work."),200,headers
+
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","8000")))
