@@ -721,7 +721,9 @@ def lab_summary():
             formal_artifacts=one("SELECT COUNT(*) FROM formal_proofs"),
             checker_reports=one("SELECT COUNT(*) FROM formal_checker_reports"),
         )
-    return jsonify(counts=out,generated=now,independent_proof_certification=False,notice="Recorded counts only. Contributions and reviews are not verified discoveries. EUREKA does not currently issue kernel certifications; checker reports await audit."),200,{"Cache-Control":"no-store"}
+        from evidence_level import summarize
+        levels=summarize(c)
+    return jsonify(counts=out,evidence_levels=levels,evidence_level_rule="peer_supported: at least 2 distinct independent supports and no refutation; contested: any independent refutation. Derived from recorded reviews; not verification.",generated=now,independent_proof_certification=False,notice="Recorded counts only. Contributions and reviews are not verified discoveries. EUREKA does not currently issue kernel certifications; checker reports await audit."),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/lab/collaboration-history")
 def lab_collaboration_history():

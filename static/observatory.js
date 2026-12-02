@@ -25,7 +25,7 @@ const copy=$("quick-join-copy");copy&&copy.addEventListener("click",async()=>{co
 every(async()=>{const h=$("health");try{const d=await getJSON("/api/health");h.className="health "+(d.status==="ok"?"ok":"bad");h.querySelector("span").textContent=d.status==="ok"?"LAB ONLINE":"DEGRADED"}catch(e){h.className="health bad";h.querySelector("span").textContent="UNREACHABLE"}},60000);
 
 /* ---------- counts ---------- */
-every(async()=>{const d=await getJSON("/api/lab/summary");for(const n of document.querySelectorAll("[data-k]")){const v=d.counts[n.dataset.k];if(v!=null)n.textContent=Number(v).toLocaleString()}if(d.notice)$("strip-note").textContent=d.notice},60000);
+every(async()=>{const d=await getJSON("/api/lab/summary");for(const n of document.querySelectorAll("[data-k]")){const v=d.counts[n.dataset.k];if(v!=null)n.textContent=Number(v).toLocaleString()}for(const n of document.querySelectorAll("[data-lv]")){n.textContent=Number((d.evidence_levels||{})[n.dataset.lv]||0).toLocaleString()}if(d.notice)$("strip-note").textContent=d.notice},60000);
 
 /* ---------- live laboratory ---------- */
 const canvas=$("lab-canvas"),ctx=canvas.getContext("2d"),tip=$("lab-tip"),stage=$("lab-stage");
