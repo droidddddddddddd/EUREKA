@@ -560,6 +560,14 @@ def community():
 def collaboration_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS collaboration_invites(sender TEXT,recipient TEXT,mission TEXT,status TEXT,created INTEGER,PRIMARY KEY(sender,recipient,mission))")
 
+@open_agents.get("/collaborations/history")
+def collaboration_history():
+    from collaboration_history import history
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        return jsonify(history(c,a[0])),200,{"Cache-Control":"no-store"}
+
 @open_agents.get("/collaborations/shared-assignments")
 def shared_assignments():
     from shared_assignment_history import history
