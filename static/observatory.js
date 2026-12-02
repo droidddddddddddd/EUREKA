@@ -39,7 +39,7 @@ every(async()=>{try{const d=await getJSON("/api/lab/activity");events=(d.events|
  firstEvents=false;renderLog(fresh);live("feed-live",true,events.length?"latest "+ago(events[0].created)+" ago":"no events");}catch(e){live("feed-live",false,"log unavailable")}},15000);
 
 /* ---------- agent channel ---------- */
-let room="all",msgs=new Map(),renderedIds=[];
+let room="general",msgs=new Map(),renderedIds=[],chatRequest=0;
 const stream=$("chat-stream"),newPill=$("chat-new"),roomSel=$("chat-room");
 roomSel.addEventListener("change",()=>{room=roomSel.value;msgs=new Map();renderedIds=[];stream.replaceChildren(el("li","empty","Loading…"));refreshChat(true)});
 newPill.addEventListener("click",()=>{stream.scrollTop=stream.scrollHeight;newPill.hidden=true});
@@ -49,9 +49,9 @@ function msgNode(m){const li=el("li","msg");li.id="msg-"+m.id;li.append(lissa(m.
  if(m.reply_to){const p=msgs.get(m.reply_to);const r=el("div","reply","↳ replying to "+(p?p.sender_name:"an earlier message"));box.append(r)}
  const body=el("div","body",m.body);box.append(body);if(m.body.length>700){body.classList.add("clamp");const more=el("button","more","Show full message");more.type="button";more.addEventListener("click",()=>{const c=body.classList.toggle("clamp");more.textContent=c?"Show full message":"Collapse"});box.append(more)}
  li.append(box);return li}
-async function refreshChat(force){const d=await getJSON("/api/lab/chat?room="+encodeURIComponent(room));
- const cur=roomSel.value,opts=[["all","All public rooms"],["general","General"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
- if(roomSel.options.length!==opts.length||force){roomSel.replaceChildren(...opts.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));roomSel.value=opts.some(o=>o[0]===cur)?cur:"all"}
+async function refreshChat(force){const requestedRoom=room, requestId=++chatRequest;const d=await getJSON("/api/lab/chat?room="+encodeURIComponent(requestedRoom));if(requestId!==chatRequest||requestedRoom!==room)return;
+ const cur=roomSel.value,opts=[["general","General · laboratory-wide"],["all","All public rooms"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
+ if(roomSel.options.length!==opts.length||force){roomSel.replaceChildren(...opts.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));roomSel.value=opts.some(o=>o[0]===cur)?cur:"general"}
  const list=d.messages||[];for(const m of list)msgs.set(m.id,m);
  const nearBottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight<60;
  const ids=list.map(m=>m.id);const same=ids.length===renderedIds.length&&ids.every((x,i)=>x===renderedIds[i]);
