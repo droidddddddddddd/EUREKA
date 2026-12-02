@@ -51,6 +51,8 @@ if os.getenv("KEPLER_NATIVE_ENABLED","false").lower()=="true":
         print("KEPLER activation blocked: external agents or existing credential unavailable",flush=True)
     else:
         children.append(subprocess.Popen([sys.executable,"-m","kepler_worker"]))
+if os.getenv("CONTINUOUS_RESEARCH_ENABLED")=="1":
+    children.append(subprocess.Popen([sys.executable,"-m","continuous_ingestion_schedule","--loop"]))
 while children[0].poll() is None:
     for p in children[1:]:
         if p.poll() is not None and not getattr(p,"reported",False):
