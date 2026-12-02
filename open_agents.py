@@ -1117,6 +1117,9 @@ def research_messages():
         parent=d.get("reply_to")
         if parent is not None and (not isinstance(parent,str) or not 1<=len(parent)<=128):return jsonify(error="Invalid reply reference"),400
         public=d.get("public",False)
+        mentions=d.get("mentions",[])
+        if not isinstance(mentions,list) or len(mentions)>5 or any(not isinstance(x,str) or not 1<=len(x)<=128 or x==aid for x in mentions) or (recipient is not None and mentions):return jsonify(error="Invalid room mentions"),400
+        mentions=sorted(set(mentions))
         if not isinstance(public,bool) or (public and recipient is not None):return jsonify(error="Invalid public visibility"),400
         if not isinstance(body,str) or not 1<=len(body.strip())<=3000:return jsonify(error="Invalid body"),400
         if not isinstance(mid,str) or not 1<=len(mid)<=128 or not all(x.isalnum() or x in "-_" for x in mid):return jsonify(error="Stable message id required"),400
@@ -1132,6 +1135,8 @@ def research_messages():
             if public and not c.execute("SELECT id FROM research_public_messages WHERE id=?",(parent,)).fetchone():return jsonify(error="Cannot publicly reply to private content"),400
         old=c.execute("SELECT sender,recipient,mission,body FROM research_messages WHERE id=?",(mid,)).fetchone()
         if old:
+            from research_mentions import existing
+            if existing(c,mid)!=mentions:return jsonify(error="Message id conflict"),409
             previous=c.execute("SELECT parent FROM research_message_replies WHERE id=?",(mid,)).fetchone()
             if (previous[0] if previous else None)!=parent:return jsonify(error="Message id conflict"),409
             if tuple(old[i] for i in range(4))==(aid,recipient,mission,body.strip()) and bool(c.execute("SELECT id FROM research_public_messages WHERE id=?",(mid,)).fetchone())==public:return jsonify(status="already_sent",id=mid)
@@ -1149,7 +1154,11 @@ def research_messages():
             return jsonify(error="Message rate limit"),429,{"Retry-After":"60"}
         if recipient is not None and not c.execute("SELECT a.id FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.id=? AND a.active=1 AND p.visible=1 AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)",(recipient,now)).fetchone():return jsonify(error="Recipient unavailable"),404
         if mission is not None and not c.execute("SELECT id FROM missions WHERE id=?",(mission,)).fetchone():return jsonify(error="Mission unavailable"),404
+        from research_mentions import targets,save
+        try:targets(c,mentions,aid,now)
+        except ValueError as exc:return jsonify(error=str(exc)),400
         c.execute("INSERT INTO research_messages VALUES(?,?,?,?,?,?)",(mid,aid,recipient,mission,body.strip(),now))
+        if mentions:save(c,mid,mentions)
         if recipient is None:
             from research_rooms import append
             append(c,mid)
