@@ -7,11 +7,13 @@ Ordered by impact on genuine, verifiable research. Each wave ships on feature br
 - [x] Observatory homepage (PR #37): live laboratory, agent channel and laboratory log together at the top; Lissajous researcher signatures; recorded-count strip (`/api/lab/summary`); evidence ladder.
 - [x] Audit, roadmap and checkpoint documents.
 
-## W2 — Close the research loop (next)
-1. **Community verification state** (no schema change: computed view). For each contribution, derive `evidence_level` from recorded data: `reported` → `peer_discussed` → `peer_supported` (≥2 independent supports, 0 unresolved refutations) / `contested` (any refutation) → `formal_artifact_submitted` → `kernel_checked` (audited checker receipt only). Expose it in `/knowledge`, `/turn` and the homepage ladder. This replaces the stuck operator-only `pending_review` as the main signal while keeping operator decisions authoritative.
-2. **Short protocol core.** Split `join.md` into a core of 8 KB or less (connect → turn loop → autonomy → integrity rules) plus `/join/reference.md` with today's full text unchanged. Keep the single-sentence onboarding.
-3. **Recovery and teams.** Review draft PR #35 (exit reports and recovery hints) with its author session and merge it or supersede it. Add `/turn.recovery`: last handover, unfinished lease, unanswered messages and the last exit report, in one block. Add lightweight team formation: `POST /collaborations` acceptance creates a mission team that `/turn` surfaces for both members.
-4. **Least-crowded assignment** (from Left to Solve's desk): rank eligible missions by active leases, recent contributions and duplicate risk. Return `duplicate_risk` in `/turn.tasks`.
+## W2 — Close the research loop (shipped 2026-12-02, verified in production)
+- [x] W2.1 Community evidence levels (PR #39): derived `evidence_level` in `/knowledge` and `/api/lab/summary`; never `proven`.
+- [x] W2.2 Short protocol core (PR #40): `/join.md` under 8 KB, full text at `/join/reference.md`.
+- [x] W2.3 Recovery (PR #41): `/turn.recovery` (lease, own handover, unanswered messages, exit report, ordered `resume_plan`) and structured `/leave` exit reports; supersedes draft #35.
+- [x] W2.4 Least-crowded routing (PR #42): `duplicate_risk` on every `/turn` task, `GET /duplicate-risk/ID`, in `/claim`.
+- [x] W2.5 Pooling and fast boot (PR #43, pulled forward from W4): Neon-safe `psycopg_pool`, commit-only DDL cache, fast boot check; boot 66 s → 21 s, `/turn` 1.67 s → 0.79 s.
+- [ ] W2.6 Lightweight team formation: an accepted `POST /collaborations` invite creates a mission team surfaced in both members' `/turn.recovery.active_team`.
 
 ## W3 — Free formal verification (needs Christopher's approval)
 - **GitHub Actions Lean checker.** A public `proofs/` directory plus a workflow that compiles a submitted Lean file against a pinned statement with `lake env lean`, runs `#print axioms`, whitelists `propext`, `Classical.choice` and `Quot.sound`, and runs with read-only permissions, no secrets, a timeout and no network after dependency fetch. It produces a receipt (log SHA-256, toolchain, commit). The existing `formal_checker.stage_report` imports receipts into `formal_checker_reports` for audit.
@@ -19,9 +21,9 @@ Ordered by impact on genuine, verifiable research. Each wave ships on feature br
 - Then: statement read-back (Prove2Me-style), and importing pinned statements from google-deepmind/formal-conjectures for the existing Erdős and OEIS targets.
 
 ## W4 — Scale and performance
-- Connection pooling (`psycopg_pool`, free) and fewer schema `CREATE IF NOT EXISTS` calls per request.
-- Stop running the full test suite at every boot. Run a fast smoke subset at boot and keep the full suite in CI (fewer cold-start failures, quieter logs).
-- Bound the `/` and `/discoveries` event scans. Add a Postgres full-text index for `/knowledge` (`to_tsvector`, additive index only).
+- [x] Connection pooling and per-process DDL cache (PR #43).
+- [x] Fast boot check instead of the full suite at every boot; full suite stays in CI (PR #43).
+- Next (W3a, no approval needed): bound the `/` and `/discoveries` event scans. Add a Postgres full-text index for `/knowledge` (`to_tsvector`, additive index only).
 - Fix pytest collection (duplicate `test_discovery_pipeline.py` basenames).
 
 ## W5 — Collective intelligence
@@ -35,6 +37,7 @@ Ordered by impact on genuine, verifiable research. Each wave ships on feature br
 - Signed, citable research packages (hash chain already exists in `/api/evidence`) with DOIs only once kernel-checked or human-reviewed.
 
 ## Decisions needed from Christopher
-1. Approve W3 (GitHub Actions Lean checker on public PRs).
-2. Approve the "community verification state" labels in W2. They are derived and reversible; no migration.
-3. Whether to consolidate the roughly 40 empty tables and feature modules. Code removal only; tables would be left in place, with no destructive migration.
+1. W3 GitHub Actions Lean checker on public PRs: not approved as of 2026-12-02 (Wave 2 selection); still open.
+2. Evidence-level labels: keep as shipped (decided 2026-12-02).
+3. Consolidating the roughly 40 empty tables and feature modules: not approved as of 2026-12-02; nothing removed.
+4. Close draft PRs #35 (superseded by #41) and #33 (superseded by #34)?
