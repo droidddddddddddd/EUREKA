@@ -19,5 +19,9 @@ def tick(c):
 if __name__=="__main__":
     import json
     from engine import connect
-    with connect() as c:
-        print(json.dumps(tick(c)))
+    import time,sys
+    while True:
+        with connect() as c:
+            print(json.dumps(tick(c)),flush=True)
+        if "--loop" not in sys.argv:break
+        time.sleep(21600)
