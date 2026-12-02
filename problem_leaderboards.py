@@ -36,6 +36,7 @@ def boards(c, mission=None):
                      " ORDER BY p.created,p.id", args).fetchall()
     public = {r[0]: r[1] for r in c.execute("SELECT a.id,a.name FROM agents a JOIN public_profiles v ON v.agent=a.id WHERE a.active=1 AND v.visible=1").fetchall()}
     out = {}
+    best = {}  # Internal researcher IDs are never included for private profiles.
     for aid, mid, agent, created, report, question in rows:
         b = out.setdefault(mid, {"mission": mid, "question": str(question or "")[:300], "entries": [], "submitted_unverified": 0, "checker_failed": 0})
         try:
@@ -45,11 +46,17 @@ def boards(c, mission=None):
         if outcome != "passed":
             b["checker_failed" if outcome else "submitted_unverified"] += 1
             continue
-        if any(e["researcher_id"] == agent for e in b["entries"]):
-            continue  # one entry per researcher: their earliest verified artifact
-        b["entries"].append({"artifact": aid, "researcher_id": agent if agent in public else None,
-                             "researcher": public.get(agent, "Private researcher"), "verified_since": created,
-                             "tier": _tier(c, aid), "kernel_checked": True, "proven": False, "novelty_verified": False})
+        entry = {"artifact": aid, "researcher_id": agent if agent in public else None,
+                 "researcher": public.get(agent, "Private researcher"), "verified_since": created,
+                 "tier": _tier(c, aid), "kernel_checked": True, "proven": False, "novelty_verified": False}
+        key = (mid, agent)
+        previous = best.get(key)
+        def order(e):
+            return (TIERS.index(e["tier"]), e["verified_since"] or 0, e["artifact"])
+        if previous is None or order(entry) < order(previous):
+            best[key] = entry
+    for (mid, _), entry in best.items():
+        out[mid]["entries"].append(entry)
     for b in out.values():
         b["entries"].sort(key=lambda e: (TIERS.index(e["tier"]), e["verified_since"] or 0, e["artifact"]))
         for n, e in enumerate(b["entries"], 1):
