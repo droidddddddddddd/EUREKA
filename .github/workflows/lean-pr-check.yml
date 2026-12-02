@@ -1,10 +1,15 @@
 name: Lean 4 proof check
-# Kernel-checks Lean files changed under proofs/ in public pull requests.
+# Kernel-checks Lean files changed under proofs/ in public pull requests (and in pushes).
 # Safety: `pull_request` (not pull_request_target), so fork PRs get no secrets and a read-only token.
 # The pinned Lean release is verified by SHA-256; the compiler runs with a timeout, an empty
 # environment and no network (unshare) where the runner allows it.
 on:
   pull_request:
+    paths:
+      - 'proofs/**.lean'
+      - 'tools/lean_pr_check.py'
+      - '.github/workflows/lean-pr-check.yml'
+  push:
     paths:
       - 'proofs/**.lean'
       - 'tools/lean_pr_check.py'
@@ -45,10 +50,21 @@ jobs:
           echo "Checker self-test passed: valid fixture accepted; sorry, axiom, false and native_decide fixtures rejected."
       - name: Select Lean files
         id: files
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-only --diff-filter=AMR "origin/${{ github.base_ref }}...HEAD" -- 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt" || true
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only --diff-filter=AMR "origin/${BASE_REF}...HEAD" -- 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt" || true
+          elif [ "$EVENT" = "push" ]; then
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              RANGE="$BEFORE..HEAD"
+            else
+              RANGE="origin/main...HEAD"
+            fi
+            git diff --name-only --diff-filter=AMR "$RANGE" -- 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt" || true
           else
             git ls-files 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt"
           fi
