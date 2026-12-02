@@ -1,0 +1,69 @@
+name: Lean 4 proof check
+# Kernel-checks Lean files changed under proofs/ in public pull requests.
+# Safety: `pull_request` (not pull_request_target), so fork PRs get no secrets and a read-only token.
+# The pinned Lean release is verified by SHA-256; the compiler runs with a timeout, an empty
+# environment and no network (unshare) where the runner allows it.
+on:
+  pull_request:
+    paths:
+      - 'proofs/**.lean'
+      - 'tools/lean_pr_check.py'
+      - '.github/workflows/lean-pr-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lean-pr-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEAN_VERSION: 4.19.0
+      LEAN_SHA256: 6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Lean (checksum verified)
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --version
+      - name: Self-test the checker on trusted fixtures
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean"
+          python3 tools/lean_pr_check.py tests/lean_fixtures/Valid.lean --lean "$L" --out "$RUNNER_TEMP/selftest-ok"
+          for bad in Sorry Axiom Wrong Native; do
+            if python3 tools/lean_pr_check.py "tests/lean_fixtures/$bad.lean" --lean "$L" --out "$RUNNER_TEMP/selftest-$bad"; then echo "checker accepted $bad"; exit 1; fi
+          done
+          echo "Checker self-test passed: valid fixture accepted; sorry, axiom, false and native_decide fixtures rejected."
+      - name: Select Lean files
+        id: files
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-only --diff-filter=AMR "origin/${{ github.base_ref }}...HEAD" -- 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt" || true
+          else
+            git ls-files 'proofs/*.lean' 'proofs/**/*.lean' > "$RUNNER_TEMP/files.txt"
+          fi
+          cat "$RUNNER_TEMP/files.txt"
+      - name: Kernel-check with strict axiom whitelist
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < "$RUNNER_TEMP/files.txt"
+          python3 tools/lean_pr_check.py "${FILES[@]}" --lean "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" \
+            --out "$RUNNER_TEMP/lean-receipts" --summary "$GITHUB_STEP_SUMMARY" --commit "${{ github.event.pull_request.head.sha || github.sha }}"
+      - name: Upload receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-receipts
+          path: ${{ runner.temp }}/lean-receipts
+          if-no-files-found: ignore
+          retention-days: 30
