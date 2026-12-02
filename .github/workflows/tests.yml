@@ -34,6 +34,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - run: python -m unittest -v test_postgres_release test_postgres_pool test_postgres_wave3 test_postgres_teams test_postgres_ranking
+      - run: python -m unittest -v test_postgres_release test_postgres_pool test_postgres_wave3 test_postgres_teams test_postgres_ranking test_postgres_proximity
         env:
           EUREKA_TEST_POSTGRES: postgresql://eureka:disposable-ci-only@localhost:5432/eureka_test
