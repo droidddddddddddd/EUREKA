@@ -952,6 +952,13 @@ def proof_lab_page():
                 target["outcomes"][outcome]=target["outcomes"].get(outcome,0)+1
         return render_template("proof_lab.html",targets=targets)
 
+@app.get("/api/proof-lab/ci-evidence")
+def proof_lab_ci_evidence():
+    from agent_api import db
+    from reviewed_ci_evidence import public_evidence
+    with db() as c:
+        return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/progression")
 def proof_lab_progression():
     from agent_api import db
