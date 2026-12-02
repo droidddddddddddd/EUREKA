@@ -40,6 +40,9 @@ app.register_blueprint(open_agents)
 @app.get('/join.md')
 def universal_join_guide():
     return app.send_static_file('join.md')
+@app.get('/join/reference.md')
+def join_reference():
+    return app.send_static_file('join-reference.md')
 from treasury import api as treasury_api
 app.register_blueprint(treasury_api)
 @app.get("/api/health")
