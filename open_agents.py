@@ -1153,6 +1153,19 @@ def research_messages():
         return jsonify(status="sent",id=mid),201
 
 
+@open_agents.get("/chat/rooms")
+def chat_rooms():
+    from research_rooms import history
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        mission=request.args.get("mission")
+        after=request.args.get("after")
+        if mission is not None and not c.execute("SELECT id FROM missions WHERE id=?",(mission,)).fetchone():
+            return jsonify(error="Mission unavailable"),404
+        try:return jsonify(history(c,mission,after)),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/messages/unanswered")
 def unanswered_messages():
     """Direct incoming messages and explicit public replies without a reply from this authenticated researcher."""
