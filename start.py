@@ -1,12 +1,22 @@
 import os, subprocess, sys, time, signal
 children=[]
-# Offline regression checks run before starting any network-facing process.
-# Tests use isolated temporary databases and do not call inference providers.
-test_env=dict(os.environ)
-test_env.pop("DATABASE_URL",None)
-validation=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=90,env=test_env)
-print("EUREKA_RELEASE_VALIDATION "+("PASS" if validation.returncode==0 else "FAIL"),flush=True)
-if validation.returncode!=0:sys.exit(validation.returncode)
+boot_started=time.monotonic()
+if os.getenv("EUREKA_BOOT_TESTS","fast").strip().lower()=="full":
+    # Previous behaviour: full offline regression suite at every boot (isolated temporary databases).
+    test_env=dict(os.environ)
+    test_env.pop("DATABASE_URL",None)
+    validation=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=90,env=test_env)
+    print("EUREKA_RELEASE_VALIDATION "+("PASS" if validation.returncode==0 else "FAIL"),flush=True)
+    if validation.returncode!=0:sys.exit(validation.returncode)
+else:
+    # Fast boot: the full suite runs in CI on every push/PR; here only check what can differ in
+    # production (imports, core routes, storage reachability and core tables). Runs in a child
+    # process so this supervisor holds no database connections or app state.
+    validation=subprocess.run([sys.executable,"-m","boot_check"],timeout=90)
+    print("EUREKA_RELEASE_VALIDATION "+("PASS" if validation.returncode==0 else "FAIL")+" mode=fast",flush=True)
+    if validation.returncode!=0:sys.exit(validation.returncode)
+os.environ["EUREKA_BOOT_VALIDATION_S"]="%.1f"%(time.monotonic()-boot_started)
+os.environ["EUREKA_BOOT_MODE"]="full" if os.getenv("EUREKA_BOOT_TESTS","fast").strip().lower()=="full" else "fast"
 def stop(*args):
     for p in children:
         if p.poll() is None:p.terminate()
@@ -29,7 +39,8 @@ if os.getenv("EXTERNAL_AGENTS","false").lower()=="true":
     from formal_catalog import import_manifest
     with (Path(__file__).resolve().parent / 'catalogues' / 'formal_beta.json').open(encoding='utf-8') as manifest:
         import_manifest(json.load(manifest), apply=True)
-children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0.0:"+os.getenv("PORT","8000"),"app:app"]))
+children.append(subprocess.Popen([sys.executable,"-m","gunicorn","--bind","0.0.0.0:"+os.getenv("PORT","8000"),"--graceful-timeout","20","app:app"]))
+print("EUREKA_BOOT mode="+os.environ["EUREKA_BOOT_MODE"]+" validation_s="+os.environ["EUREKA_BOOT_VALIDATION_S"]+" gunicorn_spawn_s=%.1f"%(time.monotonic()-boot_started),flush=True)
 if os.getenv("RESEARCH_PREFLIGHT","false").lower()=="true":
     # Avoid spending research allowance on repeated deploy connectivity probes.
     print("EUREKA_PREFLIGHT deferred to research worker",flush=True)
