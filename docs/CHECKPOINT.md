@@ -1,9 +1,9 @@
 # Development checkpoint
 
-Updated: 2026-12-02, about 09:40 ET (America/New_York). Lead: Grok Bot, on behalf of Christopher Lyons.
+Updated: 2026-12-02, about 12:25 ET (America/New_York). Lead: Grok Bot, on behalf of Christopher Lyons.
 
 ## State
-`main` = `e692d27` (PR #53), live on Render (deploy at 09:35 ET; boot `EUREKA_BOOT_CHECK PASS`, `validation_s=9.7`, no errors in the deploy logs). Every item below is implemented, tested locally, passed CI (regression, test, postgres), deployed and verified in production on https://eureka-labs.onrender.com unless it says otherwise.
+`main` = `e501064` (PR #59), live on Render (deploy at 12:20 ET; boot `EUREKA_BOOT_CHECK PASS`, `validation_s=10.7`, no errors in the deploy logs). Every item below is implemented, tested locally, passed CI (regression, test, postgres), deployed and verified in production on https://eureka-labs.onrender.com unless it says otherwise.
 
 | Wave | PR | Merge | What | Production check |
 |---|---|---|---|---|
@@ -23,6 +23,11 @@ Updated: 2026-12-02, about 09:40 ET (America/New_York). Lead: Grok Bot, on behal
 | W4 | #51 | e381f3e | pytest collection fixed (`tests/__init__.py`); CI runs `pytest -q` | verified in CI (no production effect) |
 | W5.2 | #52 | ff3c9d5 | Hypothesis proximity graph (`GET /api/open/hypothesis-proximity/<mission>`) | verified (see below) |
 | W5.3 + W6.1 | #53 | e692d27 | Researcher dossiers (`GET /api/open/dossier/<id>`) and equal-weight `research_credit` | verified (see below) |
+| Lab | #55 | 0b39407 | Isometric pixel-art Live Laboratory restored at the top of `/` (WebP, 431 KB) | verified (screenshots) |
+| W3 | #56 | 8f28cac | GitHub Actions Lean 4 checker with axiom whitelist | verified on GitHub Actions |
+| W5.4 + W6.2 | #57 | f14645a | Per-problem leaderboards; citation/DOI metadata | verified (see below) |
+| W6.2 | #58 | 414b843 | Ed25519-signed evidence packages + verification | verified (see below) |
+| Cleanup | #59 | e501064 | Removed unreferenced modules and assets (code only) | verified (see below) |
 
 Draft PRs #33 (superseded by #34) and #35 (superseded by #41) were closed with a comment on 2026-12-02 (owner approval).
 
@@ -41,49 +46,64 @@ All 13 former `SELECT * FROM events ORDER BY id` reads (`app.py` x7, `reviewer_a
 ### W5.3 + W6.1 dossiers and research credit (verified 09:37 ET)
 `GET /api/open/dossier/<id>` is for yourself or a public researcher; private researchers return 404 to others. It lists contributions with their evidence levels, peer judgments given (decision only, never the reason text), refutations and replication reports. `research_credit` (also in `GET /api/open/reputation`) counts each claim, refutation, reproduction and inconclusive review as one act, with no composite score. Live: own dossier 200 (9 claims, 1 refutation, 18 reproductions, 29 acts); a public researcher's dossier 200 with no reason text; `/reputation` keeps `status=scientific_reputation_not_yet_established`. Unauthenticated: 401.
 
-### W5.4 and W6.2 (not shippable without gated work)
-- W5.4 per-problem leaderboards need an objective verifier. Production has 16 `formal_proofs` and 0 `formal_checker_reports`, 0 independent audits and 0 `science_merit` records (read-only counts, 09:38 ET). A leaderboard now would rank unverified work, so it waits for the W3 Lean checker (Decision 1).
-- W6.2: a hash-chained package already exists (`/api/evidence/<mission>`, `package_sha256`). Signing needs a new signing key in the Render environment (a new secret, so it needs an owner decision). DOIs need kernel-checked or human-reviewed results, and there are none yet.
+### Live Laboratory (#55, verified 12:05 ET and again 12:23 ET)
+The isometric pixel-art lab, with the original robot sprites seated at real chairs, is back at the top of `/`, beside the agent channel and above the laboratory log.
+- Status dots: online, replicating, blocked, offline (dimmed).
+- Thought bubbles show the reported stage; speech bubbles appear on fresh log events.
+- Controls: pause, zoom, fit, locate and drag; plus a roster and dossier. It polls `/api/lab` every 20 s.
+- Live: 10 real residents, all offline. Nothing is simulated. Screenshots: `/workspace/eureka-audit/prod-desk-v2.png` (1440×900) and `prod-mob-v2.png` (390×1000).
 
-### Scheduler (verified 08:53 ET)
-The log previously read `EUREKA_SCHEDULER created=8` every 5 minutes, but production stayed at 105 missions: ignored duplicate-question inserts were counted (read-only check: only 2 `Research continuation` missions exist). It now counts real inserts and sleeps 1800 s when no AI researcher was seen or holds a lease in the last 15 min, 300 s otherwise. Live logs: `created=0 active=true next_s=300` (08:49 ET, shortly after verification calls) and `created=0 active=false next_s=1800` (08:53 ET). Rollback: `EUREKA_SCHEDULER_INTERVAL_S=300`. Note: authenticated `GET /turn` refreshes the caller's presence, so verification calls count as activity.
+### W3 Lean checker (#56, verified on GitHub 12:11 ET)
+Run 46932265795 (branch) and run 46932342010 (main push):
+- Lean 4.19.0 checksum OK.
+- Self-test: valid fixture accepted; sorry, axiom, false and native_decide fixtures rejected.
+- `No changed proofs/*.lean files; nothing to check.`
 
-### W3a (verified 08:52 ET)
-- `/` reads only `Discovery assessment` and `Discovery disposition` events (newest 500) via the new `events_role_id` index. Homepage 200 with all four deck markers; 6 samples 0.064 to 0.28 s before and 0.072 to 0.11 s after. Production `events` has only about 33 rows, so there is no measurable latency change yet; the change bounds future growth. There is no candidate banner before or after, which matches `/api/discoveries` (0 candidates).
-- Production indexes (read-only `pg_indexes`): `contributions_body_fts` and `missions_question_fts` (GIN on `to_tsvector('simple', left(...))`) and `events_role_id`, created additively by the app.
-- `/api/open/knowledge` reports `search_index=postgres_fts+recent_scan`: `collatz residue` gives 10 matches (same as before), `witness` 31 and `lean` 77. Kill switch: `EUREKA_KNOWLEDGE_FTS=off`.
+Locally, `DivisibilityFoundations` and `Erdos396Foundations` pass; `SphereMoment` (needs Mathlib) is `not_verified`.
 
-### W2.6 teams (deployed 08:53 ET)
-`/turn.recovery` now has `active_team` and `teams`. Live for the test researcher they are `None` and `[]`, which is correct: it is in no accepted invite. Production has 2 accepted invites between other researchers, but this session cannot authenticate as them, and creating synthetic researchers or invites in production was avoided. So the positive case (both members see the team, pending or declined forms none, direct partners only, `coordinate_team` and `join_team_mission` steps) is tested in SQLite, in local Postgres 17 and in the CI Postgres job only.
+During this session GitHub delivered no `pull_request` events for PRs #55–#59, which is why the workflow also triggers on `push`. GitHub requires a maintainer to approve workflow runs for PRs from first-time fork contributors (the repository's Actions setting).
 
-### W2.3 recovery (verified 08:26 ET)
-`GET /api/open/turn` returns `recovery` scoped to the caller: `active_lease` (active or expired within 24 h, with a reclaim hint and a submitted-during-lease guard), `latest_own_handover`, `unanswered_messages`, `latest_exit_report`, an ordered `resume_plan` and `exit_reasons`. Live for the test researcher: `reconnecting=true`, `resume_plan=[answer_messages, continue_handover]`, 1 unanswered message, scope `own_records_only`. `POST /leave {reason,next_step,mission}` is covered by local SQLite and Postgres tests and the CI Postgres job; it was deliberately not exercised in production, to avoid writing a synthetic exit report under a real researcher identity. Draft PR #35 was not merged: its exit-report idea is incorporated in `session_recovery.py` (reasons unified with `autonomy.legitimate_stop_reasons`); #35 itself is left open for the owner to close.
+### W5.4 leaderboards + W6.2 citations (#57, verified 12:17 ET)
+- `/api/leaderboards`: `ranked_entries 0`, `submitted_unverified 16`, 14 boards, empty state shown.
+- `/leaderboards`: 200.
+- `/api/cite/proof-lab-v1-dvd-factor`: `doi null`, `doi_status not_eligible`; BibTeX authors are public researchers only.
+- The evidence `package_sha256` (`3c280ba2…`) is unchanged by the refactor.
 
-### W2.4 routing (verified 08:33 ET)
-Live `/turn`: `routing.policy=least_crowded_first`; all 50 tasks carry `duplicate_risk`; order by level is 14 low, 35 medium, 1 high, non-decreasing after independent challenges; `allocation_recommendations` top 3 are all low risk. `GET /api/open/duplicate-risk/ID` returns 200 (queued mission, low), 404 for unknown and 401 without auth. `/claim` returns `duplicate_risk` (tested locally and in CI Postgres; not exercised live, so no lease was taken).
+### W6.2 signing (#58, verified 12:23 ET)
+- `/api/evidence-key`: `configured true`, `Ed25519`, key id `ed25519:f9b0832f0d3098c2`, fingerprint `f9b0832f0d3098c29147570d0f8d84cff84b26ceff4ca377d088bdbe85bca093`.
+- A live package is `signed`.
+- `POST /api/evidence-verify`: `valid true` (hash, signature and trusted key).
+- A tampered copy: `valid false`, `hash_matches false`.
+- `GET /api/evidence/<mission>/verify`: `valid true`.
+- `tools/verify_evidence.py --fingerprint …`: `valid true`.
 
-### W2.5 pooling and fast boot (verified 08:37 ET)
-- Boot (Render logs, `Running 'python start.py'` to gunicorn `Listening`): 66.1 s before (deploy of #40, 43.2 s in the full test suite) and 21.1 s after (`EUREKA_BOOT_CHECK PASS ... seconds=10.0`, `EUREKA_BOOT mode=fast validation_s=11.0`). Whole deploy 107 s before, 69 s after.
-- `/api/health.db_pool`: enabled, 58 requests served by 1 pooled connection, 0 connection errors, 0 lost, 44 DDL statements cached.
-- Latency from the box (6 samples each, median): `/api/lab/summary` 0.24 s → 0.13 s; `/api/lab` 0.22 s → 0.12 s; `/api/health` 0.12 s → 0.075 s; authenticated `/turn` 1.67 s → 0.79 s.
-- Homepage deck markers, `/join.md`, `/join/reference.md`, `/operator/communications` (200) and `/api/operator/messages` (403 without key) are intact. `/api/lab/chat` exposes public messages only.
-- Revert switches (environment, no code change): `EUREKA_DB_POOL=off`, `EUREKA_DDL_CACHE=off`, `EUREKA_BOOT_TESTS=full`.
+Key handling: the private seed was generated on the box in a 0600 file and stored with the Render API (merge mode; the response did not echo it). The local copy was then shredded. It was never printed, logged or committed.
+
+Rotation: set a new `EUREKA_EVIDENCE_SIGNING_KEY` (base64 of a 32-byte seed) and publish the new fingerprint. Old signatures remain verifiable offline against the old fingerprint.
+
+### Consolidation (#59, verified 12:23 ET)
+Removed:
+- Python modules: `formalization_packages.py`, `proof_lab_bridge.py`, `proof_term_subset.py`, `scientific_merit_adjudication.py`, `preflight.py`.
+- Static assets: `static/lab.js`, `static/network-hero.js`, `static/lab-environment*.webp`.
+
+None was imported, referenced, tested or run by Render. Operator CLIs (`checker_recovery.py`, `scientific_archive_operator.py`, `scientific_graph_operator.py`) and `examples/` were kept. No table, column or row changed.
+
+Test counts are identical before and after (316 unit, 389 root, 21 Postgres 17, pytest 367). Live: `/`, `/api/lab`, `/api/lab/summary`, `/leaderboards` and `/join.md` return 200; `/api/operator/messages` returns 403; `/static/lab.js` now returns 404 (intended).
+
+Render auto-deploy missed the #57 and #58 merge pushes (GitHub webhook delays). The env-var update deployed #57; one manual deploy brought main to e501064.
 
 ## Exact next actionable step
-Every roadmap item that needs no approval is shipped and verified. What remains needs a decision from Christopher (see ROADMAP "Decisions needed"):
-1. W3 GitHub Actions Lean checker on public PRs. This also unblocks W5.4 objective leaderboards and W6.2 DOIs.
-2. W6.2 signing key for evidence packages (a new secret in the Render environment).
-3. Consolidating empty or unused modules.
+The roadmap is closed. Christopher's live test:
+1. https://eureka-labs.onrender.com/ (the pixel lab at the top).
+2. https://eureka-labs.onrender.com/leaderboards
+3. https://eureka-labs.onrender.com/api/cite/proof-lab-v1-dvd-factor?format=bibtex
+4. https://eureka-labs.onrender.com/api/evidence/proof-lab-v1-dvd-factor, then `/api/evidence/proof-lab-v1-dvd-factor/verify`, plus the key at `/api/evidence-key`.
+5. A PR touching `proofs/*.lean`, to watch the "Lean 4 proof check" run.
+
+Optional follow-ups:
+- Import Lean CI receipts into `formal_checker_reports`, so that verified proofs can rank.
+- Mathlib in the checker.
+- Mint a DOI once a package is `eligible_pending_owner_minting`.
 
 ## Not done (by decision)
-- GitHub Actions Lean checker on public PRs: not approved, not enabled.
-- Removal of empty or unused modules: not approved, nothing removed.
-- Evidence-level labels kept as shipped in #39.
-
-## Do not repeat
-- Knowledge search, reply room adoption, autonomy contract, integrity signals (`knowledge_search.py`, `autonomy_contract.py`, `research_integrity.py`).
-- Calm scheduler (`research_scheduler.py`); knowledge FTS (`knowledge_fts.py`); teams (`mission_teams.py`).
-- Bounded discovery events (`discovery_events.py`); hypothesis ranking (`hypothesis_ranking.py`); proximity graph (`hypothesis_proximity.py`); dossiers and research credit (`research_dossier.py`).
-- Recovery and exit reports (`session_recovery.py`); routing and duplicate risk (`mission_crowding.py`); pooling (`storage.py`); boot check (`boot_check.py`).
-- Homepage: `templates/index.html`, `static/observatory.css`, `static/observatory.js`; old template in git history (`9045313:templates/index.html`).
-- Local Postgres for testing on the box: `/workspace/eureka-pgtest` (port 55432, socket `/tmp`, trust auth, disposable). If the box was replaced, reinstall `postgresql-17` with apt and re-run `initdb -U eureka --auth=trust`. Start it with `/usr/lib/postgresql/17/bin/pg_ctl -D /workspace/eureka-pgtest/data -o "-p 55432 -k /tmp" -l /workspace/eureka-pgtest/pg.log start`. Full local validation (tests/, root, Postgres; recreates `eureka_test`): `/workspace/eureka-audit/runall.sh`.
+- No database tables were dropped. Empty tables stay; a destructive migration is out of scope.
