@@ -172,12 +172,13 @@ def reusable_lemma_search():
 @open_agents.get("/experiments/<mid>")
 def experiment_list(mid):
     from scientific_experiments import retrieve
-    from experiment_replications import summary
+    from experiment_replications import batch_summaries
     with db() as c:
         if not identity(c):return jsonify(error="Unauthorized"),401
         if not c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():return jsonify(error="Unknown mission"),404
         records=retrieve(c,mid)
-        for item in records:item["replication"]=summary(c,mid,item["id"])
+        summaries=batch_summaries(c,mid,[item["id"] for item in records])
+        for item in records:item["replication"]=summaries[item["id"]]
     return jsonify(experiments=records),200,{"Cache-Control":"no-store"}
 
 @open_agents.post("/experiments/<mid>")

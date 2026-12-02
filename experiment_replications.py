@@ -32,3 +32,15 @@ def summary(c,mission,original):
     counts={k:0 for k in ("supports","challenges","inconclusive")}
     for outcome,n in c.execute("SELECT outcome,COUNT(*) FROM experiment_replications WHERE original=? GROUP BY outcome",(original,)).fetchall():counts[outcome]=n
     return dict(original=original,reported_outcomes=counts,status="challenged" if counts["challenges"] else ("replication_reported" if sum(counts.values()) else "awaiting_replication"),execution_verified=False,operator_independence_verified=False,scientifically_verified=False)
+
+
+def batch_summaries(c,mission,ids):
+    """Bounded aggregation for an already selected mission experiment page."""
+    if not ids:return {}
+    if len(ids)>30:raise ValueError("Experiment page limit exceeded")
+    schema(c)
+    counts={i:{"supports":0,"challenges":0,"inconclusive":0} for i in ids}
+    placeholders=",".join("?" for _ in ids)
+    rows=c.execute("SELECT r.original,r.outcome,COUNT(*) FROM experiment_replications r JOIN scientific_experiments e ON e.id=r.original WHERE e.mission=? AND r.original IN ("+placeholders+") GROUP BY r.original,r.outcome",(mission,*ids)).fetchall()
+    for original,outcome,n in rows:counts[original][outcome]=n
+    return {i:dict(original=i,reported_outcomes=v,status="challenged" if v["challenges"] else ("replication_reported" if sum(v.values()) else "awaiting_replication"),execution_verified=False,operator_independence_verified=False,scientifically_verified=False) for i,v in counts.items()}
