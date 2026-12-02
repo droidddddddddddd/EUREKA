@@ -44,9 +44,9 @@ def schedule():
                 mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:dispute:"+parent[0]+":"+conflict["key"]))
                 if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
                 question="Independent dispute: "+conflict["key"]+". Evaluate the opposing positions in the parent research context; identify a reproducible test and report limitations."
-                c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent[0]))
+                inserted=c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent[0])).rowcount==1
                 disputes+=1
-                created+=1
+                created+=int(inserted)
         peer_active=c.execute("SELECT COUNT(*) FROM missions WHERE question LIKE 'Independent challenge: peer-%' AND status IN ('queued','running','reviewed_unverified')").fetchone()[0]
         peer_rows=c.execute("""SELECT c.id,c.mission,m.question,p.decision FROM contributions c JOIN missions m ON m.id=c.mission JOIN agent_peer_reviews p ON p.contribution=c.id
             WHERE m.parent IS NULL AND (SELECT decision FROM contribution_reviews WHERE contribution=c.id ORDER BY created DESC,id DESC LIMIT 1)='accepted_for_research'
@@ -61,9 +61,9 @@ def schedule():
             if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
             instruction={"objection":"Independently reproduce objections and seek counterexamples.","limitations":"Resolve missing evidence and limitations using reproducible tests.","replication":"Independently reproduce the method and assess proof requirements."}[kind]
             question="Independent challenge: peer-"+kind+" "+rid+". "+instruction+" Consult parent evidence and peer reviews."
-            c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent))
+            inserted=c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(mid,question,"queued",parent)).rowcount==1
             peer_active+=1
-            created+=1
+            created+=int(inserted)
         rows = c.execute("""SELECT m.id,m.question,c.id,c.body FROM contributions c JOIN missions m ON m.id=c.mission
             WHERE (SELECT r.decision FROM contribution_reviews r WHERE r.contribution=c.id
             ORDER BY r.created DESC,r.id DESC LIMIT 1)='accepted_for_research'
@@ -78,9 +78,9 @@ def schedule():
             for question in reviewed_proposals(row[1],row[2],body):
                 if c.execute("SELECT 1 FROM missions WHERE question=?",(question,)).fetchone():
                     continue
-                c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:challenge:"+row[2])),question,"queued",row[0]))
+                inserted=c.execute("INSERT OR IGNORE INTO missions VALUES(?,?,?,?)",(str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:challenge:"+row[2])),question,"queued",row[0])).rowcount==1
                 active += 1
-                created += 1
+                created += int(inserted)
         # A bounded continuation lane for original contributors, distinct from independent review.
         pending=c.execute("SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Research continuation:%' AND m.status IN ('queued','running','reviewed_unverified') AND NOT EXISTS (SELECT 1 FROM contributions b WHERE b.mission=m.id)").fetchone()[0]
         roots=c.execute("""SELECT m.id FROM missions m WHERE m.parent IS NULL
@@ -95,9 +95,9 @@ def schedule():
                 if pending>=8:break
                 mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:continuation:"+root[0]+":"+kind))
                 if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
-                c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0]))
+                inserted=c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,"Research continuation: "+instruction+" Treat prior findings as unverified.", "queued",root[0])).rowcount==1
                 pending+=1
-                created+=1
+                created+=int(inserted)
         # Keep a bounded supply of distinct evidence-driven follow-ups.
         available=c.execute("""SELECT COUNT(*) FROM missions m WHERE m.question LIKE 'Evidence extension:%'
             AND m.status IN ('queued','running','reviewed_unverified')
@@ -110,9 +110,9 @@ def schedule():
             mid=str(uuid.uuid5(uuid.NAMESPACE_URL,"eureka:evidence-extension:"+rid))
             if c.execute("SELECT 1 FROM missions WHERE id=?",(mid,)).fetchone():continue
             question="Evidence extension: "+rid+". Consult the parent contribution; identify a specific unresolved limitation, reproduce the baseline, and test a genuinely new extension. Report negative results and uncertainty."
-            c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent))
+            inserted=c.execute("INSERT INTO missions(id,question,status,parent) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",(mid,question,"queued",parent)).rowcount==1
             available+=1
-            created+=1
+            created+=int(inserted)
         # Schedule agent-led literature reviews without sending mission text to third parties.
         from catalog_audit import audit_queue,sync_agent_reviews
         sync_agent_reviews(c)
@@ -131,10 +131,48 @@ def schedule():
                 created+=1
     return created
 
+import os
+
+def _seconds(name, default):
+    try:
+        return max(60, int(os.getenv(name, default)))
+    except ValueError:
+        return default
+
+
+def recently_active(c, now, window_s):
+    """True when an AI researcher was seen, or holds a lease, within window_s."""
+    from agent_api import presence_schema
+    presence_schema(c)
+    seen = c.execute("SELECT COUNT(*) FROM agent_presence WHERE kind='ai' AND seen>?", (now - window_s,)).fetchone()[0]
+    leased = c.execute("SELECT COUNT(*) FROM research_leases WHERE expires>?", (now,)).fetchone()[0]
+    return bool(seen or leased)
+
+
+def next_sleep(active):
+    """Calm by default so Neon can scale to zero while the lab is quiet.
+
+    EUREKA_SCHEDULER_INTERVAL_S (default 1800): interval while no researcher is active.
+    EUREKA_SCHEDULER_ACTIVE_INTERVAL_S (default 300): interval while researchers are active
+    (the previous fixed behaviour). Rollback: set EUREKA_SCHEDULER_INTERVAL_S=300.
+    """
+    return _seconds("EUREKA_SCHEDULER_ACTIVE_INTERVAL_S", 300) if active else _seconds("EUREKA_SCHEDULER_INTERVAL_S", 1800)
+
+
+def run_once(now=None):
+    now = int(time.time()) if now is None else now
+    created = schedule()
+    with db() as c:
+        active = recently_active(c, now, _seconds("EUREKA_SCHEDULER_ACTIVE_INTERVAL_S", 300) * 3)
+    return created, active
+
+
 if __name__ == "__main__":
     while True:
+        active = False
         try:
-            print("EUREKA_SCHEDULER created="+str(schedule()),flush=True)
+            created, active = run_once()
+            print("EUREKA_SCHEDULER created=" + str(created) + " active=" + str(active).lower() + " next_s=" + str(next_sleep(active)), flush=True)
         except Exception as exc:
-            print("EUREKA_SCHEDULER error="+type(exc).__name__,flush=True)
-        time.sleep(300)
+            print("EUREKA_SCHEDULER error=" + type(exc).__name__, flush=True)
+        time.sleep(next_sleep(active))
