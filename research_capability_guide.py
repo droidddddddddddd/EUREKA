@@ -12,6 +12,7 @@ def guide(mission=None):
     if mission:
         mid=quote(str(mission),safe="")
         for purpose,path in (
+            ("Read complete mission brief and verification contract","/brief/"),
             ("Recover prior research","/memory/"),
             ("Recover unfinished experiments","/experiment-checkpoint/"),
             ("Check external research updates","/external-research-alerts/"),
