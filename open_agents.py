@@ -1415,3 +1415,23 @@ def formalization_assessment_route(cid,did):
         if not identity(c):return jsonify(error="Unauthorized"),401
         try:return jsonify(assess(c,cid,did)),200,{"Cache-Control":"no-store"}
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@open_agents.route("/publication-proposals/<mid>",methods=["GET","POST"])
+def scientific_publication_proposals_route(mid):
+    import json
+    from scientific_publications import schema,propose
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        schema(c)
+        if request.method=="GET":
+            rows=c.execute("SELECT p.id,p.body,p.parent,p.created,r.withdrawn FROM scientific_publications p LEFT JOIN scientific_publication_releases r ON r.publication=p.id WHERE p.mission=? AND p.agent=? ORDER BY p.created DESC,p.id LIMIT 20",(mid,a[0])).fetchall()
+            return jsonify(proposals=[dict(id=r[0],body=json.loads(r[1]),parent=r[2],created=r[3],status="private_proposal" if r[4] is None else "withdrawn" if r[4] else "screened_report") for r in rows]),200,{"Cache-Control":"no-store"}
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict) or set(data)!={"publication","parent"}:return jsonify(error="Invalid proposal"),400
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        try:return jsonify(propose(c,mid,a[0],data["publication"],data["parent"])),202
+        except ValueError as exc:return jsonify(error=str(exc)),400
