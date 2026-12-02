@@ -1,4 +1,5 @@
 """Email-first passwordless account foundation. No mail without explicit SMTP configuration."""
+from discovery_events import discovery_events as bounded_discovery_events
 import os,re,secrets,hashlib,time,smtplib,ssl,json
 from email.message import EmailMessage
 from flask import Blueprint,request,jsonify,render_template
@@ -170,7 +171,7 @@ def dashboard():
         missions=[dict(m) for m in c.execute("SELECT id,question,status FROM missions ORDER BY rowid DESC LIMIT 100")]
         following=set(p.get("following",[]))
         saved=[dict(m) for m in c.execute("SELECT id,question,status FROM missions") if m["id"] in following]
-        discoveries=enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")])
+        discoveries=enrich(bounded_discovery_events(c))
         updates=[d for d in discoveries if d["mission"] in following][-20:][::-1]
     response=make_response(render_template("member_dashboard.html",email=u["email"],prefs=p,missions=missions,saved=saved,updates=updates,following=following))
     response.headers["Cache-Control"]="private, no-store"

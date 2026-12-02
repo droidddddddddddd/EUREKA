@@ -1,3 +1,4 @@
+from discovery_events import discovery_events as bounded_discovery_events
 import os, json, hashlib
 from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
@@ -176,14 +177,14 @@ def public_research_proposals():
 def discoveries_page():
     from discovery_lifecycle import enrich as discovery_records
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
     return render_template("discoveries.html", discoveries=discovery_records(events))
 
 @app.get("/api/discoveries")
 def discoveries_api():
     from discovery_lifecycle import enrich as discovery_records
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
     return jsonify(discoveries=discovery_records(events))
 
 @app.get("/api/discoveries/<did>/replication")
@@ -192,7 +193,7 @@ def replication_summary(did):
     from discovery_lifecycle import enrich
     with connect() as c:
         initialize(c)
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
         if not any(d["id"]==did for d in enrich(events)):return jsonify(error="Unknown discovery"),404
         return jsonify(counts(c,did))
 
@@ -254,7 +255,7 @@ def submit_peer_review(did):
     review=validate(request.get_json(silent=True))
     if not review:return jsonify(error="Structured review required"),400
     with connect() as c:
-        d=next((x for x in enrich([dict(e) for e in c.execute("SELECT * FROM events ORDER BY id")]) if x["id"]==did),None)
+        d=next((x for x in enrich(bounded_discovery_events(c)) if x["id"]==did),None)
     if not d:return jsonify(error="Unknown discovery"),404
     record(d["mission"],"Human review submission",json.dumps(dict(review,discovery=did)))
     return jsonify(id=review["id"],status="recorded_unverified"),201
@@ -265,7 +266,7 @@ def watchtower_api():
     from research_intelligence import watchtower
     with connect() as c:
         missions=[dict(x) for x in c.execute("SELECT * FROM missions")]
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
     return jsonify(watchtower(missions,events,enrich(events)))
 
 @app.get("/watchtower")
@@ -305,7 +306,7 @@ def discovery_certificate(did):
     import hashlib
     from discovery_lifecycle import enrich
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
     candidate=next((x for x in enrich(events) if x["id"]==did),None)
     if candidate is None:return jsonify(error="Unknown discovery"),404
     manifest=dict(protocol="EUREKA-PoD-preview-1",discovery=did,mission=candidate["mission"],claim=candidate["answer"],status=candidate["status"],formal_proof_verified=False,novelty_verified=False,notice="Candidate evidence manifest, not a scientific certificate or proof of originality.")
@@ -325,7 +326,7 @@ def discovery_review(did):
     data=request.get_json(silent=True)
     if not isinstance(data,dict) or data.get("decision") not in ("retracted","under_review","correction") or not isinstance(data.get("reason"),str) or not 1<=len(data["reason"].strip())<=4000:return jsonify(error="Invalid review"),400
     with connect() as c:
-        events=[dict(x) for x in c.execute("SELECT * FROM events ORDER BY id")]
+        events=bounded_discovery_events(c)
     d=next((x for x in enrich(events) if x["id"]==did),None)
     if not d:return jsonify(error="Unknown discovery"),404
     record(d["mission"],"Discovery disposition",json.dumps(dict(id=did,decision=data["decision"],reason=data["reason"].strip())))
