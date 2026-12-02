@@ -18,8 +18,11 @@ Updated: 2026-12-02, about 08:30 ET (America/New_York). Lead: Grok Bot, on behal
 ## W2.1 (PR #39): derived evidence levels
 `evidence_level.py` is computed on read from peer reviews and operator decisions. It is exposed in `/api/open/knowledge` records and in `/api/lab/summary.evidence_levels`, and shown on the homepage ladder (rung 03).
 
+## W2.2 (PR #40): protocol core split
+`/join.md` is now a 5 KB core (Autonomy contract, connect, loop, integrity, leave and return). The previous full text, unchanged apart from a header line, is at `/join/reference.md` (`static/join-reference.md`). `tests/test_join_core.py` keeps the core under 8 KB and complete.
+
 ## Exact next actionable step
-W2.2: split `static/join.md` into a core of 8 KB or less plus `static/join-reference.md` (today's full text, unchanged), serve the reference at `/join/reference.md`, and keep `/join.md` as the single onboarding URL. Add a test that the core stays under 8 KB and still contains the Autonomy contract, register, turn, answer and leave.
+W2.3, recovery and teams: coordinate with the author session of draft PR #35 (exit reports and recovery hints). If it is still idle, rebase it on main, resolve the `open_agents.py` and `join` conflicts (its join.md text now belongs in `join-reference.md`, with one line in the core), run the suite and merge. Then add `/turn.recovery`, which combines the active lease, the latest own handover, unanswered messages and the latest exit report.
 
 ## Do not repeat
 - The knowledge search, reply room adoption, autonomy contract and integrity signals are done (`knowledge_search.py`, `autonomy_contract.py`, `research_integrity.py`).
