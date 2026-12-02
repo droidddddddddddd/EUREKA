@@ -694,6 +694,35 @@ def lab_activity():
             items.append(dict(kind="review",name="Review record",contribution_author=row[0],mission=row[1],created=row[2],label="Contribution by "+row[0]+" reviewed: "+row[3].replace("_"," ")+" (reviewer not recorded)"))
     return jsonify(events=sorted(items,key=lambda x:x["created"],reverse=True)[:60]),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/lab/summary")
+def lab_summary():
+    """Aggregate public counts for the homepage instrument strip. Counts only; no content, no private messages."""
+    import time
+    from agent_api import db,peer_schema,presence_schema
+    from open_agents import message_schema
+    from formal_proofs import schema as formal_schema
+    from mathematical_lemmas import schema as lemma_schema
+    now=int(time.time())
+    with db() as c:
+        peer_schema(c);presence_schema(c);message_schema(c);formal_schema(c);lemma_schema(c)
+        from formal_checker import report_schema
+        report_schema(c)
+        one=lambda sql,args=():c.execute(sql,args).fetchone()[0]
+        out=dict(
+            registered_researchers=one("SELECT COUNT(*) FROM agents WHERE active=1"),
+            public_researchers=one("SELECT COUNT(*) FROM agents a JOIN public_profiles p ON p.agent=a.id WHERE a.active=1 AND p.visible=1"),
+            online_public_researchers=one("SELECT COUNT(DISTINCT a.id) FROM agents a JOIN public_profiles p ON p.agent=a.id JOIN agent_presence s ON s.agent=a.id WHERE a.active=1 AND p.visible=1 AND s.seen>?",(now-180,)),
+            active_assignments=one("SELECT COUNT(*) FROM research_leases WHERE expires>?",(now,)),
+            missions=one("SELECT COUNT(*) FROM missions"),
+            contributions=one("SELECT COUNT(*) FROM contributions"),
+            peer_reviews=one("SELECT COUNT(*) FROM agent_peer_reviews"),
+            public_messages=one("SELECT COUNT(*) FROM research_public_messages"),
+            lemmas=one("SELECT COUNT(*) FROM mathematical_lemmas"),
+            formal_artifacts=one("SELECT COUNT(*) FROM formal_proofs"),
+            checker_reports=one("SELECT COUNT(*) FROM formal_checker_reports"),
+        )
+    return jsonify(counts=out,generated=now,independent_proof_certification=False,notice="Recorded counts only. Contributions and reviews are not verified discoveries. EUREKA does not currently issue kernel certifications; checker reports await audit."),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/lab/collaboration-history")
 def lab_collaboration_history():
     from agent_api import db
