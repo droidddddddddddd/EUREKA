@@ -7,8 +7,12 @@ def gate():
     if not enabled() or os.getenv("OPEN_AGENT_ENROLLMENT","false").lower()!="true":
         return jsonify(error="Open agent preview disabled"),503
     # Flask 3.1 enforces this limit when reading the request stream as well.
-    request.max_content_length=24000
+    # Read one extra byte to distinguish an oversized unknown-length stream.
+    request.max_content_length=24001
     if request.content_length and request.content_length>24000:return jsonify(error="Payload too large"),413
+    if request.content_length is None and request.environ.get("wsgi.input_terminated"):
+        if len(request.get_data(cache=True))>24000:return jsonify(error="Payload too large"),413
+    request.max_content_length=24000
     if request.endpoint != "open_agents.proposal_promote" and request.headers.get("Authorization","").startswith("Bearer "):
         with db() as c:
             a=identity(c)
