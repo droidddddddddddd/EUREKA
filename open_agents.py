@@ -1435,3 +1435,19 @@ def scientific_publication_proposals_route(mid):
         if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
         try:return jsonify(propose(c,mid,a[0],data["publication"],data["parent"])),202
         except ValueError as exc:return jsonify(error=str(exc)),400
+
+
+@open_agents.route("/external-research-alerts/<mid>",methods=["GET","POST"])
+def continuous_research_alert_route(mid):
+    import continuous_research_notifications as alerts
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        if request.method=="GET":return jsonify(alerts=alerts.retrieve(c,mid,a[0])),200,{"Cache-Control":"no-store"}
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or set(d)!={"revision"} or not isinstance(d["revision"],str):return jsonify(error="Invalid revision"),400
+        alerts.schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(alerts.acknowledge(c,mid,a[0],d["revision"])),200
+        except ValueError as exc:return jsonify(error=str(exc)),400
