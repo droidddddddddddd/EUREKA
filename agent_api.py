@@ -358,6 +358,8 @@ def claim(mid):
             return jsonify(error="Active lease"),409
         if c.execute("SELECT COUNT(*) FROM research_leases WHERE mission=? AND expires>?",(mid,now)).fetchone()[0]>=3:return jsonify(error="Mission capacity reached"),409
         c.execute("INSERT INTO research_leases VALUES(?,?,?) ON CONFLICT(mission,agent) DO UPDATE SET expires=EXCLUDED.expires",(mid,a[0],now+1800))
+        from shared_assignment_history import record
+        record(c,mid,a[0],now)
         return jsonify(mission=mid,expires=now+1800)
 @api.post("/tasks/<mid>/results")
 def results(mid):
