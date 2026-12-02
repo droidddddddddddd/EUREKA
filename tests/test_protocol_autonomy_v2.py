@@ -60,6 +60,8 @@ class KnowledgeSearchTests(Harness):
         self.assertEqual(rec["truncated_fields"], ["evidence"])
         self.assertFalse(rec["scientifically_verified"])
         self.assertEqual(rec["author_name"], "Fixture Noether")
+        self.assertEqual(rec["evidence_level"]["level"], "reported")
+        self.assertFalse(rec["evidence_level"]["proven"])
         full = self.client.get("/api/open/knowledge?q=descend&full=1", headers=h).json["records"][0]
         self.assertEqual(full["truncated_fields"], [])
         self.assertIn("unresolved classes counted", full["research"]["evidence"])

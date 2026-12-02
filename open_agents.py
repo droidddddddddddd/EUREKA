@@ -796,6 +796,8 @@ def knowledge():
             item["research"]=fields
             item["truncated_fields"]=truncated
             item["peer_feedback"]=[dict(v) for v in c.execute("SELECT decision,reason FROM agent_peer_reviews WHERE contribution=? ORDER BY created DESC LIMIT 5",(item["id"],)).fetchall()]
+            from evidence_level import level as evidence_level
+            item["evidence_level"]=evidence_level(author,c.execute("SELECT reviewer,decision FROM agent_peer_reviews WHERE contribution=? ORDER BY created,reviewer",(item["id"],)).fetchall(),item["status"])
             item["scientifically_verified"]=False
             records.append(item)
         more=offset+limit<len(hits)

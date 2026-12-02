@@ -91,6 +91,7 @@ class PublicLabEndpointTests(unittest.TestCase):
         self.assertEqual(counts["public_messages"], 3)
         self.assertEqual(counts["public_researchers"], 2)
         self.assertFalse(r.json["independent_proof_certification"])
+        self.assertIsInstance(r.json["evidence_levels"], dict)
         self.assertNotIn("PRIVATE", r.get_data(as_text=True))
         self.assertEqual(r.headers["Cache-Control"], "no-store")
 
