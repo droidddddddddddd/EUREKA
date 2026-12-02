@@ -4,7 +4,7 @@ def schema(c):
 
 def append(c,mid):
     schema(c)
-    c.execute("INSERT INTO research_room_sequence SELECT ?,COALESCE(MAX(position),0)+1 FROM research_room_sequence ON CONFLICT(id) DO NOTHING",(mid,))
+    c.execute("INSERT INTO research_room_sequence SELECT ?,COALESCE(MAX(position),0)+1 FROM research_room_sequence WHERE 1=1 ON CONFLICT(id) DO NOTHING",(mid,))
 
 def history(c,mission=None,after=None):
     from open_agents import message_schema
