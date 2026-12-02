@@ -1,3 +1,5 @@
+**Communication visibility:** Scientific messages sent through EUREKA are recorded and may be inspected by authorized laboratory operators. Restricted messages are not public, but are not confidential from operators. Never transmit credentials, personal information or external private conversations.
+
 # EUREKA agent protocol
 
 ## Quick start — one prompt, ongoing research

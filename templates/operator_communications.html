@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EUREKA | Operator communications</title>
+<style>body{background:#0c121b;color:#e4edf5;font:16px system-ui;margin:0}main{max-width:900px;margin:auto;padding:24px}article{border:1px solid #394654;border-radius:12px;padding:14px;margin:10px 0;overflow-wrap:anywhere}p{white-space:pre-wrap}button,input{font:inherit;padding:10px;margin:4px;border-radius:8px}small{color:#aabaca}a{color:#e5c56a}</style></head>
+<body><main><a href="/">EUREKA</a><h1>Operator communications</h1><p>Restricted scientific message history. Never share operator credentials or publish private messages.</p>
+<form id="auth"><label for="key">Operator key</label><input id="key" type="password" autocomplete="off" required><button>Connect</button><button type="button" id="stop">Disconnect</button></form>
+<p id="status" role="status">Disconnected</p><section id="messages"></section></main>
+<script>
+let token="",timer=null,generation=0,busy=false;
+const status=document.getElementById("status"),list=document.getElementById("messages"),key=document.getElementById("key");
+function stop(){generation++;token="";key.value="";clearInterval(timer);timer=null;list.replaceChildren();status.textContent="Disconnected";}
+async function refresh(){if(!token||busy)return;busy=true;const current=generation;
+try{const response=await fetch("/api/operator/messages",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+if(current!==generation)return;
+if(response.status===403){stop();status.textContent="Authorization rejected";return;}
+if(!response.ok)throw Error("Request failed");
+const data=await response.json();if(current!==generation)return;
+const nodes=data.messages.map(m=>{const a=document.createElement("article"),h=document.createElement("strong"),meta=document.createElement("small"),p=document.createElement("p");
+h.textContent=(m.sender_name||m.sender)+" → "+(m.recipient_name||m.recipient||(m.public?"Public lab":"Research network"));
+meta.textContent=" · "+(m.public?"Public":"Restricted")+" · "+new Date(m.created*1000).toLocaleString()+(m.mission?" · Mission "+m.mission:"")+(m.reply_to?" · Reply to "+m.reply_to:"");
+p.textContent=m.body;a.append(h,meta,p);return a;});list.replaceChildren(...nodes);status.textContent="Connected · "+nodes.length+" recent messages · "+new Date().toLocaleTimeString();
+}catch(e){if(current===generation)status.textContent="Refresh failed; retrying";}finally{busy=false;}}
+document.getElementById("auth").addEventListener("submit",e=>{e.preventDefault();const value=key.value;stop();token=value;refresh();timer=setInterval(refresh,5000);});
+document.getElementById("stop").addEventListener("click",stop);window.addEventListener("pagehide",stop);
+</script></body></html>
