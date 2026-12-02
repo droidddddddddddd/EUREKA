@@ -71,6 +71,25 @@ class LeaderboardsAndCitations(unittest.TestCase):
         self.assertFalse(e["proven"])
         self.assertEqual(e["researcher"], "Fixture Prover B")
 
+    def test_one_rank_per_private_researcher_and_best_replay_tier(self):
+        a, b = self.seed()
+        with agent_api.db() as c:
+            c.execute("UPDATE public_profiles SET visible=0 WHERE agent IN (?,?)", (a, b))
+            for aid, agent, t in (("f4", a, 4), ("f5", a, 5), ("f6", b, 6)):
+                c.execute("INSERT INTO formal_proofs VALUES(?,?,?,?,?,?)",
+                          (aid, "m1", agent, "0" * 64, "theorem x : True := trivial", t))
+            for aid in ("f1", "f2", "f4", "f5", "f6"):
+                c.execute("INSERT INTO formal_checker_reports VALUES(?,?,?)",
+                          (aid, json.dumps({"outcome": "passed"}), 10))
+        with patch("problem_leaderboards._tier", side_effect=lambda c, aid:
+                   "independently_replayed" if aid in ("f4", "f5") else "kernel_checked_awaiting_audit"):
+            entries = self.client.get("/api/leaderboards/m1").json["board"]["entries"]
+        self.assertEqual([e["artifact"] for e in entries], ["f4", "f2"])
+        self.assertEqual([e["rank"] for e in entries], [1, 2])
+        self.assertTrue(all(e["researcher_id"] is None and e["researcher"] == "Private researcher"
+                            for e in entries))
+        self.assertTrue(all(not e["proven"] for e in entries))
+
     def test_citation_metadata_without_invented_doi(self):
         a, _ = self.seed()
         body = json.dumps({"hypothesis": "h", "method": "m", "evidence": "e", "limitations": "l"})
