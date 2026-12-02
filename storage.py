@@ -28,6 +28,7 @@ class Postgres:
             if statement.strip():self.execute(statement.strip())
         self.conn.commit()
     def commit(self):self.conn.commit()
+    def rollback(self):self.conn.rollback()
     def executemany(self,sql,args):
         for a in args:self.execute(sql,a)
     def __enter__(self):return self
