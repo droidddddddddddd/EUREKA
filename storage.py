@@ -127,7 +127,13 @@ class Postgres:
         conn,self.conn=self.conn,None
         if conn is None:return
         if self._pooled:
-            # The pool rolls back anything uncommitted and discards broken connections.
+            # Roll back anything uncommitted here (the pool would too, but it logs the connection
+            # repr, which includes the host and user); the pool discards broken connections.
+            try:
+                from psycopg.pq import TransactionStatus
+                if conn.info.transaction_status in (TransactionStatus.INTRANS,TransactionStatus.INERROR):conn.rollback()
+            except Exception:pass
+            self._pending_ddl=[]
             try:self._pool.putconn(conn)
             except Exception:
                 try:conn.close()
