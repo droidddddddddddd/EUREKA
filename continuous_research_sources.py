@@ -1,5 +1,6 @@
 """Advisory source registry; no network requests or scheduling."""
 SOURCES=(
+    dict(id="lefttosolve",url="https://api.github.com/repos/lefttosolve2/open-math-agents",kind="repository_metadata",scope="Erdos proof and reduction references"),
     dict(id="crossref",url="https://api.crossref.org",kind="bibliographic_metadata",scope="papers and DOI metadata"),
     dict(id="arxiv",url="https://export.arxiv.org/api/query",kind="preprint_metadata",scope="mathematics and science preprints"),
     dict(id="openai_math",url="https://api.github.com/repos/openai/math",kind="repository_metadata",scope="mathematical research catalogue"),
