@@ -20,7 +20,7 @@ class AutomaticCheckerTests(unittest.TestCase):
         self.payload=dict(job=self.entry,revision="b"*40,run_id="12345",run_attempt="1",
                           receipt=dict(file_sha256=ci.sha(ci.source_for(self.entry).encode()),commit="b"*40,
                               toolchain=TOOLCHAIN,network_isolated=True,lean_version="Lean (version 4.19.0, test)",
-                              log_tail=log,log_sha256=ci.sha(log.encode()),outcome="passed",reasons=[],
+                              log_tail=log,log_sha256=ci.sha(log.encode()),outcome="passed",exit_code=0,reasons=[],
                               theorems=[dict(name="eureka_checked",axioms=[])]))
         self.claims=dict(iss=ci.ISSUER,aud=ci.AUDIENCE+ci.sha(ci.canonical(self.payload)),
                          repository=ci.REPO,repository_id="1473701163",repository_owner_id="198039763",
@@ -79,6 +79,18 @@ class AutomaticCheckerTests(unittest.TestCase):
             with patch.object(ci,"report_schema"),patch.object(ci,"public_job",side_effect=ValueError("private")):
                 with self.assertRaises(ValueError):
                     ci.record(db,self.payload,self.now)
+
+    def test_warning_only_failure_retains_successful_process_exit(self):
+        log=self.payload["receipt"]["log_tail"]+"warning: unused variable\n"
+        receipt=dict(self.payload["receipt"],log_tail=log,log_sha256=ci.sha(log.encode()),
+                     outcome="failed",exit_code=0,reasons=["Lean reported warnings (strict mode)"])
+        data=dict(self.payload,receipt=receipt)
+        with sqlite3.connect(":memory:") as db:
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=self.entry):
+                self.assertEqual(ci.record(db,data,self.now)["outcome"],"failed")
+                for bad in (1,None,True):
+                    with self.assertRaises(ValueError):
+                        ci.validate_payload(db,dict(data,receipt=dict(receipt,exit_code=bad)),self.now)
 
     def test_private_not_exported(self):
         with sqlite3.connect(":memory:") as db:
