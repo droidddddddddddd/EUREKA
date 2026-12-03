@@ -755,6 +755,20 @@ def compute_claim(uid):
         if c.execute("SELECT 1 FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.unit=? AND l.agent<>? AND l.expires>? AND a.active=1",(uid,a[0],now)).fetchone():return jsonify(error="Unit already leased"),409
         c.execute("INSERT INTO compute_leases VALUES(?,?,?) ON CONFLICT(unit,agent) DO UPDATE SET expires=excluded.expires",(uid,a[0],now+900))
         return jsonify(unit=uid,expires=now+900)
+def refresh_compute_publications():
+    """Best-effort maintenance after real work or an authenticated research turn."""
+    from flask import current_app
+    from compute_publication_reviews import schema,automatic_snapshot
+    try:
+        with db() as c:
+            schema(c)
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            return automatic_snapshot(c,int(time.time()))
+    except Exception:
+        current_app.logger.warning("Computational publication snapshot refresh unavailable")
+        return None
+
 @api.post("/compute/tasks/<uid>/results")
 def compute_result(uid):
     from compute_units import units,reference_result
@@ -771,7 +785,8 @@ def compute_result(uid):
         if json.dumps(data,sort_keys=True,separators=(",",":"))!=reference_result(uid):return jsonify(error="Result does not match server recomputation"),422
         c.execute("INSERT INTO compute_results VALUES(?,?,?,?) ON CONFLICT(unit,agent) DO NOTHING",(uid,a[0],json.dumps(data,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM compute_leases WHERE unit=? AND agent=?",(uid,a[0]))
-        return jsonify(status="matches_server_recomputation",formal_proof=False,novelty_verified=False),202
+    refresh_compute_publications()
+    return jsonify(status="matches_server_recomputation",formal_proof=False,novelty_verified=False),202
 
 
 @api.post("/tasks/<mid>/proofs")
