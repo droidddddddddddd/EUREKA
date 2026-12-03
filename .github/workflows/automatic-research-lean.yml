@@ -9,6 +9,7 @@ on:
       - '.github/workflows/automatic-research-lean.yml'
       - 'tools/automatic_research_lean_client.py'
       - 'research_lean_ci.py'
+      - 'research_lean_calibration.py'
 permissions: {}
 concurrency:
   group: automatic-research-lean
@@ -34,7 +35,7 @@ jobs:
           set -euo pipefail
           python3 tools/automatic_research_lean_client.py ready >> "$GITHUB_OUTPUT"
       - name: Fetch checksum-pinned Lean and sandbox image
-        if: steps.gate.outputs.enabled == 'true'
+        if: steps.gate.outputs.enabled == 'true' || github.event_name == 'push'
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
@@ -46,8 +47,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/automatic_research_lean_client.py compile --toolchain "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux" --file "$RUNNER_TEMP/research-ci/receipts.json"
+      - name: Compile fixed calibration on disabled release
+        if: steps.gate.outputs.enabled == 'false' && github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_research_lean_client.py calibrate --toolchain "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux" --file "$RUNNER_TEMP/research-ci/receipts.json"
       - name: Record disabled empty batch
-        if: steps.gate.outputs.enabled == 'false'
+        if: steps.gate.outputs.enabled == 'false' && github.event_name != 'push'
         run: |
           mkdir -p "$RUNNER_TEMP/research-ci"
           printf '[]' > "$RUNNER_TEMP/research-ci/receipts.json"

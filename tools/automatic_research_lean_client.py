@@ -12,6 +12,7 @@ from automatic_ci_checker import canonical,sha
 from tools.automatic_checker_client import request
 from tools.research_lean_container import checked,canaries
 from tools.lean_pr_check import judge
+import research_lean_calibration as calibration
 
 BASE="https://eureka-labs.onrender.com/api/proof-lab/research-checker/"
 LIMIT=2
@@ -94,6 +95,28 @@ def compile_batch(toolchain,out):
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_bytes(raw)
 
+def compile_calibration(toolchain,out):
+    if os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN") or os.getenv("ACTIONS_ID_TOKEN_REQUEST_URL"):
+        raise ValueError("Compiler must not have identity credentials")
+    toolchain=toolchain.resolve(strict=True)
+    controls=canaries(toolchain)
+    if not controls["isolation_probe_passed"] or any(x["outcome"]!=x["expected"] for x in controls["results"]):
+        raise ValueError("Container controls failed")
+    row=dict(job=calibration.JOB,receipt=checked(toolchain,calibration.SOURCE),**identity())
+    validate_result(row)
+    calibration.validate(row)
+    out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_bytes(canonical([row]))
+
+def calibration_ready():
+    for attempt in range(10):
+        try:
+            state=request(BASE+"calibration")
+            if state.get("calibration_only") is True:return
+        except (OSError,ValueError,AttributeError):pass
+        if attempt<9:time.sleep(10)
+    raise ValueError("Calibration intake not deployed")
+
 def publish(path):
     if path.stat().st_size>MAX_BATCH:raise ValueError("Oversized result batch")
     rows=json.loads(path.read_bytes())
@@ -101,7 +124,11 @@ def publish(path):
     if not rows:
         print("No research receipts to publish")
         return
-    if not readiness():raise ValueError("Research intake disabled before publication")
+    is_calibration=len(rows)==1 and isinstance(rows[0],dict) and rows[0].get("job")==calibration.JOB
+    if is_calibration:
+        calibration.validate(rows[0])
+        calibration_ready()
+    elif not readiness():raise ValueError("Research intake disabled before publication")
     seen=set()
     for row in rows:
         validate_result(row)
@@ -113,21 +140,27 @@ def publish(path):
     if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".actions.githubusercontent.com") or parsed.username or parsed.password:
         raise ValueError("Unexpected identity endpoint")
     for row in rows:
-        audience=AUDIENCE+sha(canonical(row))
+        audience=(calibration.AUDIENCE if is_calibration else AUDIENCE)+sha(canonical(row))
         token=request(url+("&" if parsed.query else "?")+urllib.parse.urlencode({"audience":audience}),
             {"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})["value"]
-        result=request(BASE+"receipt",{"Authorization":"Bearer "+token,"Content-Type":"application/json"},canonical(row))
+        result=request(BASE+("calibration" if is_calibration else "receipt"),{"Authorization":"Bearer "+token,"Content-Type":"application/json"},canonical(row))
+        if is_calibration:
+            if result.get("status")!="calibration_authenticated" or result.get("outcome")!="passed" or result.get("calibration_only") is not True or result.get("receipt_sha256")!=sha(canonical(row)):
+                raise ValueError("Unexpected calibration acknowledgement")
+            print("Fixed-source calibration authenticated",flush=True)
+            continue
         if result.get("package")!=row["job"]["package"] or result.get("outcome")!=row["receipt"]["outcome"] or result.get("status")!="workflow_authenticated_untrusted_source_diagnostic":
             raise ValueError("Unexpected receipt acknowledgement")
         print(row["job"]["package"],row["receipt"]["outcome"],flush=True)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    p.add_argument("mode",choices=["ready","compile","publish"])
+    p.add_argument("mode",choices=["ready","compile","calibrate","publish"])
     p.add_argument("--file",type=Path)
     p.add_argument("--toolchain",type=Path)
     args=p.parse_args()
     if args.mode=="ready":
         print("enabled="+("true" if readiness() else "false"))
     elif args.mode=="compile":compile_batch(args.toolchain,args.file)
+    elif args.mode=="calibrate":compile_calibration(args.toolchain,args.file)
     else:publish(args.file)

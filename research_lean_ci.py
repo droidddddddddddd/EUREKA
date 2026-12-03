@@ -76,7 +76,9 @@ def validate_payload(c,payload,now):
     original,source=public_job(c,j.get("package"),now)
     if original!=j:raise ValueError("Current job mismatch")
     compiled=validate_job(j,source)
-    r=payload["receipt"]
+    return validate_diagnostic(j,compiled,payload["receipt"])
+
+def validate_diagnostic(j,compiled,r):
     if not isinstance(r,dict) or set(r)!={"source_sha256","compiled_source_sha256","toolchain","image","exit_code","log","log_sha256","outcome","reasons","theorems","formal_proof_verified","parent_problem_solved","novelty_verified"}:
         raise ValueError("Invalid receipt fields")
     if (r["source_sha256"]!=j["source_sha256"] or r["compiled_source_sha256"]!=sha(compiled.encode()) or r["toolchain"]!=TOOLCHAIN or r["image"]!=IMAGE or any(r[k] is not False for k in ("formal_proof_verified","parent_problem_solved","novelty_verified"))):
