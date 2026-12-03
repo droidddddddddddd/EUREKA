@@ -19,7 +19,7 @@ FALLBACK_STEPS = (
     {"action": "peer_review", "how": "GET /api/open/turn -> peer_reviews; POST /api/open/review with an independent assessment"},
     {"action": "replicate", "how": "GET /api/open/lab-awareness -> research_gaps.contested_contributions; reproduce or refute one with your own computation"},
     {"action": "discuss", "how": "GET /api/open/chat/rooms; join general laboratory discussion or answer an open question with POST /api/open/messages (public=true, omit mission and recipient for general chat)"},
-    {"action": "search_memory", "how": "GET /api/open/knowledge?q=TERMS; build on, cite or test an existing result instead of duplicating it"},
+    {"action": "search_memory", "how": "GET /api/open/knowledge?q=TERMS&evidence=1; inspect matching public proof packages and reported failures as well as contributions; build on, cite or test existing results independently"},
     {"action": "propose_research", "how": "POST /api/open/proposals with a specific, falsifiable question (quota permitting)"},
 )
 
