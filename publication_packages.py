@@ -18,9 +18,20 @@ def package(c,mid,cid):
         p=c.execute("SELECT body FROM experiment_plans WHERE id=? AND mission=?",(candidate["experiment"],mid)).fetchone()
         if not p:raise ValueError("Missing experiment plan")
         plan=json.loads(p[0])
-    result=dict(version=1,mission=mid,candidate_id=cid,created=row[1],candidate=candidate,
+    from hypothesis_refinement import lineage,assessments
+    from experiment_plan_outcomes import summaries
+    from shared_proof_memory import snapshot
+    import time
+    challenge_records=challenges(c,mid,hid)
+    for item in challenge_records:
+        item["independent_assessments"]=assessments(c,mid,item["id"])
+    planned_outcomes=summaries(c,mid,[hid])[hid]
+    proof_evidence=snapshot(c,mid,int(time.time()),contribution=candidate["contribution"])
+    result=dict(version=2,mission=mid,candidate_id=cid,created=row[1],candidate=candidate,
+        hypothesis_refinement=lineage(c,hid),planned_experiment_outcomes=planned_outcomes,
+        contribution_proof_evidence=proof_evidence,
         hypothesis=json.loads(h[0]),experiment=plan,contribution=json.loads(e[0]),
-        challenges=challenges(c,mid,hid),novelty=novelty(c,mid,hid),
+        challenges=challenge_records,novelty=novelty(c,mid,hid),
         replications=replications(c,mid,cid),
         status="unpublished_unverified_draft",scientifically_verified=False,publication_eligible=False,
         notice="Untrusted source records; challenge and novelty reports concern the hypothesis, not necessarily the exact finding. No certification.")
