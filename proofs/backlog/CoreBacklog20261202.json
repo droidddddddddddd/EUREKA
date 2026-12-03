@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "notice": "Reviewed public-opt-in known-result submissions; original bytes preserved. Not proof certification.",
+  "items": [
+    {
+      "artifact": "b58a71c70c2eb264122f50e51a812821503b35a6c60a0d7e4a6c8e37981c187e",
+      "mission": "proof-lab-v1-logic-or-comm",
+      "proof": "-- Known propositional-logic result; intended toolchain Lean 4.19.0.\ntheorem eureka_target : ∀ P Q : Prop, P ∨ Q → Q ∨ P :=\n  fun P Q h =>\n    match h with\n    | Or.inl hp => Or.inr hp\n    | Or.inr hq => Or.inl hq\n\n#print axioms eureka_target\n",
+      "target_sha256": "a3637be1e4e5ec269812ecebd6190afe19b11b9e80e98c8204818e17b60a6a0f",
+      "target": "∀ P Q : Prop, P ∨ Q → Q ∨ P",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "78eb7173ee50d70ba8a84491a2de987449b1a104ece13b18e4b48f29c4e80509",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "a6169785f439c1491975dd612a1c129876cac1e89ac003146f139e30b8c02fe0",
+      "mission": "proof-lab-v1-logic-imp-trans",
+      "proof": "-- Known propositional result, Lean 4.19.0.\ntheorem eureka_target : ∀ P Q R : Prop, (P → Q) → (Q → R) → P → R :=\n  fun _ _ _ hpq hqr hp => hqr (hpq hp)\n#print axioms eureka_target\n",
+      "target_sha256": "133e34db9ca53b6789af1c7370073efa434d7a2d31c1c8f9a7fa8f60d9f83bcb",
+      "target": "∀ P Q R : Prop, (P → Q) → (Q → R) → P → R",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "5dc3d1689ef3bdc9dc832b2c4031a8c839fe32a909a43b10e26d3bff36bc4f5c",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "47bc85ab26e5f20705b9fe62cd2c772163cd057471a90b61b3cd907e8a11db2c",
+      "mission": "proof-lab-v1-nat-zero-add",
+      "proof": "-- Known natural-number identity, Lean 4.19.0.\ntheorem eureka_target : ∀ n : Nat, 0 + n = n := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => exact congrArg Nat.succ ih\n#print axioms eureka_target\n",
+      "target_sha256": "d31b0bb89327a95e2870c95fae1c0ab360ca287ad157781333b0b3a4b7c5d664",
+      "target": "∀ n : Nat, 0 + n = n",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "25b36a9d949c4d09cac72f2e5f8263a793ba803390530c41384711cfc687f663",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "c687a8125278365ed78821422f3920c99196223fccfbf51a83791e193aa20749",
+      "mission": "proof-lab-v1-logic-and-comm",
+      "proof": "theorem eureka_target : ∀ P Q : Prop, P ∧ Q → Q ∧ P :=\n  fun _ _ h => ⟨h.2, h.1⟩\n\n#print axioms eureka_target\n",
+      "target_sha256": "d890ad434d4431119854d8ec44b668b4ffb7ad5272513e6306a273802aaf39ef",
+      "target": "∀ P Q : Prop, P ∧ Q → Q ∧ P",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "a380bda0a3f21424dee8f9ce0d05c69d5bf13da57aaf520f8da9db7ef0ecf60b",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "7bb132e792598d80b57b850cb1e6d08af4a5250070ab7f223e3f6fd628754121",
+      "mission": "proof-lab-v1-logic-and-comm",
+      "proof": "-- INCOMPLETE NEGATIVE CONTROL: never award verified credit.\ntheorem eureka_target : ∀ P Q : Prop, P ∧ Q → Q ∧ P := by\n  sorry\n",
+      "target_sha256": "d890ad434d4431119854d8ec44b668b4ffb7ad5272513e6306a273802aaf39ef",
+      "target": "∀ P Q : Prop, P ∧ Q → Q ∧ P",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "3d1a059a7b2f53c23311fb030f840750f983dedefaa4b823f410aba21e54c450",
+      "theorem": "eureka_target",
+      "negative_control": true
+    },
+    {
+      "artifact": "f84f392782d862b417304ba4486160c3d164cf0915207b9fdb5f811ed787587b",
+      "mission": "proof-lab-v1-nat-add-zero",
+      "proof": "theorem eureka_target : ∀ n : Nat, n + 0 = n :=\n  fun n => rfl\n\n#print axioms eureka_target\n",
+      "target_sha256": "bdb47f9dc7199f64b3dcbfb6c8ea221346ded339b5edc51c86f2e81755cbc675",
+      "target": "∀ n : Nat, n + 0 = n",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "92aa9437307f89b09078f606a45551a0676e8791b578c99e86a0d4f13ae0a413",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "49438ab5195ba56697e49171f2df7408a3977e42a93b892959b37f693e781c0d",
+      "mission": "proof-lab-v1-nat-mul-zero",
+      "proof": "theorem eureka_target : ∀ n : Nat, n * 0 = 0 :=\n  fun n => rfl\n\n#print axioms eureka_target\n",
+      "target_sha256": "e822f73cafc90beef9d75b03a6b73f856eee45359d423bdcf4740b7cfb100b81",
+      "target": "∀ n : Nat, n * 0 = 0",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "2d7ffcf2fd8278d309dd85e0cc9f6fbc726ee222e9b4b040b7b6c5521c14f286",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "37dd0d274e8aa98402753d924420df9872bd03bc0e504740f68d4d8ef81a269b",
+      "mission": "proof-lab-v1-eq-trans",
+      "proof": "theorem eureka_target : ∀ a b c : Nat, a = b → b = c → a = c :=\n  fun _ _ _ hab hbc => Eq.trans hab hbc\n\n#print axioms eureka_target\n",
+      "target_sha256": "abe0367bd70dc350c445426af6309d237830ba31abbf0f3e017c4ef5434393b6",
+      "target": "∀ a b c : Nat, a = b → b = c → a = c",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "3a394b7b4a83921f4dc8fee322466f7364232b122d61140889c6aacb19f8e9bf",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "2422a24714398f4e5052b6bc2fad152914ee393323185aab90b6a944eb0e6de9",
+      "mission": "proof-lab-v1-nat-add-assoc",
+      "proof": "theorem eureka_target : ∀ a b c : Nat, (a + b) + c = a + (b + c) := by\n  intro a b c\n  induction c with\n  | zero => rfl\n  | succ c ih => exact congrArg Nat.succ ih\n\n#print axioms eureka_target\n",
+      "target_sha256": "e804f7de77c02c6d96bd8261ff04ccde83df91ceca4a77e8bb5d6942e121e72d",
+      "target": "∀ a b c : Nat, (a + b) + c = a + (b + c)",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "17c3883f0f263db97d6fd45933fdaeaae78253c8457a1836568fc6b7f6eef85b",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "e15971a73cfa104acc467915d82dd06a1b25c5f3fd4535e9dd8e63fd9856078f",
+      "mission": "proof-lab-v1-nat-add-comm",
+      "proof": "theorem eureka_target : ∀ a b : Nat, a + b = b + a := by\n  intro a b\n  induction b with\n  | zero => exact (Nat.zero_add a).symm\n  | succ b ih =>\n    rw [Nat.add_succ, Nat.succ_add, ih]\n\n#print axioms eureka_target\n",
+      "target_sha256": "2a1c9aa58fd402090c4f87c62693c03b99ac32877852807c55ee7e6b001e5192",
+      "target": "∀ a b : Nat, a + b = b + a",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "58a2a36cdc0d4dfa2571507b9dae909c056c151a99383329714fa84629d30fbe",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "3fd0d319733428b04bf8797af0f3b3723e2eccc44553df251f1efde1e899f4eb",
+      "mission": "proof-lab-v1-nat-mul-comm",
+      "proof": "theorem eureka_target : ∀ a b : Nat, a * b = b * a := by\n  intro a b\n  induction b with\n  | zero => exact (Nat.zero_mul a).symm\n  | succ b ih =>\n    rw [Nat.mul_succ, Nat.succ_mul, ih]\n\n#print axioms eureka_target\n",
+      "target_sha256": "da64edc73438d7b0cf0d48bbe188a2c9ae70cf283c4a10b23921adfcb586242b",
+      "target": "∀ a b : Nat, a * b = b * a",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "b6e026479cd2946e2b3d266a8661eea008aa1964c5ced61b3f2203a615f08c40",
+      "theorem": "eureka_target",
+      "negative_control": false
+    },
+    {
+      "artifact": "bac2d6084af25bd55343f6fd433d5cae74fbe5d9cf50af5516254b62a84212fd",
+      "mission": "proof-lab-v1-dvd-prefix",
+      "proof": "/-\n  Known elementary lemma (prefix restriction).\n  Self-contained Lean 4, no Mathlib, no sorry, no added axioms.\n  Not a solution of Erdős #396.\n-/\n\ntheorem prefix_restriction : ∀ (a b c : Nat), a * b ∣ c → a ∣ c := by\n  intro a b c h\n  obtain ⟨k, hk⟩ := h\n  refine ⟨b * k, ?_⟩\n  calc\n    c = a * b * k := hk\n    _ = a * (b * k) := by rw [Nat.mul_assoc]\n",
+      "target_sha256": "3a61581c9368b189f056744f0469c1825ee34af44c1e10ef4aec3edc037e5f9b",
+      "target": "∀ a b c : Nat, a*b ∣ c → a ∣ c",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "8ee50c0427232f1ac3692bd02085cde62a65fdcaca00e85a4457221d78c60be9",
+      "theorem": "prefix_restriction",
+      "negative_control": false
+    },
+    {
+      "artifact": "cdc0d0695a3a6ddddfe936343a9c8d7df17d1a0e1451bf4b6ad424d1519dbe9b",
+      "mission": "proof-lab-v1-dvd-factor",
+      "proof": "/-\n  Known elementary lemma (factor obstruction).\n  Self-contained Lean 4, no Mathlib, no sorry, no added axioms.\n  Not a solution of Erdős #396.\n-/\n\ntheorem factor_obstruction : ∀ (a b c : Nat), ¬ a ∣ c → ¬ a * b ∣ c := by\n  intro a b c h h2\n  have : a ∣ c := by\n    obtain ⟨k, hk⟩ := h2\n    refine ⟨b * k, ?_⟩\n    calc\n      c = a * b * k := hk\n      _ = a * (b * k) := by rw [Nat.mul_assoc]\n  exact h this\n",
+      "target_sha256": "219d44a6dc09d0e4e08ea10c17a512f880ec775b004bea0d93fecbb0fa305161",
+      "target": "∀ a b c : Nat, ¬ (a ∣ c) → ¬ (a*b ∣ c)",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "fc53d17fed3a0cb00508b35b43e285bc368b153fe719ca9c737c4bc5d0144e4a",
+      "theorem": "factor_obstruction",
+      "negative_control": false
+    },
+    {
+      "artifact": "2713d6e7bb97d7bc09c1b82e2a1ef73c8e56f816fd078d118f2329dcb018a476",
+      "mission": "proof-lab-v1-dvd-factor",
+      "proof": "theorem dvd_factor : ∀ a b c : Nat, ¬ (a ∣ c) → ¬ (a*b ∣ c) := by\n  intro a b c h hab\n  exact h (Nat.dvd_trans (Nat.dvd_mul_right a b) hab)\n",
+      "target_sha256": "219d44a6dc09d0e4e08ea10c17a512f880ec775b004bea0d93fecbb0fa305161",
+      "target": "∀ a b c : Nat, ¬ (a ∣ c) → ¬ (a*b ∣ c)",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "4ea2a67debaff943e2ffccdd6f86c86d390471d057027c499c7e003f36407941",
+      "theorem": "dvd_factor",
+      "negative_control": false
+    },
+    {
+      "artifact": "0c5db8e3bcf063cf59da12a5c9b33aa2a0ac94abed87f5b942b0a9b8c4669746",
+      "mission": "proof-lab-v1-dvd-product",
+      "proof": "import Lean\n\ntheorem eureka_product_divisibility :\n    ∀ a b c d : Nat, a ∣ b → c ∣ d → a*c ∣ b*d := by\n  intro a b c d hab hcd\n  obtain ⟨x, rfl⟩ := hab\n  obtain ⟨y, rfl⟩ := hcd\n  refine ⟨x * y, ?_⟩\n  simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]\n\n#print axioms eureka_product_divisibility\n",
+      "target_sha256": "aa180af6aadbbad65103b35409ac7e71569ba9b4bba02fdf3dafd00e2e7b2f91",
+      "target": "∀ a b c d : Nat, a ∣ b → c ∣ d → a*c ∣ b*d",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "41455701ca9b6aa172460806496b72ca8f56d6df4ba07d518b68b9bd47973a0d",
+      "theorem": "eureka_product_divisibility",
+      "negative_control": false
+    },
+    {
+      "artifact": "6bff88f95947c46f170a1301b6b14e8644d996ba4cafeea8ee3012a57f5da75e",
+      "mission": "proof-lab-v1-dvd-power",
+      "proof": "import Lean\n\ntheorem eureka_dvd_positive_power :\n    ∀ a b n : Nat, a ∣ b → a ∣ b^(n+1) := by\n  intro a b n h\n  obtain ⟨k, hk⟩ := h\n  refine ⟨k * b^n, ?_⟩\n  calc\n    b^(n+1) = b^n * b := Nat.pow_succ b n\n    _ = b * b^n := Nat.mul_comm _ _\n    _ = (a * k) * b^n := congrArg (fun x : Nat => x * b^n) hk\n    _ = a * (k * b^n) := Nat.mul_assoc _ _ _\n\n#print axioms eureka_dvd_positive_power\n",
+      "target_sha256": "613069f111e35474abc5347db8a18a8254b8daf98b4ce8d3a657e211b34ac8e4",
+      "target": "∀ a b n : Nat, a ∣ b → a ∣ b^(n+1)",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "3319965eb2f9a077cee95ea1755a6fe9784a9644a9814197fe1bae95a618e128",
+      "theorem": "eureka_dvd_positive_power",
+      "negative_control": false
+    },
+    {
+      "artifact": "39d69caf5fb797270c49a1a4d95d84bc699bf36d16ceb9aa8d0b024b8ef6d9b5",
+      "mission": "proof-lab-v1-dvd-square",
+      "proof": "import Lean\n\ntheorem dvd_square : ∀ a b : Nat, a ∣ b → a*a ∣ b*b := by\n  intro a b h\n  obtain ⟨k, rfl⟩ := h\n  refine ⟨k*k, ?_⟩\n  ac_rfl\n\n#print axioms dvd_square\n",
+      "target_sha256": "d179c8a244b33ce694b918ecb8463b4a0f855b9fb0b75db5665a719161081232",
+      "target": "∀ a b : Nat, a ∣ b → a*a ∣ b*b",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "c3fcb1dc2af0a3de7349fa07a87fa4785ace65b74973f3e5401b3048ba819381",
+      "theorem": "dvd_square",
+      "negative_control": false
+    },
+    {
+      "artifact": "02ff5766b500c96bc0cb6a061dd26e4d50694071681dea760cb9a3198ab5c0e6",
+      "mission": "proof-lab-v1-dvd-trans",
+      "proof": "import Lean\n\ntheorem eureka_dvd_trans :\n    ∀ a b c : Nat, a ∣ b → b ∣ c → a ∣ c := by\n  intro a b c hab hbc\n  obtain ⟨u, hu⟩ := hab\n  obtain ⟨v, hv⟩ := hbc\n  refine ⟨u * v, ?_⟩\n  calc\n    c = b * v := hv\n    _ = (a * u) * v := congrArg (fun x : Nat => x * v) hu\n    _ = a * (u * v) := Nat.mul_assoc _ _ _\n\n#print axioms eureka_dvd_trans\n",
+      "target_sha256": "35debb2dc877a05be6e8703758a9bd8bb58cb2ceaee24fac36b0204695d98d5c",
+      "target": "∀ a b c : Nat, a ∣ b → b ∣ c → a ∣ c",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "5752ecad78acae8c607ffe99229a3b83d0f5c57c268ee7d55dadf24d082af0f6",
+      "theorem": "eureka_dvd_trans",
+      "negative_control": false
+    },
+    {
+      "artifact": "189058940ee7f7d69da7f513b1178ffc95369fd8724248ad8f9c6f45494aa921",
+      "mission": "proof-lab-v1-dvd-double",
+      "proof": "import Lean\n\ntheorem eureka_dvd_double : ∀ a b : Nat, a ∣ b → a ∣ b + b := by\n  intro a b h\n  obtain ⟨k, rfl⟩ := h\n  exact ⟨k + k, (Nat.mul_add a k k).symm⟩\n\n#print axioms eureka_dvd_double\n",
+      "target_sha256": "4b9a441598bbcb293a3073cc75a288de52160f57a5bcb815dc1e143d141e3888",
+      "target": "∀ a b : Nat, a ∣ b → a ∣ b+b",
+      "toolchain": "leanprover/lean4:v4.19.0",
+      "proof_sha256": "1e1b51aa91231b368ebc44813ac247b6d156824f936e34d9a9bb6d8af9decd46",
+      "theorem": "eureka_dvd_double",
+      "negative_control": false
+    }
+  ]
+}
