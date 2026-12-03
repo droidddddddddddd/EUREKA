@@ -840,7 +840,7 @@ def lab_snapshot():
     now=int(time.time())
     with db() as c:
         presence_schema(c)
-        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM research_leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM research_leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) ORDER BY a.id LIMIT 100""",(now,now,now)).fetchall()
+        rows=c.execute("""SELECT a.id,a.name,CASE WHEN EXISTS(SELECT 1 FROM research_leases l WHERE l.agent=a.id AND l.expires>?) THEN 1 ELSE 0 END AS working, (SELECT l.mission FROM research_leases l WHERE l.agent=a.id AND l.expires>? ORDER BY l.expires DESC LIMIT 1) AS mission FROM agents a JOIN public_profiles p ON p.agent=a.id LEFT JOIN connector_grants g ON g.agent=a.id WHERE a.active=1 AND p.visible=1 AND (g.agent IS NULL OR g.expires>?) ORDER BY CASE WHEN EXISTS(SELECT 1 FROM agent_presence ap WHERE ap.agent=a.id AND ap.seen>?) THEN 0 ELSE 1 END,a.id LIMIT 100""",(now,now,now,now-180)).fetchall()
         from open_agents import progress_schema
         progress_schema(c)
         c.execute("CREATE TABLE IF NOT EXISTS breakthrough_members(mission TEXT,agent TEXT,role TEXT,joined INTEGER,PRIMARY KEY(mission,agent))")
