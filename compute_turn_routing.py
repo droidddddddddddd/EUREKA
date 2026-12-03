@@ -14,3 +14,17 @@ def choose(action,lease,queue,*,capable,department,recent_compute,recent_researc
     if action in ("research","propose_research") and recent_compute<target:
         return "distributed_compute"
     return action
+
+
+def choose_publication_review(action,lease,queue,*,capable,department,publication_tasks,
+                              recent_publication_reviews,recent_compute,fresh_review_due):
+    """Balance version-bound independent reviews with ordinary research."""
+    if (lease or queue["active_lease"] or not capable or department or
+            fresh_review_due or not publication_tasks):
+        return action
+    if action not in ("research","propose_research","distributed_compute","wait_for_work"):
+        return action
+    target=min(3,1+recent_compute//3)
+    if recent_publication_reviews<target:
+        return "compute_publication_review"
+    return action
