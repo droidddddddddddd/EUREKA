@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from formal_checker import job,report_schema
 from proof_lab import catalog,TOOLCHAIN
-from proof_lab_worker import resolve_expression,ALLOWED
+from proof_lab_worker import resolve_expression,ALLOWED,LEGACY_EXPRESSIONS
 from tools.lean_pr_check import judge
 
 REPO="droidddddddddddd/EUREKA"
@@ -61,13 +61,17 @@ def source_for(entry):
 
 def queue(c,now):
     schema(c)
+    # Filter known expressions before LIMIT, so unsupported artifacts cannot starve eligible jobs.
+    expressions=sorted((ALLOWED-{"by\n  sorry"})|{source for (mid,source),expr in LEGACY_EXPRESSIONS.items() if expr!="by\n  sorry"})
+    placeholders=",".join("?" for _ in expressions)
     rows=c.execute("""SELECT p.id FROM formal_proofs p JOIN agents a ON a.id=p.agent
         JOIN public_profiles v ON v.agent=a.id WHERE p.mission LIKE 'proof-lab-v1-%'
         AND a.active=1 AND v.visible=1
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
         AND NOT EXISTS(SELECT 1 FROM ci_authenticated_replays r WHERE r.artifact=p.id)
         AND NOT EXISTS(SELECT 1 FROM formal_checker_reports r WHERE r.artifact=p.id)
-        ORDER BY p.created,p.id LIMIT 100""",(now,)).fetchall()
+        AND (p.proof IN ("""+placeholders+""") OR trim(p.proof) IN ("""+placeholders+"""))
+        ORDER BY p.created,p.id LIMIT 100""",(now,*expressions,*expressions)).fetchall()
     result=[]
     for row in rows:
         try:result.append(public_job(c,row[0],now))
