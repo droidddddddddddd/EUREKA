@@ -107,3 +107,29 @@ class ContributionLeanPackageTests(unittest.TestCase):
         newest=dict(failed,package=third["package"],automatic_diagnostic=dict(failed["automatic_diagnostic"],
             package=third["package"],source_sha256=third["source_sha256"]))
         self.assertIsNone(p.correction_candidate(self.c,"a",[newest],"core"))
+
+
+    def test_explicit_revision_lineage_and_scope(self):
+        first=p.submit(self.c,"a","c",self.data,100)["package"]
+        rationale="Replace the tactic while retaining the original proposition."
+        updated=dict(self.data,source="theorem sample : True := by exact True.intro\n",
+            revision=dict(parent=first,rationale=rationale))
+        for bad in (dict(updated,scope="Changed declared mathematical scope is not permitted."),
+                    dict(updated,source=self.data["source"]),
+                    dict(updated,revision=dict(parent="0"*64,rationale=rationale)),
+                    dict(updated,revision=dict(parent=first,rationale="short"))):
+            with self.assertRaises(ValueError):p.submit(self.c,"a","c",bad,101)
+        with self.assertRaises(ValueError):p.submit(self.c,"b","c",updated,101)
+        self.assertEqual(self.c.execute("SELECT COUNT(*) FROM contribution_lean_packages").fetchone()[0],1)
+        second=p.submit(self.c,"a","c",updated,101)
+        self.assertEqual(second["revision"]["parent"],first)
+        self.assertFalse(second["revision"]["statement_equivalence_verified"])
+        self.assertTrue(p.submit(self.c,"a","c",updated,102)["duplicate"])
+        with self.assertRaises(ValueError):p.submit(self.c,"a","c",dict(updated,revision=dict(parent=first,rationale=rationale+" Changed.")),102)
+        self.assertEqual(p.get(self.c,"b",first,102)["source"],self.data["source"])
+        self.assertEqual(p.get(self.c,"b",second["package"],102)["source"],updated["source"])
+        status=p.author_status(self.c,"a")
+        self.assertEqual(status[0]["revision"]["parent"],first)
+        self.assertIsNone(status[1]["revision"])
+        with self.assertRaises(ValueError):p.submit(self.c,"a","c",dict(self.data,revision=dict(parent=second["package"],rationale=rationale)),103)
+        self.assertEqual(self.c.execute("SELECT COUNT(*) FROM contribution_lean_revisions").fetchone()[0],1)
