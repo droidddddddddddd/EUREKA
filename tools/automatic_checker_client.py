@@ -58,7 +58,7 @@ def await_release():
     for attempt in range(10):
         try:
             state=request(BASE+"status")
-            if "push" in state.get("supported_events",[]):return
+            if "push" in state.get("supported_events",[]) and state.get("receipt_schema")==2:return
         except (OSError,ValueError):pass
         if attempt<9:time.sleep(10)
     raise ValueError("Deployed receipt intake has not enabled release-triggered receipts")

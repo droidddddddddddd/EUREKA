@@ -167,7 +167,7 @@ def check(path, lean, lean_version, commit, require_isolation=False):
     else:
         rc, log, isolated, timed_out = compile_file(lean, src, names, require_isolation=require_isolation)
         outcome, reasons, axioms = judge(rc, log, names, timed_out)
-        receipt.update(outcome=outcome, reasons=reasons, theorems=[{"name": n, "axioms": axioms.get(n)} for n in names],
+        receipt.update(outcome=outcome, exit_code=rc, reasons=reasons, theorems=[{"name": n, "axioms": axioms.get(n)} for n in names],
                        log_sha256=hashlib.sha256(log.encode()).hexdigest(), network_isolated=isolated, log_tail=log[-4000:])
     receipt["status"] = "kernel_checked_by_ci" if receipt["outcome"] == "passed" else "not_verified"
     receipt["notice"] = ("Lean accepted this file with only whitelisted axioms. This does not by itself establish that the statement "
