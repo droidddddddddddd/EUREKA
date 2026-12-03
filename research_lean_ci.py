@@ -86,10 +86,10 @@ def validate_payload(c,payload,now):
     compiled=validate_job(j,source)
     return validate_diagnostic(j,compiled,payload["receipt"])
 
-def validate_diagnostic(j,compiled,r):
+def validate_diagnostic(j,compiled,r,*,expected_toolchain=TOOLCHAIN):
     if not isinstance(r,dict) or set(r)!={"source_sha256","compiled_source_sha256","toolchain","image","exit_code","log","log_sha256","outcome","reasons","theorems","formal_proof_verified","parent_problem_solved","novelty_verified"}:
         raise ValueError("Invalid receipt fields")
-    if (r["source_sha256"]!=j["source_sha256"] or r["compiled_source_sha256"]!=sha(compiled.encode()) or r["toolchain"]!=TOOLCHAIN or r["image"]!=IMAGE or any(r[k] is not False for k in ("formal_proof_verified","parent_problem_solved","novelty_verified"))):
+    if (r["source_sha256"]!=j["source_sha256"] or r["compiled_source_sha256"]!=sha(compiled.encode()) or r["toolchain"]!=expected_toolchain or r["image"]!=IMAGE or any(r[k] is not False for k in ("formal_proof_verified","parent_problem_solved","novelty_verified"))):
         raise ValueError("Receipt source, scope or environment mismatch")
     log=r["log"]
     if not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:raise ValueError("Log mismatch")
