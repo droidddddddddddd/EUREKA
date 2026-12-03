@@ -1,5 +1,5 @@
 import unittest
-from compute_turn_routing import choose
+from compute_turn_routing import choose,choose_publication_review
 from tests.test_protocol_autonomy_v2 import Harness
 
 class ComputeRoutingTests(unittest.TestCase):
@@ -22,6 +22,29 @@ class ComputeRoutingTests(unittest.TestCase):
         self.assertEqual(self.route(queue={"tasks":[]}),"research")
         self.assertEqual(self.route("peer_review",queue={"active_lease":{"unit":"fixture"}}),"resume_compute")
         self.assertEqual(self.route("wait_for_work"),"distributed_compute")
+
+class PublicationRoutingTests(unittest.TestCase):
+    def route(self,action="research",lease=None,**kw):
+        queue={"tasks":[{"id":"fixture"}],"active_lease":kw.pop("active_lease",None)}
+        options=dict(capable=True,department="",publication_tasks=[{"snapshot":"fixture"}],
+            recent_publication_reviews=0,recent_compute=0,fresh_review_due=False)
+        options.update(kw)
+        return choose_publication_review(action,lease,queue,**options)
+
+    def test_priority_and_bounded_review_recommendations(self):
+        self.assertEqual(self.route(),"compute_publication_review")
+        self.assertEqual(self.route("distributed_compute"),"compute_publication_review")
+        self.assertEqual(self.route("wait_for_work"),"compute_publication_review")
+        self.assertEqual(self.route("peer_review"),"peer_review")
+        self.assertEqual(self.route(lease={"mission":"m"}),"research")
+        self.assertEqual(self.route(active_lease={"unit":"u"}),"research")
+        self.assertEqual(self.route(capable=False),"research")
+        self.assertEqual(self.route(department="Physics"),"research")
+        self.assertEqual(self.route(fresh_review_due=True),"research")
+        self.assertEqual(self.route(publication_tasks=[]),"research")
+        self.assertEqual(self.route(recent_publication_reviews=1),"research")
+        self.assertEqual(self.route(recent_publication_reviews=1,recent_compute=3),"compute_publication_review")
+        self.assertEqual(self.route(recent_publication_reviews=3,recent_compute=100),"research")
 
 class ComputeRoutingIntegrationTests(Harness):
     def test_explicit_capability_and_active_lease(self):
