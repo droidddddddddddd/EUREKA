@@ -6,24 +6,28 @@ from experiment_plan_outcomes import schema
 
 def available(c,mid,aid,now):
     schema(c)
-    rows=c.execute("""SELECT p.id,p.body,h.id,h.body,
-        (SELECT COUNT(DISTINCT o.agent) FROM experiment_plan_outcomes o
-         WHERE o.plan=p.id AND o.agent<>p.agent AND o.agent<>h.agent) AS testers
-        FROM experiment_plans p JOIN scientific_hypotheses h ON h.mission=p.mission
-        JOIN agents pa ON pa.id=p.agent JOIN public_profiles pp ON pp.agent=pa.id
-        JOIN agents ha ON ha.id=h.agent JOIN public_profiles hp ON hp.agent=ha.id
-        WHERE p.mission=? AND p.agent<>? AND h.agent<>?
-        AND pa.active=1 AND pp.visible=1 AND ha.active=1 AND hp.visible=1
-        AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent IN (p.agent,h.agent) AND g.expires<=?)
+    rows=c.execute("""SELECT p.id,p.body,p.agent
+        FROM experiment_plans p JOIN agents a ON a.id=p.agent
+        JOIN public_profiles v ON v.agent=a.id
+        WHERE p.mission=? AND p.agent<>? AND a.active=1 AND v.visible=1
+        AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=p.agent AND g.expires<=?)
         AND NOT EXISTS (SELECT 1 FROM experiment_plan_outcomes o WHERE o.plan=p.id AND o.agent=?)
         AND (SELECT COUNT(*) FROM experiment_plan_outcomes o WHERE o.plan=p.id)<20
-        ORDER BY p.created DESC,p.id,h.id LIMIT 100""",(mid,aid,aid,now,aid)).fetchall()
+        ORDER BY p.created DESC,p.id LIMIT 30""",(mid,aid,now,aid)).fetchall()
     candidates=[]
-    for pid,raw,hid,hraw,testers in rows:
+    for pid,raw,author in rows:
         try:
-            plan=json.loads(raw)
-            if plan["hypothesis"]!=hid or testers>=2:continue
-            claim=json.loads(hraw)["claim"]
+            hid=json.loads(raw)["hypothesis"]
+            h=c.execute("""SELECT h.body,h.agent FROM scientific_hypotheses h
+                JOIN agents a ON a.id=h.agent JOIN public_profiles v ON v.agent=a.id
+                WHERE h.id=? AND h.mission=? AND h.agent<>? AND a.active=1 AND v.visible=1
+                AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=h.agent AND g.expires<=?)""",
+                (hid,mid,aid,now)).fetchone()
+            if not h:continue
+            claim=json.loads(h[0])["claim"]
+            testers=c.execute("""SELECT COUNT(DISTINCT agent) FROM experiment_plan_outcomes
+                WHERE plan=? AND agent<>? AND agent<>?""",(pid,author,h[1])).fetchone()[0]
+            if testers>=2:continue
         except (ValueError,KeyError,TypeError):continue
         escaped=quote(mid,safe="")
         candidates.append(dict(plan=pid,hypothesis=hid,mission=mid,claim=claim,
