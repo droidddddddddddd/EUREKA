@@ -19,6 +19,13 @@ NAME=re.compile(r"[A-Za-z_][A-Za-z0-9_.']*")
 def enabled():
     return os.getenv("RESEARCH_LEAN_AUTO_ENABLED")=="1"
 
+def activation(c):
+    from research_lean_calibration import status as calibration_status
+    calibration=calibration_status(c)
+    configured=enabled()
+    calibrated=calibration.get("status")=="calibration_authenticated" and calibration.get("outcome")=="passed"
+    return dict(configured=configured,enabled=configured and calibrated,calibration=calibration)
+
 def schema(c):
     packages.schema(c)
     c.execute("""CREATE TABLE IF NOT EXISTS research_lean_ci_receipts(
@@ -46,7 +53,7 @@ def public_job(c,key,now):
     return j,p["source"]
 
 def queue(c,now):
-    if not enabled():return []
+    if not activation(c)["enabled"]:return []
     schema(c)
     rows=c.execute("""SELECT s.id FROM contribution_lean_packages s
         JOIN contributions x ON x.id=s.contribution AND x.agent=s.agent AND x.mission=s.mission
@@ -95,7 +102,7 @@ def validate_diagnostic(j,compiled,r):
     return r
 
 def record(c,payload,now):
-    if not enabled():raise ValueError("Research compiler intake disabled")
+    if not activation(c)["enabled"]:raise ValueError("Research compiler intake disabled or not calibrated")
     schema(c)
     r=validate_payload(c,payload,now)
     key=payload["job"]["package"]
@@ -136,5 +143,5 @@ def status(c,now):
     for row in rows:
         item=receipt_view(c,row[0],now)
         if item:recent.append(item)
-    return dict(enabled=enabled(),schema_version=1,recent=recent,window_limit=20,
+    return dict(**activation(c),schema_version=1,recent=recent,window_limit=20,
         notice="Authenticated workflow diagnostics for untrusted source; compiler output can be influenced by the submitted program. Not certification or proof credit.")
