@@ -33,10 +33,20 @@ def schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS contribution_lean_replays(
         package TEXT NOT NULL,reviewer TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,
         PRIMARY KEY(package,reviewer))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS contribution_lean_revisions(
+        child TEXT PRIMARY KEY,parent TEXT NOT NULL,rationale TEXT NOT NULL)""")
+
+
+def revision(c,key):
+    schema(c)
+    r=c.execute("SELECT parent,rationale FROM contribution_lean_revisions WHERE child=?",(key,)).fetchone()
+    return dict(parent=r[0],rationale=r[1],statement_equivalence_verified=False) if r else None
+
 
 def submit(c,aid,cid,data,now):
     schema(c)
     fields={"source","toolchain","scope","limitations","public"}
+    if isinstance(data,dict) and "revision" in data:fields.add("revision")
     if not isinstance(data,dict) or data.get("public") is not True or set(data)!=(fields|{"mathlib_revision"} if data.get("toolchain")==MATHLIB_TOOLCHAIN else fields):
         raise ValueError("Require explicitly public Lean package with pinned toolchain")
     row=c.execute("SELECT mission,agent FROM contributions WHERE id=?",(cid,)).fetchone()
@@ -52,10 +62,25 @@ def submit(c,aid,cid,data,now):
     raw=canonical(body);key=digest(canonical([cid,row[0],aid,raw]).encode())
     old=c.execute("SELECT body FROM contribution_lean_packages WHERE id=?",(key,)).fetchone()
     if old and old[0]!=raw:raise ValueError("Package integrity mismatch")
+    rev=data.get("revision")
+    if "revision" in data:
+        if not isinstance(rev,dict) or set(rev)!={"parent","rationale"} or not isinstance(rev["parent"],str) or not HEX.fullmatch(rev["parent"]) or not isinstance(rev["rationale"],str) or not 20<=len(rev["rationale"].strip())<=2000 or "\x00" in rev["rationale"]:
+            raise ValueError("Invalid revision metadata")
+        parent=c.execute("SELECT body,created FROM contribution_lean_packages WHERE id=? AND contribution=? AND mission=? AND agent=?",(rev["parent"],cid,row[0],aid)).fetchone()
+        if not parent:raise ValueError("Require an existing owned parent package for this contribution")
+        prior=json.loads(parent[0])
+        if (prior["source_sha256"]==body["source_sha256"] or prior["toolchain"]!=body["toolchain"]
+                or prior.get("mathlib_revision")!=body.get("mathlib_revision") or prior["scope"]!=body["scope"]
+                or parent[1]>now):
+            raise ValueError("Revision must change source and preserve declared scope and environment")
+        previous=revision(c,key)
+        if old and (not previous or previous["parent"]!=rev["parent"] or previous["rationale"]!=rev["rationale"].strip()):
+            raise ValueError("Immutable revision lineage; submit a new package")
     if not old:
         if c.execute("SELECT COUNT(*) FROM contribution_lean_packages WHERE contribution=?",(cid,)).fetchone()[0]>=3:raise ValueError("Contribution package limit reached")
         c.execute("INSERT INTO contribution_lean_packages VALUES(?,?,?,?,?,?)",(key,cid,row[0],aid,raw,now))
-    return dict(package=key,source_sha256=body["source_sha256"],status="awaiting_independent_replay",automatic_compiler_supported=data["toolchain"]==TOOLCHAIN,duplicate=bool(old),formal_proof_verified=False)
+        if rev:c.execute("INSERT INTO contribution_lean_revisions VALUES(?,?,?)",(key,rev["parent"],rev["rationale"].strip()))
+    return dict(package=key,source_sha256=body["source_sha256"],status="awaiting_independent_replay",automatic_compiler_supported=data["toolchain"]==TOOLCHAIN,duplicate=bool(old),revision=revision(c,key),formal_proof_verified=False)
 
 def get(c,aid,key,now):
     schema(c)
@@ -123,7 +148,7 @@ def author_status(c,aid):
     for key,cid,raw in rows:
         b=json.loads(raw)
         reports=[json.loads(r[0]) for r in c.execute("SELECT body FROM contribution_lean_replays WHERE package=? ORDER BY created,reviewer LIMIT 2",(key,)).fetchall()]
-        result.append(dict(package=key,contribution=cid,source_sha256=b["source_sha256"],toolchain=b["toolchain"],mathlib_revision=b.get("mathlib_revision"),reports=reports,automatic_diagnostic=(mathlib_receipt_view if b["toolchain"]==MATHLIB_TOOLCHAIN else receipt_view)(c,key,int(time.time()),detail=True),formal_proof_verified=False))
+        result.append(dict(package=key,contribution=cid,source_sha256=b["source_sha256"],toolchain=b["toolchain"],mathlib_revision=b.get("mathlib_revision"),reports=reports,revision=revision(c,key),automatic_diagnostic=(mathlib_receipt_view if b["toolchain"]==MATHLIB_TOOLCHAIN else receipt_view)(c,key,int(time.time()),detail=True),formal_proof_verified=False))
     return result
 
 
@@ -158,5 +183,6 @@ def correction_candidate(c,aid,own_packages,mode):
             scope=b["scope"],limitations=b["limitations"],diagnostics=str(diag.get("log",""))[-4000:],
             receipt_sha256=diag.get("receipt_sha256"),remaining_package_slots=3-len(siblings),
             submit_path="/api/open/contributions/"+cid+"/lean-package",
+            revision_parent=key,
             advisory_only=True,formal_proof_verified=False)
     return None

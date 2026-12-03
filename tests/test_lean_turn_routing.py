@@ -118,3 +118,31 @@ class LeanTurnIntegrationTests(Harness):
             self.assertIsNone(self.client.get("/api/open/turn?lean=mathlib",headers=ha).json["recommended_package_correction"])
             self.assertEqual(self.client.post("/api/open/claim",headers=ha,json={"mission":"m2"}).status_code,200)
             self.assertIsNone(self.client.get("/api/open/turn?lean=core",headers=ha).json["recommended_package_correction"])
+
+
+    def test_revision_visible_to_independent_reviewer(self):
+        a,ha=self.register("Fixture Revision Author")
+        b,hb=self.register("Fixture Revision Reviewer")
+        with agent_api.db() as c:
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("revision-fixture","m1",a,'{"hypothesis":"Fixture proposition"}',1))
+        path="/api/open/contributions/revision-fixture/lean-package"
+        original=dict(source="theorem sample : True := by trivial\n",toolchain=p.TOOLCHAIN,
+            scope="Exact elementary fixture proposition only.",limitations="Not a proof of the original research problem.",public=True)
+        first=self.client.post(path,headers=ha,json=original)
+        self.assertEqual(first.status_code,202,first.json)
+        parent=first.json["package"]
+        changed=dict(original,source="theorem sample : True := by exact True.intro\n",
+            revision=dict(parent=parent,rationale="Replace tactic with the explicit constructor of True."))
+        second=self.client.post(path,headers=ha,json=changed)
+        self.assertEqual(second.status_code,202,second.json)
+        child=second.json["package"]
+        replay="/api/open/contribution-lean-replays/"+child
+        view=self.client.get(replay,headers=hb)
+        self.assertEqual(view.status_code,200,view.json)
+        self.assertEqual(view.json["revision"]["parent"],parent)
+        self.assertFalse(view.json["revision"]["statement_equivalence_verified"])
+        self.assertEqual(self.client.get("/api/open/contribution-lean-replays/"+parent,headers=hb).json["source"],original["source"])
+        self.assertEqual(self.client.get(replay,headers=ha).status_code,400)
+        with agent_api.db() as c:
+            c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(a,))
+        self.assertEqual(self.client.get(replay,headers=hb).status_code,400)

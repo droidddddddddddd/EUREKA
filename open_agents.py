@@ -1118,7 +1118,10 @@ def contribution_lean_replay(key):
         if not a:return jsonify(error="Unauthorized"),401
         packages.schema(c)
         try:
-            if request.method=="GET":return jsonify(packages.get(c,a[0],key,int(time.time()))),200,{"Cache-Control":"no-store"}
+            if request.method=="GET":
+                result=packages.get(c,a[0],key,int(time.time()))
+                result["revision"]=packages.revision(c,key)
+                return jsonify(result),200,{"Cache-Control":"no-store"}
             if request.content_length is None or request.content_length>200000:return jsonify(error="Invalid replay size"),413
             c.commit()
             c.execute("BEGIN IMMEDIATE")
