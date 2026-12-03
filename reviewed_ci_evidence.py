@@ -115,8 +115,14 @@ def public_evidence(c):
             (item["artifact"], now)).fetchone()
         if row:
             public.append(dict(item, researcher=row[0]))
+    from reviewed_backlog_evidence import public_backlog
+    backlog = public_backlog(c)
+    existing={item["artifact"] for item in public}
+    public.extend(item for item in backlog["results"] if item["artifact"] not in existing)
     r = manifest["receipt"]
-    return dict(status="available", results=public, workflow_run=manifest["workflow_run"],
+    return dict(status="available", results=public, diagnostics=backlog["diagnostics"],
+                backlog_status=backlog["status"], backlog_workflow_run=backlog.get("workflow_run"),
+                backlog_archive_sha256=backlog.get("archive_sha256"), workflow_run=manifest["workflow_run"],
                 github_artifact=manifest["github_artifact"], archive_sha256=manifest["archive_sha256"],
                 source_sha256=r["file_sha256"], log_sha256=r["log_sha256"], commit=r["commit"],
                 toolchain=r["toolchain"], checked_at=r["checked_at"], network_isolated=True,
