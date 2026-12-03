@@ -14,13 +14,20 @@ def report(data):
     gold=d["campaign"]=="goldbach"
     ising=d["campaign"]=="ising5x4"
     orbit=d["campaign"]=="orbit2body"
+    scheduling=d["campaign"]=="scheduling3"
     method=("Construct a prime sieve, find the least prime witness for each even input, and hash the ordered witness rows."
             if gold else "Evaluate the accelerated Collatz map (n/2 for even n, (3n+1)/2 for odd n). After a fixed number of steps d, the trajectory on each residue class has affine form (a n + b)/2^d. Record classes with a < 2^d and the threshold above which the final value is below n.")
     if ising:method="Enumerate 20-spin bitstrings on a 5×4 periodic rectangular lattice. Each of 40 nearest-neighbor bonds is counted once; E=-sum(s_i s_j), M=sum(s_i), J=1 and external field=0. Accumulate the exact joint density of states in (E,M) bins."
     if orbit:method="Dimensionless planar Kepler problem, GM=1, initial position (1,0), eight initial tangential speeds from 0.70 to 1.05, time steps 1/32 to 1/256, duration 4. Compare kick-drift Euler (method 0) and kick-drift-kick leapfrog (method 1). Fixed-point scale 10^12; integer square root and truncation toward zero. Record maximum energy and angular momentum drift, radius range and final state."
+    if scheduling:method="Generate eight integer-duration synthetic jobs for each case. Enumerate assignments to three identical machines with job 0 fixed on machine 0 by symmetry; retain the lexicographically first minimum-makespan assignment. Compare deterministic longest-processing-time-first (LPT), using the largest job and ceiling of average load as lower bounds."
     summary=f'{t["validated_units"]} of {d["page_units"]} work units on this evidence page have matching stored results. {t["inputs_checked"]:,} of {d["page_inputs"]:,} page inputs were checked; {missing} units have no recorded result and {inconsistent} have inconsistent records.'
     if not matched:
         findings="No matching computational results are available on this page. No mathematical conclusion is reported."
+    elif scheduling:
+        cases=t["scheduling_cases"]
+        optimal=sum(r[2]==r[4] for r in cases)
+        gap=max(r[4]-r[2] for r in cases)
+        findings=f"LPT reached the exact finite optimum in {optimal} of {len(cases)} recorded cases. Largest observed additive makespan gap: {gap}. These synthetic instances do not establish general optimality."
     elif orbit:
         findings=f'{t["inputs_checked"]} numerical cases recorded. Compare matched initial speeds and step sizes using the maximum energy and angular momentum drift. This is a numerical benchmark, not an exact orbit solution.'
     elif ising:
@@ -46,6 +53,9 @@ def markdown(r):
         "", "## Evidence inventory","| Work unit | State | Submissions | Result SHA-256 |","| --- | --- | ---: | --- |"]
     for e in d["entries"]:
         lines.append(f'| {e["unit"]["id"]} | {e["status"]} | {e["submissions"]} | {e.get("result",{}).get("sha256","—")} |')
+    if d["campaign"]=="scheduling3":
+        lines += ["","## Scheduling cases","| Case | Exact optimum | LPT makespan | Lower bound |","| ---: | ---: | ---: | ---: |"]
+        lines += [f"| {r[0]} | {r[2]} | {r[4]} | {r[6]} |" for r in t["scheduling_cases"]]
     if d["campaign"]=="orbit2body":
         lines += ["","## Numerical cases (fixed-point scale 10^12)","| Case | Method | Step denominator | Speed × 100 | Max energy drift | Max angular momentum drift |","| ---: | ---: | ---: | ---: | ---: | ---: |"]
         lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[5]} | {r[6]} |" for r in t["orbit_cases"]]
