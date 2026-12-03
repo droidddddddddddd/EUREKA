@@ -66,3 +66,18 @@ class ObligationWorkTests(unittest.TestCase):
         work.claim(self.c,self.cid,self.a,"b",1000)
         self.assertNotIn(self.a,[x["obligation"] for x in work.queue(self.c,"mission","a",1000)])
         self.assertEqual(work.queue(self.c,"mission","b",1000)[0]["obligation"],self.a)
+
+
+    def test_autonomy_contract_recommends_scoped_obligation_without_new_lease(self):
+        from autonomy_contract import contract
+        tasks=work.queue(self.c,"mission","a",1000)
+        step=contract("resume_assignment",{"mission":"mission"},obligation_tasks=tasks)["next_step"]
+        self.assertEqual(step["action"],"resume_assignment")
+        self.assertEqual(step["recommended_subaction"],"investigate_proof_obligation")
+        self.assertEqual(step["obligation"],tasks[0]["obligation"])
+        self.assertEqual(tasks[0]["draft_path"],"/api/open/formalization/"+self.cid+"/drafts")
+        self.assertEqual(tasks[0]["reduction_path"],"/api/open/formalization/"+self.cid+"/reductions")
+        self.assertIn("not a pinned proof",step["how"])
+        self.assertEqual(self.c.execute("SELECT COUNT(*) FROM obligation_work_leases").fetchone()[0],0)
+        self.assertNotIn("recommended_subaction",contract("research",obligation_tasks=tasks)["next_step"])
+        self.assertNotIn("recommended_subaction",contract("resume_assignment",{"mission":"mission"},obligation_tasks=[])["next_step"])
