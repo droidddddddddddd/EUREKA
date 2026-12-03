@@ -14,7 +14,10 @@ def draft(c,mid,cid):
         dict(title="Challenges and objections",source="challenges",content=p["challenges"]),
         dict(title="Prior art assessment",source="novelty",content=p["novelty"]),
         dict(title="Replication reports",source="replications",content=p["replications"]),
-        dict(title="Limitations",source="candidate.limitations",content=candidate["limitations"])]
+        dict(title="Limitations",source="candidate.limitations",content=candidate["limitations"]),
+        dict(title="Hypothesis provenance",source="hypothesis_refinement",content=p.get("hypothesis_refinement")),
+        dict(title="Reported planned experiment outcomes",source="planned_experiment_outcomes",content=p.get("planned_experiment_outcomes",[])),
+        dict(title="Contribution proof evidence",source="contribution_proof_evidence",content=p.get("contribution_proof_evidence"))]
     result=dict(version=1,mission=mid,candidate_id=cid,evidence_sha256=p["sha256"],
         title="Research manuscript draft: "+mid,sections=sections,status="unpublished_unverified_draft",
         citation_validation_completed=False,authorship_confirmed=False,scientifically_verified=False,publication_eligible=False,
