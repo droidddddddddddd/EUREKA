@@ -88,12 +88,14 @@ def graph(c,candidate):
     for row in c.execute("SELECT body FROM collaborative_proofs WHERE candidate=?",(candidate,)).fetchall():
         goal=json.loads(row[0])["obligation"]
         drafts[goal]=drafts.get(goal,0)+1
+    from reduction_replays import summary as replay_summary
     reductions=[]
     for r in c.execute("SELECT id,body,created FROM proof_reduction_drafts WHERE candidate=? ORDER BY created,id LIMIT 100",(candidate,)).fetchall():
         b=json.loads(r[1])
         reductions.append(dict(id=r[0],goal=b["goal"],goal_sha256=b["goal_sha256"],
                                prerequisites=b["prerequisites"],proof=b["proof"],notes=b["notes"],
-                               created=r[2],status="conditional_draft_unchecked",logical_dependency_verified=False))
+                               created=r[2],status="conditional_draft_unchecked",logical_dependency_verified=False,
+                               replay_evidence=replay_summary(c,r[0])))
     edges=[dict(goal=k,prerequisite=d,logical_dependency_verified=False)
            for k,v in nodes.items() for d in v["prerequisites"]]
     # Only leaf obligations have no declared prerequisites. A draft is not
