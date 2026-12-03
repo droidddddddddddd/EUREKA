@@ -29,16 +29,16 @@ def container_args(name,toolchain,source,command):
         "--mount","type=bind,source="+str(source)+",target=/proof.lean,readonly",
         "--entrypoint",command[0],IMAGE,*command[1:]]
 
-def run_bounded(toolchain,source,command):
+def run_bounded(toolchain,source,command,*,args_builder=container_args,time_limit=TIME_LIMIT):
     name="eureka-canary-"+uuid.uuid4().hex
     output=bytearray()
     status="completed"
     rc=None
     p=None
     try:
-        p=subprocess.Popen(container_args(name,toolchain,source,command),
+        p=subprocess.Popen(args_builder(name,toolchain,source,command),
             stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-        deadline=time.monotonic()+TIME_LIMIT
+        deadline=time.monotonic()+time_limit
         with selectors.DefaultSelector() as sel:
             sel.register(p.stdout,selectors.EVENT_READ)
             while True:

@@ -1,0 +1,86 @@
+name: Mathlib isolated research canary
+on:
+  push:
+    paths:
+      - 'proofs/backlog/MathlibPartials20261202.json'
+      - 'tools/mathlib_research_container.py'
+      - 'tools/research_lean_container.py'
+      - '.github/workflows/mathlib-isolated-research-canary.yml'
+  pull_request:
+    paths:
+      - 'proofs/backlog/MathlibPartials20261202.json'
+      - 'tools/mathlib_research_container.py'
+      - 'tools/research_lean_container.py'
+      - '.github/workflows/mathlib-isolated-research-canary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mathlib-isolated-research-canary-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      LEAN_VERSION: 4.33.1
+      MATHLIB_REVISION: 0df444a360eaa60ab8c11dca51a86af692955474
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch official Lean release and verify published asset digest
+        run: |
+          set -euo pipefail
+          ASSET="lean-${LEAN_VERSION}-linux.tar.zst"
+          curl --fail --silent --show-error --location "https://api.github.com/repos/leanprover/lean4/releases/tags/v${LEAN_VERSION}" > "$RUNNER_TEMP/lean-release.json"
+          DIGEST="$(jq -er --arg asset "$ASSET" '.assets[] | select(.name==$asset) | .digest | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/lean-release.json")"
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/$ASSET" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${DIGEST#sha256:}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/lean.tar.zst"
+          echo "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --version
+      - name: Prepare pinned Mathlib and its upstream dependency lock
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/mathlib"
+          cd "$RUNNER_TEMP/mathlib"
+          git remote add origin https://github.com/leanprover-community/mathlib4.git
+          git fetch --depth 1 origin "$MATHLIB_REVISION"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$MATHLIB_REVISION"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v$LEAN_VERSION"
+          echo '1009a101f52a9d5d8ca57666f0256bae91abdb693e0f27b5a4622cffcc38cf03  lake-manifest.json' | sha256sum -c -
+          lake exe cache get
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          manifest=json.loads(Path("lake-manifest.json").read_text())
+          for pkg in manifest["packages"]:
+              if pkg.get("type")=="git":
+                  actual=subprocess.check_output(["git","-C",str(Path(".lake/packages")/pkg["name"]),"rev-parse","HEAD"],text=True).strip()
+                  assert actual==pkg["rev"],pkg["name"]
+          PY
+          lake env printenv LEAN_PATH > "$RUNNER_TEMP/mathlib-path.txt"
+          # The downloaded public cache may have owner-only permissions.
+          # The sandbox runs as nobody, so grant read/traverse access before
+          # mounting this verified checkout read-only. Do not chmod host paths.
+          chmod -R a+rX "$RUNNER_TEMP/mathlib"
+          test -r "$RUNNER_TEMP/mathlib/.lake/build/lib/lean/Mathlib.olean"
+          test "$(git rev-parse HEAD)" = "$MATHLIB_REVISION"
+      - name: Prepare digest-pinned sandbox
+        run: docker pull --platform linux/amd64 amd64/ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+      - name: Compile reviewed Mathlib partial results inside isolated containers
+        run: |
+          set -euo pipefail
+          python3 tools/mathlib_research_container.py --toolchain "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux" --mathlib "$RUNNER_TEMP/mathlib" --lean-path "$RUNNER_TEMP/mathlib-path.txt" --commit "${{ github.event.pull_request.head.sha || github.sha }}" --out "$RUNNER_TEMP/mathlib-container/receipts.json"
+      - name: Upload diagnostic receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mathlib-container-receipts
+          path: ${{ runner.temp }}/mathlib-container/receipts.json
+          if-no-files-found: error
+          retention-days: 30
