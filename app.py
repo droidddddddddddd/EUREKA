@@ -1044,6 +1044,39 @@ def meridian_collatz_evidence():
     with connect() as c:
         return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/research-checker/calibration")
+def research_checker_calibration_status():
+    from research_lean_calibration import status
+    with connect() as c:
+        return jsonify(status(c)),200,{"Cache-Control":"no-store"}
+
+@app.post("/api/proof-lab/research-checker/calibration")
+def research_checker_calibration_receipt():
+    from research_lean_calibration import claims_for,record,schema
+    from authlib.jose.errors import JoseError
+    import requests,time
+    if request.content_length is None or not 1<=request.content_length<=160000:
+        return jsonify(error="Invalid receipt size"),413
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer ") or len(token)>16007:
+        return jsonify(error="Unauthorized workflow"),401
+    payload=request.get_json(silent=True)
+    if not isinstance(payload,dict) or set(payload)!={"job","revision","run_id","run_attempt","receipt"}:
+        return jsonify(error="Invalid envelope"),400
+    now=int(time.time())
+    try:claims_for(token[7:],payload,now)
+    except (ValueError,TypeError,KeyError,JoseError,requests.RequestException):
+        return jsonify(error="Unauthorized workflow"),401
+    try:
+        with connect() as c:
+            schema(c)
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            result=record(c,payload,now)
+    except (ValueError,KeyError,TypeError):
+        return jsonify(error="Calibration rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/research-checker/jobs")
 def research_checker_jobs():
     from research_lean_ci import queue,enabled
