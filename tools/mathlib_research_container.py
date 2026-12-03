@@ -23,10 +23,13 @@ def library_path(root,raw):
     for path in raw.strip().split(os.pathsep):
         p=Path(path)
         if not p.is_absolute():raise ValueError("Nonabsolute library path")
-        p=p.resolve(strict=True)
+        # Lake includes search roots for packages without compiled modules.
+        # Resolve existing ancestors and reject escapes even for absent roots.
+        p=p.resolve(strict=False)
         rel=p.relative_to(root)
-        if not p.is_dir():raise ValueError("Invalid library path")
-        parts.append("/mathlib/"+rel.as_posix())
+        if p.exists() and not p.is_dir():raise ValueError("Invalid library path")
+        if p.is_dir():parts.append("/mathlib/"+rel.as_posix())
+    if not parts:raise ValueError("No existing library search directories")
     return ":".join(parts)
 
 def args_for(root,lean_path,name,toolchain,source,command):
