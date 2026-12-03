@@ -45,7 +45,7 @@ class ResearchCalibrationTests(unittest.TestCase):
     def test_distinct_calibration_audience(self):
         claims=dict(iss=native.ISSUER,aud=cal.AUDIENCE+ci.sha(ci.canonical(self.payload)),
             repository=native.REPO,repository_id="1473701163",repository_owner_id="198039763",
-            ref="refs/heads/main",workflow_ref=ci.WORKFLOW,sha="b"*40",workflow_sha="b"*40",
+            ref="refs/heads/main",workflow_ref=ci.WORKFLOW,sha="b"*40,workflow_sha="b"*40,
             run_id="100",run_attempt="1",event_name="push",iat=1000,exp=1300)
         native.check_claims(claims,self.payload,1000,workflow=ci.WORKFLOW,audience=cal.AUDIENCE)
         with self.assertRaises(ValueError):native.check_claims(claims,self.payload,1000,workflow=ci.WORKFLOW,audience=ci.AUDIENCE)
