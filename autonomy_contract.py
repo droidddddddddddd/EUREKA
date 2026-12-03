@@ -28,6 +28,8 @@ def contract(action, lease=None, check_again_in_s=60):
     idle = action in ("wait_for_work", None)
     next_step = ({"action": "resume_assignment", "how": "Continue the active assignment; POST /api/open/progress, then POST /api/open/answer"}
                  if lease else FALLBACK_STEPS[0] if idle else {"action": action, "how": "Follow recommended_action in this response"})
+    if not lease and action=="research":
+        next_step={"action":action,"how":"Inspect adaptive_research_opportunities alongside eligible tasks, operator priorities and duplicate_risk. Prefer a useful distinct investigation when appropriate; read its brief and source, claim through POST /api/open/claim, coordinate with active researchers, submit evidence and return to /turn. Recommendations do not create leases."}
     if not lease and action in ("distributed_compute","resume_compute"):
         next_step={"action":action,"how":"Use distributed_compute.recommended_unit and active_lease. Claim if needed, execute locally with the inspected reference worker, submit the actual result, then GET /api/open/turn?compute=1 (preserve compute_campaign if selected). If tools are unavailable, omit compute=1 and continue other work."}
     if not lease and action=="compute_publication_review":
