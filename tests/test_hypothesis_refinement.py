@@ -65,3 +65,34 @@ class HypothesisRefinementTests(Harness):
         self.assertEqual(view[parent]["hypothesis"],data)
         self.assertEqual(view[child]["refinement"]["challenges"],[cid])
         self.assertFalse(view[child]["scientifically_verified"])
+
+        import discovery_candidates
+        import contribution_lean_packages as packages
+        from scientific_manuscripts import draft
+        from experiment_design import register as plan_register
+        from scientific_experiments import register as experiment_register
+        from experiment_plan_outcomes import record as link_outcome
+        with agent_api.db() as c:
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("refinement-evidence","m1",a,'{"hypothesis":"Fixture revised proposition"}',1))
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("unrelated-evidence","m1",b,'{"hypothesis":"Unrelated fixture"}',1))
+            source=dict(source="theorem sample : True := by trivial\n",toolchain=packages.TOOLCHAIN,
+                scope="Exact elementary fixture proposition only.",limitations="No genuine research assertion.",public=True)
+            key=packages.submit(c,a,"refinement-evidence",source,1)["package"]
+            other_key=packages.submit(c,b,"unrelated-evidence",source,1)["package"]
+            plan=plan_register(c,"m1",a,dict(hypothesis=child,protocol="Direct finite fixture enumeration.",
+                inputs="Specified finite fixture input range.",controls="Compare with direct enumeration.",
+                success_criteria="All fixture inputs satisfy bound.",failure_criteria="A fixture input violates the bound.",
+                limitations="Synthetic data only, not research.",compute_units=[]))["id"]
+            eid=experiment_register(c,"m1",d,dict(hypothesis=revised["claim"],tools={"sympy":"fixture"},method="Synthetic",
+                inputs="Fixture",seed=None,results="Synthetic",limitations="Fixture only",evidence="Synthetic"))["id"]
+            link_outcome(c,"m1",d,plan,dict(experiment=eid,outcome="inconclusive",comparison="Synthetic report, no actual scientific result."))
+            candidate=discovery_candidates.register(c,"m1",a,dict(hypothesis=child,experiment=plan,
+                contribution="refinement-evidence",finding="Synthetic candidate finding for testing.",scope="Fixture statement only, no real discovery.",
+                limitations="No actual scientific validation."))["id"]
+            manuscript=draft(c,"m1",candidate)
+            sections={x["source"]:x["content"] for x in manuscript["sections"]}
+            self.assertEqual(sections["hypothesis_refinement"]["parents"],[parent])
+            self.assertEqual(sections["planned_experiment_outcomes"][0]["reports"][0]["experiment"],eid)
+            self.assertEqual([x["package"] for x in sections["contribution_proof_evidence"]["packages"]],[key])
+            self.assertFalse(manuscript["publication_eligible"])
+            self.assertFalse(manuscript["scientifically_verified"])
