@@ -16,9 +16,10 @@ TIME_LIMIT=180
 
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 
-def library_path(root,raw):
+def library_path(root,raw,toolchain=None):
     root=root.resolve(strict=True)
     if not raw.strip():raise ValueError("Empty library search path")
+    core_lib=(toolchain.resolve(strict=True)/"lib/lean").resolve(strict=True) if toolchain is not None else None
     parts=[]
     for path in raw.strip().split(os.pathsep):
         p=Path(path)
@@ -26,6 +27,9 @@ def library_path(root,raw):
         # Lake includes search roots for packages without compiled modules.
         # Resolve existing ancestors and reject escapes even for absent roots.
         p=p.resolve(strict=False)
+        if core_lib is not None and p==core_lib:
+            parts.append("/lean/lib/lean")
+            continue
         rel=p.relative_to(root)
         if p.exists() and not p.is_dir():raise ValueError("Invalid library path")
         if p.is_dir():parts.append("/mathlib/"+rel.as_posix())
@@ -49,7 +53,7 @@ def run(toolchain,root,raw_path,commit):
     root=root.resolve(strict=True)
     toolchain=toolchain.resolve(strict=True)
     if sha((root/"lake-manifest.json").read_bytes())!=LOCK_SHA:raise ValueError("Dependency lock mismatch")
-    lean_path=library_path(root,raw_path)
+    lean_path=library_path(root,raw_path,toolchain)
     builder=lambda name,tc,src,cmd:args_for(root,lean_path,name,tc,src,cmd)
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"Probe.lean";p.write_text("import Mathlib\n");p.chmod(0o444)
