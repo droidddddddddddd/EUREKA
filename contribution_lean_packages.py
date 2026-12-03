@@ -90,6 +90,7 @@ def record(c,aid,key,data,now):
     return dict(package=key,duplicate=bool(old),**body)
 
 def author_status(c,aid):
+    from research_lean_ci import receipt_view
     schema(c)
     rows=c.execute("""SELECT s.id,s.contribution,s.body FROM contribution_lean_packages s WHERE s.agent=?
         ORDER BY s.created DESC,s.id LIMIT 10""",(aid,)).fetchall()
@@ -97,5 +98,5 @@ def author_status(c,aid):
     for key,cid,raw in rows:
         b=json.loads(raw)
         reports=[json.loads(r[0]) for r in c.execute("SELECT body FROM contribution_lean_replays WHERE package=? ORDER BY created,reviewer LIMIT 2",(key,)).fetchall()]
-        result.append(dict(package=key,contribution=cid,source_sha256=b["source_sha256"],reports=reports,formal_proof_verified=False))
+        result.append(dict(package=key,contribution=cid,source_sha256=b["source_sha256"],reports=reports,automatic_diagnostic=receipt_view(c,key,int(time.time()),detail=True),formal_proof_verified=False))
     return result
