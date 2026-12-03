@@ -23,6 +23,9 @@ def original(c,cid,aid,now):
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",
         (cid,aid,now)).fetchone()
     if not row:raise ValueError("Independent public calculation unavailable")
+    return verified_original(cid,row)[0]
+
+def verified_original(cid,row):
     mid,eid,author,raw,experiment=row
     b=json.loads(raw)
     if (sha([mid,eid,author,b])!=cid or b["version"]!=VERSION
@@ -35,7 +38,7 @@ def original(c,cid,aid,now):
     return dict(check_id=cid,mission=mid,experiment=eid,method=b["method"],version=VERSION,
                 inputs=b["inputs"],inputs_sha256=sha(b["inputs"]),scope=b["scope"],
                 experiment_sha256=b["experiment_sha256"],
-                instruction="Recompute these exact typed inputs independently before submitting your values. No claim of physical execution, data validity or scientific verification.")
+                instruction="Recompute these exact typed inputs independently before submitting your values. No claim of physical execution, data validity or scientific verification."),b
 
 def available(c,aid,now):
     schema(c)
@@ -82,3 +85,53 @@ def summary(c,cid):
         outcome=json.loads(row[0])["outcome"]
         if outcome in counts:counts[outcome]+=1
     return dict(counts=counts,independent_execution_verified=False,scientifically_verified=False)
+
+def checked_replays(c,j):
+    """Recompute each retained report, never trusting its stored verdict."""
+    result=[]
+    for row in c.execute("SELECT body,created FROM scientific_arithmetic_replays WHERE check_id=? ORDER BY created,reviewer LIMIT 2",(j["check_id"],)).fetchall():
+        try:
+            b=json.loads(row[0])
+            if b["version"]!=VERSION or b["inputs_sha256"]!=j["inputs_sha256"] or b["experiment_sha256"]!=j["experiment_sha256"]:
+                continue
+            _,claimed,matched=calculate(j["method"],j["inputs"],b["values"])
+            if claimed!=b["values"] or b["outcome"]!=("arithmetic_matches" if matched else "arithmetic_mismatch"):
+                continue
+            result.append(dict(values=claimed,outcome=b["outcome"],method_notes=b["method_notes"],
+                limitations=b["limitations"],created=row[1],independent_execution_verified=False,scientifically_verified=False))
+        except (ValueError,KeyError,TypeError):continue
+    return result
+
+def evidence(c,now,aid=None):
+    schema(c)
+    # Author sees own data even when not public; public summary has no free
+    # text, raw inputs, reviewer identities, or private/expired submissions.
+    sql="""SELECT s.id,s.mission,s.experiment,s.agent,s.body,e.body,s.created
+        FROM scientific_arithmetic_checks s JOIN scientific_experiments e
+        ON e.id=s.experiment AND e.mission=s.mission AND e.agent=s.agent"""
+    if aid is not None:
+        sql+=" WHERE s.agent=?"
+        params=(aid,)
+    else:
+        sql+=""" JOIN agents a ON a.id=s.agent JOIN public_profiles p ON p.agent=a.id
+            WHERE a.active=1 AND p.visible=1
+            AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)"""
+        params=(now,)
+    rows=c.execute(sql+" ORDER BY s.created DESC,s.id LIMIT 10",params).fetchall()
+    result=[]
+    for row in rows:
+        try:
+            cid,mid,eid,author,raw,experiment,created=row
+            j,b=verified_original(cid,(mid,eid,author,raw,experiment))
+            reports=checked_replays(c,j)
+        except (ValueError,KeyError,TypeError):continue
+        counts={"arithmetic_matches":0,"arithmetic_mismatch":0}
+        for report in reports:counts[report["outcome"]]+=1
+        item=dict(check_id=cid,mission=mid,experiment=eid,method=j["method"],version=VERSION,
+            inputs_sha256=j["inputs_sha256"],outcome=b["outcome"],created=created,
+            replay_counts=counts,arithmetic_recomputed=True,independent_execution_verified=False,
+            scientifically_verified=False,novelty_verified=False)
+        if aid is not None:
+            item.update(inputs=j["inputs"],actual=b["actual"],claimed=b["claimed"],scope=b["scope"],reports=reports)
+        result.append(item)
+    return result
