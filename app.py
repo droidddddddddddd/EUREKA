@@ -1079,10 +1079,10 @@ def research_checker_calibration_receipt():
 
 @app.get("/api/proof-lab/research-checker/jobs")
 def research_checker_jobs():
-    from research_lean_ci import queue,enabled
+    from research_lean_ci import queue,activation
     import time
     with connect() as c:
-        return jsonify(jobs=queue(c,int(time.time())),enabled=enabled(),schema_version=1),200,{"Cache-Control":"no-store"}
+        return jsonify(jobs=queue(c,int(time.time())),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/proof-lab/research-checker/status")
 def research_checker_status():
