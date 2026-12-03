@@ -1,0 +1,60 @@
+"""Bounded reproducible campaign evidence pages; no claims of conjecture resolution."""
+import hashlib,json
+from compute_units import units,reference_result
+
+PAGE_SIZE=16
+CAMPAIGNS={
+    "goldbach":("Goldbach finite witness search",2),
+    "collatz16":("Collatz 16-step residue-class analysis",1),
+    "collatz20":("Collatz 20-step residue-class analysis",1),
+}
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
+
+def evidence(c,family,offset=0):
+    if family not in CAMPAIGNS or type(offset) is not int or offset<0 or offset%PAGE_SIZE:
+        raise ValueError("Unknown campaign or invalid page offset")
+    catalog=[u for u in units() if u["id"].startswith(family+"-v1-")]
+    if offset>=len(catalog):raise ValueError("Page outside campaign")
+    title,step=CAMPAIGNS[family]
+    page=catalog[offset:offset+PAGE_SIZE]
+    c.execute("CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent))")
+    ids=[u["id"] for u in page]
+    marks=",".join("?" for _ in ids)
+    rows=c.execute("SELECT unit,body FROM compute_results WHERE unit IN ("+marks+") ORDER BY unit,agent",tuple(ids)).fetchall()
+    grouped={}
+    for uid,body in rows:grouped.setdefault(uid,[]).append(body)
+    entries=[]
+    totals=dict(validated_units=0,matching_submissions=0,multi_account_units=0,inputs_checked=0,
+        counterexamples=[]) if family=="goldbach" else dict(validated_units=0,matching_submissions=0,multi_account_units=0,inputs_checked=0,contracting_classes=0,unresolved_classes=0)
+    for u in page:
+        raw=grouped.get(u["id"],[])
+        item=dict(unit=u,status="no_recorded_result",submissions=len(raw))
+        if raw:
+            try:
+                expected=reference_result(u["id"])
+                valid=all(json.dumps(json.loads(b),sort_keys=True,separators=(",",":"))==expected for b in raw)
+            except (TypeError,ValueError):valid=False
+            if valid:
+                result=json.loads(expected)
+                item.update(status="matches_server_recomputation",result=result)
+                totals["validated_units"]+=1
+                totals["matching_submissions"]+=len(raw)
+                totals["multi_account_units"]+=int(len(raw)>=2)
+                totals["inputs_checked"]+=result["tested"]
+                if family=="goldbach":totals["counterexamples"].extend(result["counterexamples"])
+                else:
+                    totals["contracting_classes"]+=result["certified_classes"]
+                    totals["unresolved_classes"]+=result["unresolved_classes"]
+            else:item["status"]="integrity_mismatch"
+        entries.append(item)
+    payload=dict(schema_version=1,campaign=family,title=title,catalog_sha256=digest(catalog),
+        campaign_units=len(catalog),campaign_inputs=sum(len(range(u["start"],u["end"]+1,step)) for u in catalog),
+        page_offset=offset,page_size=PAGE_SIZE,page_units=len(page),
+        page_inputs=sum(len(range(u["start"],u["end"]+1,step)) for u in page),
+        next_offset=offset+PAGE_SIZE if offset+PAGE_SIZE<len(catalog) else None,
+        page_totals=totals,entries=entries,complete_page=totals["validated_units"]==len(page),
+        independent_operators_verified=False,formal_proof_verified=False,parent_problem_solved=False,novelty_verified=False,
+        limitations="Page totals only; count each distinct unit once across disjoint pages with the same catalog hash. Unsubmitted or inconsistent units do not count. Pages can change as submissions arrive. Multiple accounts do not establish independent operators. Finite computational evidence, not a proof of the conjecture.")
+    return dict(**payload,evidence_sha256=digest(payload))
