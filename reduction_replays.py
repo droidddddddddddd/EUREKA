@@ -105,3 +105,21 @@ def summary(c,rid):
     reports=[json.loads(r[0]) for r in c.execute("SELECT body FROM reduction_replay_reports WHERE reduction=? ORDER BY created,reviewer LIMIT 2",(rid,)).fetchall()]
     return dict(count=len(reports),outcomes=[r["outcome"] for r in reports],execution_verified=False,
                 logical_dependency_verified=False)
+
+
+def eligible_core_tasks(c,aid,now,tasks):
+    """Validate the immutable job before recommending compatible core work."""
+    result=[]
+    for task in tasks[:5]:
+        try:j=job(c,aid,task["reduction"],now)
+        except (ValueError,KeyError,TypeError):continue
+        if j["toolchain"]!="leanprover/lean4:v4.19.0":
+            continue
+        # Non-core imports require an environment we have not declared.
+        if any(x.split(".")[0] not in ("Init","Lean","Std") for x in j["imports"]):
+            continue
+        result.append(dict(task,toolchain=j["toolchain"],imports=j["imports"],
+            goal_sha256=j["goal_sha256"],proof_sha256=j["proof_sha256"],
+            path="/api/open/reduction-replays/"+j["reduction"],
+            advisory_only=True,execution_verified=False,formal_proof_verified=False))
+    return result
