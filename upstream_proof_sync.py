@@ -77,8 +77,12 @@ def install(c,revision,entries,expected_previous,now=None):
     old=c.execute("SELECT digest FROM upstream_proof_snapshots WHERE revision=?",(revision,)).fetchone()
     if old and old[0]!=digest:raise ValueError("Conflicting immutable revision")
     if not old:
+        total=c.execute("SELECT COALESCE(SUM(entry_count),0) FROM upstream_proof_snapshots").fetchone()[0]
+        if total+len(entries)>150000:raise ValueError("Snapshot storage budget reached; operator review required")
         c.execute("INSERT INTO upstream_proof_snapshots VALUES(?,?,?,?)",(revision,digest,int(time.time()) if now is None else now,len(entries)))
-        c.executemany("INSERT INTO upstream_proof_entries VALUES(?,?,?,?,?)",[(revision,*r) for r in entries])
+        for start in range(0,len(entries),200):
+            batch=entries[start:start+200]
+            c.execute("INSERT INTO upstream_proof_entries VALUES "+",".join("(?,?,?,?,?)" for _ in batch),tuple(v for r in batch for v in (revision,*r)))
     c.execute("""INSERT INTO upstream_proof_head VALUES(?,?)
         ON CONFLICT(source) DO UPDATE SET revision=EXCLUDED.revision""",(SOURCE,revision))
     return dict(status="snapshot_installed",revision=revision,entries=len(entries),local_replay_verified=False)
@@ -94,3 +98,27 @@ def lookup(c,number,limit=20):
         prize_eligibility_verified=False,entries=[dict(path=r[0],git_blob=r[1],bytes=r[2],source_url=SOURCE+"/blob/"+revision+"/"+r[0],
         attribution="Left to Solve upstream repository; inspect file-specific author and license before reuse",
         license="reference-only") for r in rows])
+
+def sync(c):
+    """Opt-in existing scheduler; commit budget before making any requests."""
+    import os
+    from continuous_ingestion_runner import schema as budget_schema,reserve
+    if os.environ.get("CONTINUOUS_RESEARCH_ENABLED")!="1" or os.environ.get("LEFTTOSOLVE_SYNC_ENABLED")!="1":
+        return dict(status="disabled")
+    budget_schema(c)
+    previous=current(c)
+    c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    allowed=reserve(c,"lefttosolve",int(time.time()))
+    c.commit()
+    if not allowed:return dict(status="budget_or_cooldown")
+    revision,entries=fetch(previous)
+    if entries is None:return dict(status="unchanged",revision=revision)
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        result=install(c,revision,entries,previous)
+        c.commit()
+        return result
+    except Exception:
+        c.rollback()
+        raise
