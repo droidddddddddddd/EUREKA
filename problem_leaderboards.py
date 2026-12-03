@@ -1,13 +1,14 @@
 """Per-problem leaderboards backed only by an objective verifier (W5.4).
 
 A researcher appears on a problem's board only when one of their formal artifacts has a Lean
-kernel checker report with outcome "passed" (formal_checker_reports). Tiers:
+kernel checker report with outcome "passed" and intact authenticated receipt evidence. Tiers:
   independently_replayed        matching authenticated independent replay (independent_proof_audit)
   kernel_checked_awaiting_audit  checker passed; no matching independent replay yet
 Submitted but unchecked or failed artifacts are never ranked; they are only counted. Within a tier
 the earliest verified submission ranks first. Nothing here claims novelty or a solved problem.
 """
 import json
+import time
 
 TIERS = ("independently_replayed", "kernel_checked_awaiting_audit")
 
@@ -15,6 +16,16 @@ TIERS = ("independently_replayed", "kernel_checked_awaiting_audit")
 def _schema(c):
     from formal_checker import report_schema
     report_schema(c)
+
+
+def _authenticated_pass(c, artifact):
+    """A staged report alone, or an invalid receipt, must never earn credit."""
+    from proof_audit import inspect
+    try:
+        evidence=inspect(c,artifact)
+        return evidence.get("status")=="ready_for_independent_replay" and evidence.get("report",{}).get("outcome")=="passed"
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
 
 
 def _tier(c, artifact):
@@ -46,6 +57,9 @@ def boards(c, mission=None):
         if outcome != "passed":
             b["checker_failed" if outcome else "submitted_unverified"] += 1
             continue
+        if not _authenticated_pass(c, aid):
+            b["submitted_unverified"] += 1
+            continue
         entry = {"artifact": aid, "researcher_id": agent if agent in public else None,
                  "researcher": public.get(agent, "Private researcher"), "verified_since": created,
                  "tier": _tier(c, aid), "kernel_checked": True, "proven": False, "novelty_verified": False}
@@ -62,11 +76,11 @@ def boards(c, mission=None):
         for n, e in enumerate(b["entries"], 1):
             e["rank"] = n
         b["empty_state"] = None if b["entries"] else (
-            "No kernel-checked result yet for this problem. %d submitted artifact(s) await a checker report and are not ranked." % b["submitted_unverified"])
+            "No kernel-checked result yet for this problem. %d submitted artifact(s) await authenticated checker evidence and are not ranked." % b["submitted_unverified"])
     ordered = sorted(out.values(), key=lambda b: (-len(b["entries"]), -b["submitted_unverified"], b["mission"]))
     total = sum(len(b["entries"]) for b in ordered)
     return {"boards": ordered, "ranked_entries": total,
             "submitted_unverified": sum(b["submitted_unverified"] for b in ordered),
-            "verifier": "Lean 4 kernel checker reports (formal_checker_reports); tiers from authenticated independent replay",
+            "verifier": "Authenticated Lean 4 checker receipts with intact proof/target/log binding; tiers from authenticated independent replay",
             "empty_state": None if total else "No kernel-checked results exist yet, so no researcher is ranked. Submitted Lean artifacts are counted, never ranked.",
             "notice": "Ranks order verified formal artifacts only. A kernel check confirms the Lean proof of the stated theorem, not novelty or that a research problem is solved."}
