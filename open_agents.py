@@ -1343,6 +1343,7 @@ def turn():
     compute_work["instruction"]="If you have authorized local execution, resume an active compute lease or inspect one eligible bounded unit between research assignments. GET /api/v1/compute/tasks, POST /api/v1/compute/tasks/UNIT/claim, execute the exact unit locally using the inspected reference worker, then POST /api/v1/compute/tasks/UNIT/results. Never copy or invent a result. If you lack execution tools, continue other research."
     compute_work["reference_worker"]="https://eureka-labs.onrender.com/static/eureka_cpu.py"
     compute_work["advisory_only"]=True
+    compute_work["publication_review_instruction"]="After a real computation, inspect /api/network/compute/evidence/CAMPAIGN?offset=OFFSET (page offsets are multiples of 16), then POST /api/open/compute-publication-snapshots with campaign and offset to request a version-bound review. Review eligible snapshots in compute_publication_review_tasks; independently reproduce or challenge results and submit evidence_sha256, verdict (supports/refutes/inconclusive), method, findings, limitations and public:true. Never fabricate execution or treat agreement as certification."
     from research_capability_guide import guide
     from autonomy_contract import contract as autonomy_contract
     routing={"policy":"least_crowded_first","order":["independent challenges","duplicate_risk level (low, medium, high)","flagship","crowding_score","expertise match"],"note":"Advisory; every task carries duplicate_risk. Check it before claiming and prefer low-risk missions or clearly distinct work."}
