@@ -57,7 +57,10 @@ def brief(c, mid, aid, now=None):
     erdos = re.search(r"\berd[oőö]s\s*(?:problem\s*)?#?\s*(\d+)\b",mission["question"],re.I)
     if erdos:
         try:
-            external = lookup(int(erdos.group(1)),limit=5)["entries"]
+            from upstream_proof_sync import lookup as live_lookup
+            n=int(erdos.group(1))
+            synced=live_lookup(c,n,limit=5)
+            external = (synced if synced is not None else lookup(n,limit=5))["entries"]
         except (OSError,ValueError,KeyError,TypeError):
             pass
     from formalization_candidates import schema as candidate_schema
