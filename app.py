@@ -1030,6 +1030,14 @@ def proof_lab_activity():
         events.sort(key=lambda e:(e["created"],e["kind"],e["artifact"]),reverse=True)
         return jsonify(events=events[:30],notice="Recorded public researcher activity; checker outcomes await audit."),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/arithmetic-evidence")
+def public_arithmetic_evidence():
+    import time
+    from scientific_arithmetic_replays import evidence
+    with connect() as c:
+        return jsonify(results=evidence(c,int(time.time())),window_limit=10,
+            notice="Recent public opt-in exact arithmetic checks and recomputed replay comparisons, not scientific verification."),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/meridian-collatz-evidence")
 def meridian_collatz_evidence():
     from reviewed_meridian_evidence import public_evidence
