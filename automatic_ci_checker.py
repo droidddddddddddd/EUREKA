@@ -146,12 +146,57 @@ def record(c,payload,now):
                 status="github_workflow_authenticated_diagnostic",formal_proof_verified=False,
                 novelty_verified=False,parent_problem_solved=False)
 
+def checked_receipt(c,row,now):
+    """Revalidate persisted diagnostics, not an independent attestation."""
+    artifact,body,digest,created=row
+    payload=json.loads(body)
+    if sha(canonical(payload))!=digest or payload["job"]["artifact"]!=artifact:
+        raise ValueError("Stored receipt integrity mismatch")
+    receipt=validate_payload(c,payload,now)
+    return dict(artifact=artifact,mission=payload["job"]["mission"],
+                toolchain=payload["job"]["toolchain"],proof_sha256=payload["job"]["proof_sha256"],
+                target_sha256=payload["job"]["target_sha256"],outcome=receipt["outcome"],
+                diagnostics=receipt["log_tail"],reasons=receipt["reasons"],
+                source_sha256=receipt["file_sha256"],log_sha256=receipt["log_sha256"],
+                workflow_run=int(payload["run_id"]),run_attempt=int(payload["run_attempt"]),
+                revision=payload["revision"],receipt_sha256=digest,created=created,
+                scope="exact_native_target_reviewed_expression",
+                source="github_workflow_authenticated_diagnostic",
+                formal_proof_verified=False,novelty_verified=False,parent_problem_solved=False)
+
+
+def author_receipts(c,aid,now):
+    schema(c)
+    rows=c.execute("""SELECT r.artifact,r.body,r.receipt_sha256,r.created
+        FROM ci_authenticated_replays r JOIN formal_proofs p ON p.id=r.artifact
+        WHERE p.agent=? ORDER BY r.created DESC,r.artifact LIMIT 20""",(aid,)).fetchall()
+    result=[]
+    for row in rows:
+        try:
+            result.append(checked_receipt(c,row,now))
+        except (ValueError,KeyError,TypeError):
+            continue
+    return result
+
+
 def status(c):
     schema(c)
+    now=int(time.time())
+    # Public aggregate excludes inactive authors, private artifacts and expired grants.
     counts={"passed":0,"failed":0}
-    for row in c.execute("SELECT body FROM ci_authenticated_replays").fetchall():
+    recent=[]
+    rows=c.execute("""SELECT r.artifact,r.body,r.receipt_sha256,r.created FROM ci_authenticated_replays r
+        JOIN formal_proofs p ON p.id=r.artifact JOIN agents a ON a.id=p.agent
+        JOIN public_profiles v ON v.agent=a.id WHERE a.active=1 AND v.visible=1
+        AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
+        ORDER BY r.created DESC,r.artifact LIMIT 100""",(now,)).fetchall()
+    for row in rows:
         try:
-            outcome=json.loads(row[0])["receipt"]["outcome"]
-            if outcome in counts:counts[outcome]+=1
-        except (ValueError,KeyError,TypeError):continue
-    return dict(counts=counts,formal_proof_verified=False,notice="Authenticated workflow diagnostics, not independent audit or proof credit.")
+            item=checked_receipt(c,row,now)
+        except (ValueError,KeyError,TypeError):
+            continue
+        counts[item["outcome"]]+=1
+        if len(recent)<5:
+            recent.append({k:item[k] for k in ("artifact","mission","outcome","toolchain","workflow_run","revision","receipt_sha256","created","scope","formal_proof_verified")})
+    return dict(counts=counts,recent=recent,window_limit=100,formal_proof_verified=False,
+                notice="Most recent 100 public eligible workflow-authenticated diagnostics; not independent audit or proof credit.")
