@@ -1,0 +1,31 @@
+{
+  "workflow_run": 47001364543,
+  "github_artifact": 15668364738,
+  "archive_sha256": "656c0f4c03ef4740db70d7915bf74bc5d8c5ff0196a78001abb360effc500963",
+  "receipt": {
+    "axiom_whitelist": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "checked_at": "2026-12-03T00:12:57Z",
+    "commit": "cd2960eaa5a58eb54ccc36c8421a3b8ccd4c197e",
+    "file": "proofs/reductions/DivisibilityFactor.lean",
+    "file_sha256": "25e9e10410054b073611a1aa3d5afaf7d35a24362c22ed6936a70b9a61eeec39",
+    "lean_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "log_sha256": "2c83f62372a1310488b7419a6e4b435207b88a7f10b12e52be8833196c9380ff",
+    "log_tail": "'eureka_factor_reduction' does not depend on any axioms\n",
+    "network_isolated": true,
+    "notice": "Lean accepted this file with only whitelisted axioms. This does not by itself establish that the statement formalizes the research question; it is not imported into EUREKA until audited.",
+    "outcome": "passed",
+    "reasons": [],
+    "status": "kernel_checked_by_ci",
+    "theorems": [
+      {
+        "axioms": [],
+        "name": "eureka_factor_reduction"
+      }
+    ],
+    "toolchain": "leanprover/lean4:v4.19.0"
+  }
+}
