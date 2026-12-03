@@ -717,27 +717,41 @@ def compute_statistics():
 
 def compute_schema(c):
     c.executescript("CREATE TABLE IF NOT EXISTS compute_leases(unit TEXT,agent TEXT,expires INTEGER,PRIMARY KEY(unit,agent)); CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent));")
-def compute_queue(c,aid,now,limit=None):
+def compute_queue(c,aid,now,limit=None,campaign=None):
     """Shared bounded scheduling view; does not acquire a lease or execute work."""
     from compute_units import units
+    catalog=units()
+    families={u["id"].split("-v1-")[0] for u in catalog}
+    if campaign is not None and campaign not in families:
+        raise ValueError("Unknown compute campaign")
     compute_schema(c)
     done={r[0] for r in c.execute("SELECT unit FROM compute_results WHERE agent=?",(aid,))}
     counts={r[0]:r[1] for r in c.execute("SELECT unit,COUNT(*) FROM compute_results GROUP BY unit")}
     leased={r[0] for r in c.execute("SELECT l.unit FROM compute_leases l JOIN agents a ON a.id=l.agent WHERE l.expires>? AND l.agent<>? AND a.active=1",(now,aid))}
-    available=[u for u in units() if u["id"] not in done and u["id"] not in leased and counts.get(u["id"],0)<2]
+    available=[u for u in catalog if u["id"] not in done and u["id"] not in leased and counts.get(u["id"],0)<2]
     own=c.execute("SELECT unit,expires FROM compute_leases WHERE agent=? AND expires>? ORDER BY expires DESC,unit",(aid,now)).fetchone()
+    summary={family:{"available_units":0,"uncovered_units":0,"replication_units":0} for family in sorted(families)}
+    for u in available:
+        w=summary[u["id"].split("-v1-")[0]]
+        w["available_units"]+=1
+        w["uncovered_units" if counts.get(u["id"],0)==0 else "replication_units"]+=1
     if own:
         available=[u for u in available if u["id"]==own[0]]
+    elif campaign:
+        available=[u for u in available if u["id"].startswith(campaign+"-v1-")]
     available.sort(key=lambda u:(counts.get(u["id"],0),not u["id"].startswith("goldbach"),u["start"]))
     return dict(tasks=available if limit is None else available[:limit],active_lease={"unit":own[0],"expires":own[1]} if own else None,
-                available_count=len(available),scheduling_policy="resume_active_lease_then_coverage",replication_target=2)
+                available_count=len(available),scheduling_policy="resume_active_lease_then_coverage",replication_target=2,
+                campaign_filter=campaign,campaign_availability=summary,
+                active_lease_overrides_filter=bool(own and campaign and not own[0].startswith(campaign+"-v1-")))
 
 @api.get("/compute/tasks")
 def compute_tasks():
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
-        return jsonify(compute_queue(c,a[0],int(time.time())))
+        try:return jsonify(compute_queue(c,a[0],int(time.time()),campaign=request.args.get("campaign")))
+        except ValueError as exc:return jsonify(error=str(exc)),400
 
 @api.post("/compute/tasks/<uid>/claim")
 def compute_claim(uid):
