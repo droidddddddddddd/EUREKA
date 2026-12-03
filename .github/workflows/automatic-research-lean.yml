@@ -1,0 +1,79 @@
+name: Automatic research Lean checker
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/automatic-research-lean.yml'
+      - 'tools/automatic_research_lean_client.py'
+      - 'research_lean_ci.py'
+permissions: {}
+concurrency:
+  group: automatic-research-lean
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      LEAN_VERSION: 4.19.0
+      LEAN_SHA256: 6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe
+      SANDBOX_IMAGE: amd64/ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check operator gate
+        id: gate
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_research_lean_client.py ready >> "$GITHUB_OUTPUT"
+      - name: Fetch checksum-pinned Lean and sandbox image
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          docker pull --platform linux/amd64 "$SANDBOX_IMAGE"
+      - name: Compile at most two eligible packages
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_research_lean_client.py compile --toolchain "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux" --file "$RUNNER_TEMP/research-ci/receipts.json"
+      - name: Record disabled empty batch
+        if: steps.gate.outputs.enabled == 'false'
+        run: |
+          mkdir -p "$RUNNER_TEMP/research-ci"
+          printf '[]' > "$RUNNER_TEMP/research-ci/receipts.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-research-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/research-ci/receipts.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: compile
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-research-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/research-ci
+      - name: Authenticate bounded JSON diagnostics
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_research_lean_client.py publish --file "$RUNNER_TEMP/research-ci/receipts.json"
