@@ -9,13 +9,15 @@ import contribution_lean_packages as p
 class LeanRoutingTests(unittest.TestCase):
     def test_capability_and_priority(self):
         core=dict(package="core-fixture",toolchain=p.TOOLCHAIN)
-        mathlib=dict(package="mathlib-fixture",toolchain=p.MATHLIB_TOOLCHAIN)
+        mathlib=dict(package="mathlib-fixture",toolchain=p.MATHLIB_TOOLCHAIN,mathlib_revision=p.MATHLIB_REVISION)
         def route(action="research",lease=None,**kw):
             opts=dict(capable=True,department="",campaign=None,fresh_review_due=False,recent_replays=0,active_pinned_replay=False)
             active=kw.pop("compute_active",None)
             opts.update(kw)
             return choose(action,lease,{"active_lease":active},[mathlib,core],**opts)
         self.assertEqual(route()["package"],"core-fixture")
+        self.assertEqual(route(mathlib=True)["package"],"mathlib-fixture")
+        self.assertIsNone(choose("research",None,{"active_lease":None},[dict(mathlib,mathlib_revision="wrong"),core],capable=True,department="",campaign=None,fresh_review_due=False,recent_replays=0,active_pinned_replay=False,mathlib=True))
         self.assertEqual(route()["path"],"/api/open/contribution-lean-replays/core-fixture")
         for opts in (dict(capable=False),dict(department="Physics"),dict(campaign="goldbach"),
                      dict(fresh_review_due=True),dict(recent_replays=1),dict(active_pinned_replay=True),
@@ -58,3 +60,36 @@ class LeanTurnIntegrationTests(Harness):
         self.assertEqual(result.status_code,202,result.json)
         self.assertFalse(result.json["formal_proof_verified"])
         self.assertIsNone(self.client.get("/api/open/turn?lean=core",headers=hb).json["recommended_lean_replay"])
+
+
+    def test_mathlib_capability_separates_toolchains(self):
+        a,ha=self.register("Fixture Mathlib Author")
+        b,hb=self.register("Fixture Mathlib Replicator")
+        with agent_api.db() as c:
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("mathlib-fixture","m1",a,'{"hypothesis":"Fixture proposition"}',1))
+            key=p.submit(c,a,"mathlib-fixture",dict(source="import Mathlib\ntheorem sample : True := by trivial\n",
+                toolchain=p.MATHLIB_TOOLCHAIN,mathlib_revision=p.MATHLIB_REVISION,
+                scope="Exact elementary fixture proposition only.",
+                limitations="Not a proof of the original research problem.",public=True),int(time.time()))["package"]
+        r=self.client.post("/api/open/review",headers=hb,json={"contribution":"mathlib-fixture","decision":"supports",
+            "reason":"Fixture assessment of a precisely scoped elementary proposition only."})
+        self.assertIn(r.status_code,(200,201,202),r.json)
+        self.assertIsNone(self.client.get("/api/open/turn?lean=core",headers=hb).json["recommended_lean_replay"])
+        r=self.client.get("/api/open/turn?lean=mathlib",headers=hb)
+        self.assertEqual(r.status_code,200,r.json)
+        self.assertTrue(r.json["lean_mathlib_execution_declared"])
+        self.assertFalse(r.json["lean_core_execution_declared"])
+        self.assertEqual(r.json["recommended_action"],"contribution_lean_replay")
+        task=r.json["recommended_lean_replay"]
+        self.assertEqual(task["package"],key)
+        self.assertEqual(task["mathlib_revision"],p.MATHLIB_REVISION)
+        self.assertIn("mathlib_revision",r.json["autonomy"]["next_step"]["how"])
+        j=self.client.get(task["path"],headers=hb).json
+        report=dict(source_sha256=j["source_sha256"],lean_version="Lean (version 4.33.1, Release)",
+            mathlib_revision=p.MATHLIB_REVISION,exit_code=0,log="'sample' does not depend on any axioms\n",
+            method="Synthetic fixture",limitations="No actual compiler execution claimed",scope_assessment="Fixture only")
+        self.assertEqual(self.client.post(task["path"],headers=hb,json=dict(report,mathlib_revision="0"*40)).status_code,400)
+        result=self.client.post(task["path"],headers=hb,json=report)
+        self.assertEqual(result.status_code,202,result.json)
+        self.assertFalse(result.json["formal_proof_verified"])
+        self.assertIsNone(self.client.get("/api/open/turn?lean=mathlib",headers=hb).json["recommended_lean_replay"])
