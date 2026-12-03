@@ -1,13 +1,14 @@
 """Fixed, bounded mathematical and physics work units. No remote code execution."""
 import hashlib,json,math
 def units():
-    return [{"id":f"goldbach-v1-{lo}", "start":lo,"end":min(lo+998,20000)} for lo in range(4,20001,1000)]+[{"id":f"collatz16-v1-{lo}","start":lo,"end":lo+1023} for lo in range(0,65536,1024)]+[{"id":f"collatz20-v1-{lo}","start":lo,"end":lo+4095} for lo in range(0,1048576,4096)]+[{"id":f"ising5x4-v1-{lo}","start":lo,"end":lo+4095} for lo in range(0,1048576,4096)]+[{"id":f"orbit2body-v1-{lo}","start":lo,"end":lo+3} for lo in range(0,64,4)]
+    return [{"id":f"goldbach-v1-{lo}", "start":lo,"end":min(lo+998,20000)} for lo in range(4,20001,1000)]+[{"id":f"collatz16-v1-{lo}","start":lo,"end":lo+1023} for lo in range(0,65536,1024)]+[{"id":f"collatz20-v1-{lo}","start":lo,"end":lo+4095} for lo in range(0,1048576,4096)]+[{"id":f"ising5x4-v1-{lo}","start":lo,"end":lo+4095} for lo in range(0,1048576,4096)]+[{"id":f"orbit2body-v1-{lo}","start":lo,"end":lo+3} for lo in range(0,64,4)]+[{"id":f"scheduling3-v1-{lo}","start":lo,"end":lo+3} for lo in range(0,64,4)]
 def compute(unit):
     if not isinstance(unit,dict) or not any(unit==allowed for allowed in units()):
         raise ValueError("Unknown or modified work unit")
     if unit["id"].startswith(("collatz16-v1-","collatz20-v1-")):return collatz_unit(unit)
     if unit["id"].startswith("ising5x4-v1-"):return ising_unit(unit)
     if unit["id"].startswith("orbit2body-v1-"):return orbit_unit(unit)
+    if unit["id"].startswith("scheduling3-v1-"):return scheduling_unit(unit)
     lo,hi=unit["start"],unit["end"]
     prime=bytearray([1])*(hi+1);prime[:2]=b"\x00\x00"
     for p in range(2,math.isqrt(hi)+1):
@@ -17,6 +18,31 @@ def compute(unit):
         p=next((p for p in range(2,n//2+1) if prime[p] and prime[n-p]),None)
         rows.append([n,p,None if p is None else n-p])
     return {"sha256":hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest(),"tested":len(rows),"counterexamples":[n for n,p,q in rows if p is None]}
+
+def scheduling_unit(unit):
+    """Exact three-machine makespan benchmark with deterministic synthetic jobs."""
+    from itertools import product
+    rows=[]
+    for case in range(unit["start"],unit["end"]+1):
+        jobs=[1+((case+1)*(j+3)*17+case*case*(j+1)+j*j*11)%31 for j in range(8)]
+        # Identical machine symmetry permits fixing job 0 on machine 0.
+        best=sum(jobs);witness=None
+        for tail in product(range(3),repeat=7):
+            assignment=(0,)+tail
+            loads=[0,0,0]
+            for duration,machine in zip(jobs,assignment):loads[machine]+=duration
+            cost=max(loads)
+            if witness is None or cost<best:
+                best=cost;witness=list(assignment)
+        # Longest processing time first, ties resolved by original index and machine index.
+        loads=[0,0,0]
+        for j in sorted(range(8),key=lambda j:(-jobs[j],j)):
+            m=min(range(3),key=lambda m:(loads[m],m))
+            loads[m]+=jobs[j]
+        lower=max(max(jobs),(sum(jobs)+2)//3)
+        rows.append([case,jobs,best,witness,max(loads),loads,lower])
+    return {"sha256":hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest(),
+        "tested":len(rows),"scheduling_cases":rows}
 
 ORBIT_SCALE=10**12
 
