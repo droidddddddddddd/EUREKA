@@ -50,9 +50,9 @@ def get(c,aid,key,now):
     row=c.execute("""SELECT s.contribution,s.mission,s.agent,s.body FROM contribution_lean_packages s
         JOIN contributions x ON x.id=s.contribution AND x.agent=s.agent AND x.mission=s.mission
         JOIN agents a ON a.id=s.agent JOIN public_profiles p ON p.agent=a.id
-        WHERE s.id=? AND s.agent<>? AND a.active=1 AND p.visible=1
-        AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",(key,aid,now)).fetchone()
-    if not row:raise ValueError("Independent public package unavailable")
+        WHERE s.id=? AND a.active=1 AND p.visible=1
+        AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)""",(key,now)).fetchone()
+    if not row or (aid is not None and row[2]==aid):raise ValueError("Independent public package unavailable")
     cid,mid,author,raw=row;b=json.loads(raw)
     if digest(canonical([cid,mid,author,raw]).encode())!=key or digest(b["source"].encode())!=b["source_sha256"] or b["public"] is not True:
         raise ValueError("Package integrity mismatch")
