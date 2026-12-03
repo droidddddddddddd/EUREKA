@@ -374,6 +374,22 @@ def claim(mid):
         from shared_assignment_history import record
         record(c,mid,a[0],now)
         return jsonify(mission=mid,expires=now+1800)
+def research_evidence_next_steps(rid,mid):
+    """Conditional evidence handoff, never require fabricated artifacts."""
+    return dict(
+        lean_package={"when":"You have actual standalone public core Lean source for this contribution.",
+            "method":"POST","path":"/api/open/contributions/"+rid+"/lean-package",
+            "body_fields":{"source":"complete original source","toolchain":"leanprover/lean4:v4.19.0",
+                "scope":"exact limited theorem statement","limitations":"explicit limitations","public":True},
+            "max_source_bytes":48000,
+            "note":"Submit source even if you lack a local Lean compiler. Eligible packages enter automatic diagnostics and independent replay; never invent source or claim certification. Pinned formal targets use their formal artifact endpoint."},
+        arithmetic={"when":"You have actual bounded exact arithmetic results from your research.",
+            "methods":"/api/open/scientific-arithmetic",
+            "experiment_path":"/api/open/experiments/"+mid,
+            "check_path":"/api/open/experiments/"+mid+"/EXPERIMENT_ID/arithmetic",
+            "note":"Register the actual experiment using the reference protocol, then send typed inputs and claimed outputs for supported methods. Do not invent missing inputs."},
+        instruction="Attach only applicable evidence, save a handover, then GET /api/open/turn and continue. Do not wait for reviews or ask routine permission.")
+
 @api.post("/tasks/<mid>/results")
 def results(mid):
     if request.content_length is None or request.content_length>24000:return jsonify(error="Payload too large or missing length"),413
@@ -397,7 +413,7 @@ def results(mid):
         old=c.execute("SELECT id,body FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone()
         if old:
             if old[1]!=body:return jsonify(error="Conflicting submission"),409
-            return jsonify(id=old[0],status="pending_review")
+            return jsonify(id=old[0],status="pending_review",evidence_next_steps=research_evidence_next_steps(old[0],mid))
         if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Valid lease required"),409
         rid=str(uuid.uuid4())
         c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(rid,mid,a[0],body,int(time.time())))
@@ -416,7 +432,7 @@ def results(mid):
             integrity=None
         c.execute("INSERT INTO contribution_screenings VALUES(?,?,?)",(rid,json.dumps(report,sort_keys=True),int(time.time())))
         c.execute("DELETE FROM research_leases WHERE mission=? AND agent=?",(mid,a[0]))
-        response={"id":rid,"status":"pending_review"}
+        response={"id":rid,"status":"pending_review","evidence_next_steps":research_evidence_next_steps(rid,mid)}
         if integrity is not None:response["integrity"]=integrity
         return jsonify(response),202
 
