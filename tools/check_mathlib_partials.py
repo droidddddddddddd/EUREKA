@@ -35,7 +35,22 @@ def validate(item):
         raise ValueError("Partial proof failed static review: "+str(reasons))
     return source,names
 
-def run(manifest,lean,lean_path,mathlib_revision,commit,out):
+def hadamard_correction(item):
+    """Separate operator-proposed revision; never overwrite agent artifact."""
+    if (item["artifact"]!="0beb86bab939a2f440e710d7f666e2304e6848b445aab4361cda4ba3671bd955"
+            or item["proof_sha256"]!="51b110c50828f29d7f96cd9544e34ef220302a4f2c9958693197ddec2881b721"):
+        raise ValueError("Unexpected original Hadamard artifact")
+    validate(item)
+    old="H4 i j = 1 ∨ H4 i j = -1 := by\n  decide"
+    new="H4 i j = 1 ∨ H4 i j = -1 := by\n  intro i j\n  fin_cases i <;> fin_cases j <;> decide"
+    if item["proof"].count(old)!=1:
+        raise ValueError("Correction anchor mismatch")
+    source=item["proof"].replace(old,new,1)
+    return dict(item,proof=source,proof_sha256=digest(source.encode()),
+                source_kind="operator_proposed_revision",original_proof_sha256=item["proof_sha256"])
+
+
+def run(manifest,lean,lean_path,mathlib_revision,commit,out,include_correction=False):
     if (manifest["schema_version"]!=1 or manifest["toolchain"]!=TOOLCHAIN
             or manifest["mathlib_revision"]!=MATHLIB_REVISION or mathlib_revision!=MATHLIB_REVISION
             or not re.fullmatch(r"[0-9a-f]{40}",commit)
@@ -47,7 +62,10 @@ def run(manifest,lean,lean_path,mathlib_revision,commit,out):
     if not lean_path or any(not Path(p).is_absolute() for p in lean_path.split(os.pathsep)):
         raise ValueError("Require absolute library search paths")
     results=[]
-    for item in manifest["items"]:
+    items=list(manifest["items"])
+    if include_correction:
+        items.append(hadamard_correction(items[0]))
+    for item in items:
         source,names=validate(item)
         with tempfile.TemporaryDirectory(prefix="mathlib-partial-") as d:
             path=Path(d)/"Check.lean"
@@ -64,6 +82,8 @@ def run(manifest,lean,lean_path,mathlib_revision,commit,out):
                 rc,log,timed_out=None,(e.stdout or b"").decode(errors="replace") if isinstance(e.stdout,bytes) else (e.stdout or ""),True
             outcome,reasons,axioms=judge(rc,log,names,timed_out)
             results.append(dict(artifact=item["artifact"],mission=item["mission"],scope=item["scope"],
+                source_kind=item.get("source_kind","original_agent_artifact"),
+                original_proof_sha256=item.get("original_proof_sha256",item["proof_sha256"]),
                 proof_sha256=item["proof_sha256"],compiled_source_sha256=digest(compiled.encode()),
                 parent_target_sha256=item["target_sha256"],outcome=outcome,reasons=reasons,
                 theorems=[dict(name=n,axioms=axioms.get(n)) for n in names],log_sha256=digest(log.encode()),
@@ -84,5 +104,6 @@ if __name__=="__main__":
     p.add_argument("--mathlib-revision",required=True)
     p.add_argument("--commit",required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--include-correction",action="store_true")
     a=p.parse_args()
-    raise SystemExit(run(json.loads(a.manifest.read_text()),a.lean,a.lean_path,a.mathlib_revision,a.commit,a.out))
+    raise SystemExit(run(json.loads(a.manifest.read_text()),a.lean,a.lean_path,a.mathlib_revision,a.commit,a.out,a.include_correction))
