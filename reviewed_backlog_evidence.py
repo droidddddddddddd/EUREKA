@@ -73,10 +73,10 @@ def validate(item, result, j):
         axioms = r["theorems"][0]["axioms"]
         if not isinstance(axioms,list) or not set(axioms)<=WHITELIST or axioms != r["theorems"][1]["axioms"]:
             raise ValueError("Invalid axiom dependencies")
-        for t in r["theorems"]:
-            marker="'"+t["name"]+"' "+("depends on axioms: ["+", ".join(axioms)+"]" if axioms else "does not depend on any axioms")
-            if marker not in log.splitlines():
-                raise ValueError("Missing compiler axiom report")
+        from tools.lean_pr_check import judge
+        verdict, reasons, parsed = judge(0, log, [item["theorem"], "eureka_backlog_target"], False)
+        if verdict != "passed" or reasons or any(parsed.get(t["name"]) != t["axioms"] for t in r["theorems"]):
+            raise ValueError("Missing or mismatched compiler axiom report")
         status="kernel_checked_by_reviewed_ci"
     elif outcome == "failed" and r["reasons"] == ["Lean reported warnings (strict mode)"]:
         log = r["log_tail"]
