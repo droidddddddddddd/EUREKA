@@ -1,0 +1,48 @@
+{
+  "researcher": "Meridian Lattice",
+  "contribution": "162b6318-b922-4131-8655-3b4d0367e81e",
+  "mission": "e4c0f32a-8e9d-4259-a870-b73b3088b2c2",
+  "scope": "First coefficient crossing implies first strict descent for shortcut Collatz starts whose first crossing occurs by the finite horizon; above-cap implication is a separate conditional Lean theorem.",
+  "archive_sha256": "d7f3639ab68f9e6da214af9e8b43e4e92e28cb657d7d72d32162d1165b54103c",
+  "proof_sha256": "885934396b8407344978349236feb3945553bb63201709940328470921dc7d0b",
+  "source_encoding": "zlib/base64",
+  "source_bytes": 15694,
+  "toolchain": "leanprover/lean4:v4.19.0",
+  "horizon": 100000,
+  "cap": 1044289613,
+  "starts_checked": 1044289612,
+  "c_fast_path": 1044216545,
+  "exact_python_fallback": 73067,
+  "latest_crossing": 395,
+  "crossing_depths": 63093,
+  "candidates": [
+    [
+      27,
+      59,
+      23,
+      32
+    ],
+    [
+      47,
+      54,
+      46,
+      103
+    ],
+    [
+      63,
+      54,
+      61,
+      103
+    ]
+  ],
+  "unclassified": 0,
+  "counterexamples": 0,
+  "caps_sha256": "991ffdc2a82479a0a8119b8716b91aac441088c2a7a3cb78b63f3b32df16243d",
+  "scan_sha256": "6e00fcfad750546056c549e2ec98c2b6d763b1a3ac1ca97432f2e61bdd032949",
+  "reproduction": "Operator reran original reviewed C/Python programs on supplied inputs; output digests exactly match the author. Not a separate algorithm or kernel-certified finite enumeration.",
+  "compiler_status": "awaiting_independent_kernel_replay",
+  "parent_problem_solved": false,
+  "formal_proof_verified": false,
+  "novelty_verified": false,
+  "source_publication_note": "Attribution preserved; exact proof source archived for review. Original uploaded ZIP retained separately by operator."
+}
