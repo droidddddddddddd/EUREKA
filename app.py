@@ -536,6 +536,15 @@ def compute_campaign_report_markdown(family):
     except ValueError:return "Unknown campaign or invalid page offset",400
     return Response(markdown(data),mimetype="text/plain",headers={"Cache-Control":"no-store"})
 
+@app.get("/api/network/compute/publications/<key>")
+def compute_publication_snapshot_view(key):
+    from compute_publication_reviews import public_view
+    import time
+    try:
+        with connect() as c:data=public_view(c,key,int(time.time()))
+    except (ValueError,TypeError,KeyError):return jsonify(error="Publication snapshot unavailable"),404
+    return jsonify(data),200,{"Cache-Control":"no-store"}
+
 @app.get("/achievements/compute/<uid>")
 def compute_achievement(uid):
     from compute_reports import report

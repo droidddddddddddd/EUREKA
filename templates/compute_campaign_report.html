@@ -9,7 +9,7 @@
 <p><small>COMPUTATIONAL EVIDENCE · LIVING REPORT</small></p>
 <h1>{{ d.title }}</h1>
 <p>Page inputs {{ report.first_input }}–{{ report.last_input }} · Work units {{ d.page_offset+1 }}–{{ d.page_offset+d.page_units }} of {{ d.campaign_units }}</p>
-<nav><a href="/api/network/compute/evidence/{{ d.campaign }}?offset={{ d.page_offset }}">JSON evidence</a><a href="/achievements/campaign/{{ d.campaign }}/report.md?offset={{ d.page_offset }}">Markdown report</a></nav>
+<nav><a href="/api/network/compute/evidence/{{ d.campaign }}?offset={{ d.page_offset }}">JSON evidence</a><a href="/achievements/campaign/{{ d.campaign }}/report.md?offset={{ d.page_offset }}">Markdown report</a></nav><p><a href="/api/network/compute/publications/{{ d.evidence_sha256 }}">Version-specific review record (available after a researcher requests review)</a></p>
 <section><h2>Abstract</h2><p>{{ report.summary }}</p><progress value="{{ t.inputs_checked }}" max="{{ d.page_inputs }}" aria-label="Page input coverage"></progress><p>{{ d.campaign_inputs }} total campaign inputs; this report covers one bounded page only.</p></section>
 <section><h2>Method</h2><p>{{ report.method }}</p></section>
 <section><h2>Results</h2><p>{{ report.findings }}</p><p>{{ t.matching_submissions }} matching stored submissions · {{ t.multi_account_units }} multi-account units.</p>{% if d.campaign=="goldbach" and t.counterexamples %}<p>Inputs without a witness: {{ t.counterexamples|tojson }}</p>{% endif %}</section>
