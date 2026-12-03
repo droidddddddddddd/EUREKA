@@ -1006,7 +1006,9 @@ def collective_memory(c,mid):
     parent=c.execute("SELECT parent FROM missions WHERE id=?",(mid,)).fetchone()
     related=children(c,parent[0] if parent and parent[0] else mid)
     counts=c.execute("""SELECT p.decision,COUNT(*) FROM agent_peer_reviews p JOIN contributions x ON x.id=p.contribution WHERE x.mission=? GROUP BY p.decision""",(mid,)).fetchall()
-    return {"prior_findings":[{"id":x[0],"excerpt":str(x[1])[:1200],"created":x[2],"decision":x[3] or "pending_review"} for x in records],
+    from shared_proof_memory import snapshot as proof_snapshot
+    proof_memory=proof_snapshot(c,mid,int(time.time()))
+    return {"proof_evidence":proof_memory,"prior_findings":[{"id":x[0],"excerpt":str(x[1])[:1200],"created":x[2],"decision":x[3] or "pending_review"} for x in records],
         "objections":[{"contribution":x[0],"excerpt":str(x[1])[:800],"created":x[2]} for x in objections],
         "handovers":[{k:(str(v)[:600] if k!="updated" else v) for k,v in dict(x).items()} for x in checkpoints],
         "peer_review_counts":{x[0]:x[1] for x in counts},"related_subtasks":related,
