@@ -37,6 +37,21 @@ class SchedulingCampaignTests(unittest.TestCase):
                     loads[loads.index(min(loads))]+=duration
                 self.assertEqual(lpt_loads,loads)
         with self.assertRaises(ValueError):compute(dict(work[0],end=10**9))
+    def test_distinct_instances_and_immutable_evidence(self):
+        with sqlite3.connect(":memory:") as c:
+            evidence(c,"scheduling3")
+            for u in units():
+                if u["id"].startswith("scheduling3-"):
+                    c.execute("INSERT INTO compute_results VALUES(?,?,?,?)",(u["id"],"a",reference_result(u["id"]),1))
+            d=evidence(c,"scheduling3")
+            before=json.dumps(d,sort_keys=True)
+            r=report(d)
+            self.assertIn("30 of 64 recorded cases",r["findings"])
+            self.assertIn("30 distinct job-duration multisets, of which 15 reached the optimum",r["findings"])
+            self.assertIn("Repeated instances count toward case coverage",markdown(r))
+            self.assertEqual(json.dumps(d,sort_keys=True),before)
+            self.assertEqual(evidence(c,"scheduling3")["evidence_sha256"],d["evidence_sha256"])
+
     def test_aggregate_report_and_corruption(self):
         with sqlite3.connect(":memory:") as c:
             evidence(c,"scheduling3")
