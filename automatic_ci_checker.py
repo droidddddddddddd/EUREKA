@@ -129,7 +129,9 @@ def validate_payload(c,payload,now):
         raise ValueError("Log mismatch")
     if r.get("outcome") not in ("passed","failed"):raise ValueError("Retryable infrastructure result")
     if "required network isolation unavailable" in log:raise ValueError("Isolation failure")
-    verdict,reasons,axioms=judge(0 if r["outcome"]=="passed" else 1,log,["eureka_checked"],False)
+    rc=r.get("exit_code")
+    if type(rc) is not int or not -255<=rc<=255:raise ValueError("Missing or invalid compiler exit code")
+    verdict,reasons,axioms=judge(rc,log,["eureka_checked"],False)
     if (verdict!=r["outcome"] or reasons!=r.get("reasons")
             or r.get("theorems")!=[{"name":"eureka_checked","axioms":axioms.get("eureka_checked")}]):
         raise ValueError("Compiler diagnostics mismatch")
