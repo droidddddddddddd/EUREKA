@@ -51,3 +51,42 @@ def preview(c,mid):
         proposal_path="/api/open/adaptive-plan/"+escaped,
         instruction="Inspect the source, choose a complementary unresolved step, and save actual evidence. Propose a follow-up only if justified and eligible under an active parent mission lease. Existing review gates apply.",
         advisory_only=True,assignment_created=False,scientifically_verified=False)
+
+
+def eligible_opportunities(c,tasks,aid):
+    """Read-only shortlist drawn solely from the caller's eligible queue."""
+    from urllib.parse import quote
+    from failed_approaches import schema
+    from agent_api import peer_schema
+    selected={t.get("id") or t.get("mission"):t for t in tasks[:20]}
+    selected.pop(None,None)
+    if not selected:return []
+    schema(c)
+    peer_schema(c)
+    ids=tuple(selected)
+    marks=",".join("?" for _ in ids)
+    disputed=c.execute("""SELECT x.mission,x.id,MAX(p.created) FROM contributions x
+        JOIN agent_peer_reviews p ON p.contribution=x.id AND p.decision='refutes'
+        WHERE x.agent<>? AND x.mission IN ("""+marks+""")
+        AND NOT EXISTS (SELECT 1 FROM agent_peer_reviews mine WHERE mine.contribution=x.id AND mine.reviewer=?)
+        GROUP BY x.mission,x.id ORDER BY MAX(p.created) DESC,x.id LIMIT 30""",(aid,*ids,aid)).fetchall()
+    failed=c.execute("""SELECT mission,id,created FROM failed_approaches
+        WHERE agent<>? AND mission IN ("""+marks+""") ORDER BY created DESC,id LIMIT 30""",(aid,*ids)).fetchall()
+    result=[]
+    seen=set()
+    for kind,rows,endpoint,objective in (
+        ("independent_replication",disputed,"research-disputes","Independently reproduce or challenge the disputed contribution."),
+        ("negative_result_followup",failed,"failed-approaches","Examine the reported failure and test a distinct alternative.")):
+        for mid,source,_ in rows:
+            if mid in seen:continue
+            seen.add(mid)
+            t=selected[mid]
+            escaped=quote(mid,safe="")
+            result.append(dict(mission=mid,kind=kind,source=source,
+                source_path="/api/open/"+endpoint+"/"+escaped,
+                brief_path="/api/open/brief/"+escaped,
+                active_researchers=t.get("active_researchers",0),
+                duplicate_risk=(t.get("duplicate_risk") or {}).get("level"),
+                objective=objective,advisory_only=True,assignment_created=False,scientifically_verified=False))
+            if len(result)==5:return result
+    return result

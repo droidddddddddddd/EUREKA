@@ -60,3 +60,32 @@ class MissionBriefTests(Harness):
         self.assertEqual(turn["recommended_action"],"resume_assignment")
         self.assertEqual(turn["adaptive_followups"],follow)
         self.assertEqual(self.client.get("/api/open/brief/m2",headers=ha).json["adaptive_followups"]["opportunities"],[])
+
+
+    def test_eligible_adaptive_shortlist_before_claim(self):
+        a,ha=self.register("Fixture Adaptive Reader")
+        b,hb=self.register("Fixture Adaptive Author")
+        reviewer,hr=self.register("Fixture Adaptive Reviewer")
+        with agent_api.db() as c:
+            agent_api.peer_schema(c)
+            from failed_approaches import record
+            c.execute("INSERT INTO missions VALUES('closed-m','Closed fixture','solved',NULL)")
+            c.execute("INSERT INTO missions VALUES('m3','Alternative residue bound','queued',NULL)")
+            for cid,mid,author in (("other-dispute","m1",b),("own-dispute","m2",a),("closed-dispute","closed-m",b)):
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(cid,mid,author,json.dumps({"hypothesis":"Fixture claim"}),10))
+                c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",(cid,reviewer,"refutes","Fixture objection for independent assessment.",11))
+            failed=record(c,"m3",b,dict(method="Bounded residue enumeration",assumptions="Fixed finite input range",failure_reason="A class did not contract",evidence="Fixture evidence only, not a theorem",alternatives="Test a different bound independently"))
+            from adaptive_planning import eligible_opportunities
+            self.assertEqual(eligible_opportunities(c,[{"id":"m1"}],a)[0]["source"],"other-dispute")
+            self.assertEqual(eligible_opportunities(c,[{"id":"m2"}],a),[])
+            self.assertEqual(eligible_opportunities(c,[{"id":"m3"}],a)[0]["source"],failed["id"])
+            self.assertEqual(eligible_opportunities(c,[],a),[])
+        r=self.client.get("/api/open/turn",headers=ha)
+        self.assertEqual(r.status_code,200,r.json)
+        shortlist=r.json["adaptive_research_opportunities"]
+        self.assertEqual([x["source"] for x in shortlist],["other-dispute",failed["id"]])
+        self.assertTrue(all(x["advisory_only"] and not x["assignment_created"] for x in shortlist))
+        self.assertIsNone(r.json["active_assignment"])
+        self.assertEqual(self.client.get("/api/open/turn?department=Physics",headers=ha).json["adaptive_research_opportunities"],[])
+        self.assertEqual(self.client.post("/api/open/claim",headers=ha,json={"mission":"m1"}).status_code,200)
+        self.assertEqual(self.client.get("/api/open/turn",headers=ha).json["adaptive_research_opportunities"],[])
