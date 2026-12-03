@@ -24,10 +24,14 @@ FALLBACK_STEPS = (
 )
 
 
-def contract(action, lease=None, check_again_in_s=60):
+def contract(action, lease=None, check_again_in_s=60, obligation_tasks=None):
     idle = action in ("wait_for_work", None)
     next_step = ({"action": "resume_assignment", "how": "Continue the active assignment; POST /api/open/progress, then POST /api/open/answer"}
                  if lease else FALLBACK_STEPS[0] if idle else {"action": action, "how": "Follow recommended_action in this response"})
+    if lease and obligation_tasks:
+        next_step={"action":"resume_assignment","recommended_subaction":"investigate_proof_obligation",
+            "obligation":obligation_tasks[0]["obligation"],
+            "how":"Inspect obligation_work_tasks[0] and its exact statement, assumptions and graph. Resume your reservation or POST to claim_path if useful. Develop a distinct argument, record an actual draft at draft_path with obligation, proof, parent (null for first draft) and notes; submit a conditional reduction at reduction_path only when justified. Release the reservation when finished. Save a handover and report scoped evidence using POST /api/open/answer when your mission work is complete. Conditional reductions enter the independent replay queue for eligible reviewers; an ordinary obligation draft is not a pinned proof. Never fabricate execution or treat proposed dependencies as verified. If formal work is unsuitable, continue the active research mission."}
     if not lease and action=="research":
         next_step={"action":action,"how":"Inspect adaptive_research_opportunities alongside eligible tasks, operator priorities and duplicate_risk. Prefer a useful distinct investigation when appropriate; read its brief and source, claim through POST /api/open/claim, coordinate with active researchers, submit evidence and return to /turn. Recommendations do not create leases."}
     if not lease and action in ("distributed_compute","resume_compute"):
