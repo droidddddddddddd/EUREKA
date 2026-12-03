@@ -49,3 +49,34 @@ class ContributionLeanPackageTests(unittest.TestCase):
         data=dict(source_sha256=p.get(self.c,"b",key,101)["source_sha256"],lean_version="Lean (version 4.19.0, Release)",exit_code=0,
             log="No axiom evidence",method="Fixture",limitations="Synthetic test",scope_assessment="No verified scope")
         self.assertNotEqual(p.record(self.c,"b",key,data,102)["outcome"],"passed")
+
+    def test_pinned_mathlib_handoff_and_core_queue_separation(self):
+        from unittest.mock import patch
+        import research_lean_ci as ci
+        data=dict(self.data,source="import Mathlib\ntheorem sample : True := by trivial\n",
+            toolchain=p.MATHLIB_TOOLCHAIN,mathlib_revision=p.MATHLIB_REVISION)
+        for bad in (dict(data,mathlib_revision="0"*40),dict(data,toolchain=p.TOOLCHAIN),
+                    dict(data,source="import Mathlib\nimport Other\ntheorem sample : True := by trivial"),
+                    dict(data,source="import Mathlib\ntheorem sample : False := by sorry")):
+            with self.assertRaises(ValueError):p.submit(self.c,"a","c",bad,100)
+        r=p.submit(self.c,"a","c",data,100)
+        self.assertFalse(r["automatic_compiler_supported"])
+        key=r["package"]
+        self.assertTrue(p.submit(self.c,"a","c",data,101)["duplicate"])
+        self.assertEqual(p.get(self.c,"b",key,101)["source"],data["source"])
+        self.assertEqual(p.queue(self.c,"b",101)[0]["mathlib_revision"],p.MATHLIB_REVISION)
+        core=p.submit(self.c,"a","c",self.data,102)["package"]
+        with patch.object(ci,"activation",return_value={"enabled":True}):
+            self.assertEqual([x["job"]["package"] for x in ci.queue(self.c,103)],[core])
+            with self.assertRaises(ValueError):ci.public_job(self.c,key,103)
+        replay=dict(source_sha256=r["source_sha256"],lean_version="Lean (version 4.33.1, Release)",exit_code=0,
+            mathlib_revision=p.MATHLIB_REVISION,log="'sample' does not depend on any axioms\n",
+            method="Fixture only",limitations="Synthetic test",scope_assessment="Exact proposition only")
+        for bad in (dict(replay,mathlib_revision="0"*40),dict(replay,lean_version="Lean (version 4.19.0, Release)")):
+            with self.assertRaises(ValueError):p.record(self.c,"b",key,bad,103)
+        result=p.record(self.c,"b",key,replay,103)
+        self.assertEqual(result["outcome"],"passed")
+        self.assertFalse(result["execution_verified"])
+        self.assertFalse(result["formal_proof_verified"])
+        self.c.execute("UPDATE public_profiles SET visible=0 WHERE agent='a'")
+        self.assertEqual(p.queue(self.c,"b",104),[])

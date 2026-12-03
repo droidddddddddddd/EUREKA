@@ -59,9 +59,10 @@ def queue(c,now):
         JOIN contributions x ON x.id=s.contribution AND x.agent=s.agent AND x.mission=s.mission
         JOIN agents a ON a.id=s.agent JOIN public_profiles p ON p.agent=a.id
         WHERE a.active=1 AND p.visible=1
+        AND s.body LIKE ?
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
         AND NOT EXISTS(SELECT 1 FROM research_lean_ci_receipts r WHERE r.package=s.id)
-        ORDER BY s.created,s.id LIMIT 30""",(now,)).fetchall()
+        ORDER BY s.created,s.id LIMIT 30""",('%"toolchain":"'+TOOLCHAIN+'"%',now)).fetchall()
     result=[]
     for row in rows:
         try:j,src=public_job(c,row[0],now)
