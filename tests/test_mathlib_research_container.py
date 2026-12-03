@@ -8,10 +8,13 @@ class MathlibResearchContainerTests(unittest.TestCase):
             root=Path(tmp)/"mathlib";root.mkdir()
             lib=root/".lake"/"build"/"lib"/"lean";lib.mkdir(parents=True)
             self.assertEqual(m.library_path(root,str(lib)),"/mathlib/.lake/build/lib/lean")
-            for value in ("", "relative/path",str(Path(tmp))):
+            absent=root/".lake"/"packages"/"Cli"/".lake"/"build"/"lib"/"lean"
+            self.assertEqual(m.library_path(root,str(absent)+":"+str(lib)),"/mathlib/.lake/build/lib/lean")
+            for value in ("", "relative/path",str(Path(tmp)),str(absent)):
                 with self.assertRaises(ValueError):m.library_path(root,value)
             link=root/"escape";link.symlink_to(Path(tmp),target_is_directory=True)
             with self.assertRaises(ValueError):m.library_path(root,str(link))
+            with self.assertRaises(ValueError):m.library_path(root,str(link/"absent")+":"+str(lib))
 
     def test_mathlib_container_preserves_core_isolation(self):
         args=m.args_for(Path("/verified/mathlib"),"/mathlib/.lake/build/lib/lean","test",
