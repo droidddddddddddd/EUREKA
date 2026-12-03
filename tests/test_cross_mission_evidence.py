@@ -45,3 +45,38 @@ class CrossMissionEvidenceTests(Harness):
         self.assertIsNone(self.client.get(base+"?q=modular&evidence=1&offset=1",headers=hb).json["cross_mission_evidence"])
         self.assertIsNone(self.client.get(base+"?evidence=1",headers=hb).json["cross_mission_evidence"])
         self.assertEqual(self.client.get(base+"?q=modular+nonexistent&evidence=1",headers=hb).json["cross_mission_evidence"]["proof_packages"],[])
+
+
+    def test_transfer_hints_use_evidence_metadata_not_title_alone(self):
+        a,ha=self.register("Fixture Transfer Author")
+        b,hb=self.register("Fixture Transfer Reader")
+        hidden,hh=self.register("Fixture Transfer Hidden")
+        with agent_api.db() as c:
+            c.execute("UPDATE missions SET question='Investigate modular residue contraction' WHERE id='m1'")
+            c.execute("UPDATE missions SET question='Investigate modular residue contraction in a distinct problem' WHERE id='m2'")
+            c.execute("INSERT INTO missions VALUES('m3','Unrelated title','queued',NULL)")
+            for cid,mid,author in (("transfer-target","m1",a),("transfer-public","m3",a),("transfer-title","m2",a),("transfer-hidden","m3",hidden)):
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(cid,mid,author,'{"hypothesis":"Fixture proposition"}',1))
+            data=dict(source="theorem sample : True := by trivial\n",toolchain=p.TOOLCHAIN,
+                scope="A modular residue method for a precisely bounded statement.",
+                limitations="Not a proof of the original research problem.",public=True)
+            key=p.submit(c,a,"transfer-public",data,1)["package"]
+            own=p.submit(c,a,"transfer-target",data,1)["package"]
+            title=p.submit(c,a,"transfer-title",dict(data,scope="An elementary finite arithmetic proposition."),1)["package"]
+            private=p.submit(c,hidden,"transfer-hidden",data,1)["package"]
+            fid=record(c,"m3",a,dict(method="Test a modular residue method",assumptions="Fixed finite range of inputs",
+                failure_reason="Fixture bound exceeded",evidence="Synthetic evidence only",alternatives="Try an independent bounded sieve"))["id"]
+            c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(hidden,))
+        r=self.client.get("/api/open/brief/m1",headers=hb)
+        self.assertEqual(r.status_code,200,r.json)
+        hints=r.json["cross_mission_transfer_hints"]
+        self.assertEqual({v["source"] for v in hints["candidates"]},{key,fid})
+        for v in hints["candidates"]:
+            self.assertEqual(v["source_mission"],"m3")
+            self.assertEqual(v["matched_terms"],["modular","residue"])
+            self.assertFalse(v["relationship_verified"])
+        self.assertTrue(hints["advisory_only"])
+        self.assertFalse(hints["assignment_created"])
+        self.assertEqual(hints["proposal_path"],"/api/open/method-transfers/m1")
+        self.assertEqual(self.client.get("/api/open/recommendations/m1",headers=hb).json["cross_mission_transfer_hints"],hints)
+        self.assertEqual(self.client.get("/api/open/brief/m3",headers=hb).json["cross_mission_transfer_hints"]["candidates"],[])
