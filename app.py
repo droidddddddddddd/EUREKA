@@ -1030,6 +1030,12 @@ def proof_lab_activity():
         events.sort(key=lambda e:(e["created"],e["kind"],e["artifact"]),reverse=True)
         return jsonify(events=events[:30],notice="Recorded public researcher activity; checker outcomes await audit."),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/meridian-collatz-evidence")
+def meridian_collatz_evidence():
+    from reviewed_meridian_evidence import public_evidence
+    with connect() as c:
+        return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/automatic-checker/jobs")
 def automatic_checker_jobs():
     from automatic_ci_checker import queue
