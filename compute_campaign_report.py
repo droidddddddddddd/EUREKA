@@ -20,7 +20,7 @@ def report(data):
     if not matched:
         findings="No matching computational results are available on this page. No mathematical conclusion is reported."
     elif ising:
-        findings=f\'{t["inputs_checked"]:,} spin configurations contribute to {len(t["energy_magnetization_histogram"])} occupied energy/magnetization bins on this page. This is a partial finite-lattice density of states, not a measured physical system.\'
+        findings=f'{t["inputs_checked"]:,} spin configurations contribute to {len(t["energy_magnetization_histogram"])} occupied energy/magnetization bins on this page. This is a partial finite-lattice density of states, not a measured physical system.'
     elif gold:
         findings=f'{len(t["counterexamples"])} inputs without a prime-pair witness were recorded among the {t["inputs_checked"]:,} checked even integers.'
     else:
