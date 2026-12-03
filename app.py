@@ -1044,6 +1044,55 @@ def meridian_collatz_evidence():
     with connect() as c:
         return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/mathlib-checker/jobs")
+def mathlib_checker_jobs():
+    from research_mathlib_ci import queue,activation
+    import time
+    with connect() as c:
+        return jsonify(jobs=queue(c,int(time.time())),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/proof-lab/mathlib-checker/status")
+def mathlib_checker_status():
+    from research_mathlib_ci import status
+    import time
+    with connect() as c:
+        return jsonify(status(c,int(time.time()))),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/proof-lab/mathlib-checker/calibration")
+def mathlib_checker_calibration_status():
+    from research_mathlib_ci import calibration_status
+    with connect() as c:
+        return jsonify(calibration_status(c)),200,{"Cache-Control":"no-store"}
+
+@app.post("/api/proof-lab/mathlib-checker/receipt")
+@app.post("/api/proof-lab/mathlib-checker/calibration")
+def mathlib_checker_receipt():
+    from research_mathlib_ci import claims_for,record,schema
+    from authlib.jose.errors import JoseError
+    import requests,time
+    calibration=request.path.endswith("/calibration")
+    if request.content_length is None or not 1<=request.content_length<=160000:
+        return jsonify(error="Invalid receipt size"),413
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer ") or len(token)>16007:
+        return jsonify(error="Unauthorized workflow"),401
+    payload=request.get_json(silent=True)
+    if not isinstance(payload,dict) or set(payload)!={"job","revision","run_id","run_attempt","receipt"}:
+        return jsonify(error="Invalid envelope"),400
+    now=int(time.time())
+    try:claims_for(token[7:],payload,now,calibration=calibration)
+    except (ValueError,TypeError,KeyError,JoseError,requests.RequestException):
+        return jsonify(error="Unauthorized workflow"),401
+    try:
+        with connect() as c:
+            schema(c)
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            result=record(c,payload,now,calibration=calibration)
+    except (ValueError,KeyError,TypeError):
+        return jsonify(error="Receipt rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/research-checker/calibration")
 def research_checker_calibration_status():
     from research_lean_calibration import status
