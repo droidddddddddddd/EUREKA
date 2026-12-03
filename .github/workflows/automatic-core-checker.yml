@@ -1,0 +1,61 @@
+name: Automatic native proof checker
+# Only trusted main, never pull_request or pull_request_target. Public runners.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: automatic-native-checker
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      LEAN_VERSION: 4.19.0
+      LEAN_SHA256: 6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned Lean
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --version
+      - name: Check bounded reviewed expressions without network
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_checker_client.py compile --lean "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --file "$RUNNER_TEMP/ci-batch/receipts.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-native-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-batch/receipts.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: compile
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-native-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-batch
+      - name: Authenticate and publish receipt data only
+        run: |
+          set -euo pipefail
+          python3 tools/automatic_checker_client.py publish --file "$RUNNER_TEMP/ci-batch/receipts.json"
