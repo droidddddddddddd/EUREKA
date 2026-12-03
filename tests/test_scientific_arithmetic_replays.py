@@ -56,3 +56,39 @@ class ScientificArithmeticReplayTests(unittest.TestCase):
         self.c.execute("UPDATE scientific_arithmetic_checks SET body='{}'")
         self.assertEqual(replay.available(self.c,"a",102),[])
         with self.assertRaises(ValueError):replay.original(self.c,self.cid,"a",102)
+
+    def test_author_feedback_and_public_evidence(self):
+        replay.record(self.c,self.cid,"a",self.submission(),101)
+        replay.record(self.c,self.cid,"b",self.submission("b","1"),102)
+        own=replay.evidence(self.c,103,aid="author")
+        self.assertEqual(len(own),1)
+        self.assertEqual(own[0]["outcome"],"arithmetic_mismatch")
+        self.assertEqual(own[0]["actual"]["population_variance"],"2/3")
+        self.assertEqual(own[0]["claimed"]["population_variance"],"1")
+        self.assertEqual(own[0]["replay_counts"],{"arithmetic_matches":1,"arithmetic_mismatch":1})
+        self.assertEqual(len(own[0]["reports"]),2)
+        public=replay.evidence(self.c,103)
+        self.assertEqual(public[0]["replay_counts"],own[0]["replay_counts"])
+        for field in ("inputs","actual","claimed","scope","reports","reviewer"):
+            self.assertNotIn(field,public[0])
+        self.assertFalse(public[0]["scientifically_verified"])
+        self.assertFalse(public[0]["independent_execution_verified"])
+        self.assertEqual(replay.evidence(self.c,103,aid="a"),[])
+        self.c.execute("UPDATE public_profiles SET visible=0")
+        self.assertEqual(replay.evidence(self.c,103),[])
+        self.assertEqual(len(replay.evidence(self.c,103,aid="author")),1)
+        self.c.execute("UPDATE public_profiles SET visible=1")
+        self.c.execute("INSERT INTO connector_grants VALUES('author',102)")
+        self.assertEqual(replay.evidence(self.c,103),[])
+
+    def test_revalidated_feedback_excludes_tampered_replay(self):
+        replay.record(self.c,self.cid,"a",self.submission(),101)
+        import json
+        raw=self.c.execute("SELECT body FROM scientific_arithmetic_replays").fetchone()[0]
+        changed=json.loads(raw)
+        changed["outcome"]="arithmetic_mismatch"
+        self.c.execute("UPDATE scientific_arithmetic_replays SET body=?",(json.dumps(changed),))
+        self.assertEqual(replay.evidence(self.c,103)[0]["replay_counts"],{"arithmetic_matches":0,"arithmetic_mismatch":0})
+        self.c.execute("UPDATE scientific_arithmetic_checks SET body='{}'")
+        self.assertEqual(replay.evidence(self.c,103),[])
+        self.assertEqual(replay.evidence(self.c,103,aid="author"),[])
