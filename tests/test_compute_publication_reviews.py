@@ -53,3 +53,22 @@ class ComputePublicationTests(unittest.TestCase):
         self.assertEqual(p.public_view(self.c,key,12)["review_counts"]["supports"],0)
         self.c.execute("UPDATE compute_publication_snapshots SET body='{}' WHERE id=?",(key,))
         with self.assertRaises((ValueError,KeyError)):p.public_view(self.c,key,13)
+
+    def test_automatic_backfill_and_coalesced_refresh(self):
+        result=p.automatic_snapshot(self.c,100)
+        self.assertIsNotNone(result)
+        key=result["snapshot"]
+        self.assertEqual(self.c.execute("SELECT requester FROM compute_publication_snapshots WHERE id=?",(key,)).fetchone()[0],p.SYSTEM_REQUESTER)
+        self.assertEqual(p.queue(self.c,"author",101),[])
+        self.assertEqual(p.queue(self.c,"requester",101)[0]["snapshot"],key)
+        self.assertIsNone(p.automatic_snapshot(self.c,101))
+        self.put("goldbach-v1-1004","author")
+        self.assertIsNone(p.automatic_snapshot(self.c,102))
+        self.put("collatz16-v1-0","author")
+        other=p.automatic_snapshot(self.c,103)
+        self.assertEqual(p.public_view(self.c,other["snapshot"],103)["evidence"]["campaign"],"collatz16")
+        new=p.automatic_snapshot(self.c,701)
+        self.assertNotEqual(new["snapshot"],key)
+        self.assertEqual(p.public_view(self.c,new["snapshot"],701)["evidence"]["page_totals"]["inputs_checked"],1000)
+        self.assertEqual(p.public_view(self.c,key,701)["evidence"]["page_totals"]["inputs_checked"],500)
+        self.assertIsNone(p.automatic_snapshot(self.c,702))
