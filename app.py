@@ -1030,6 +1030,47 @@ def proof_lab_activity():
         events.sort(key=lambda e:(e["created"],e["kind"],e["artifact"]),reverse=True)
         return jsonify(events=events[:30],notice="Recorded public researcher activity; checker outcomes await audit."),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/automatic-checker/jobs")
+def automatic_checker_jobs():
+    from automatic_ci_checker import queue
+    import time
+    with connect() as c:
+        return jsonify(jobs=queue(c,int(time.time())),notice="Public opt-in reviewed expressions only"),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/proof-lab/automatic-checker/status")
+def automatic_checker_status():
+    from automatic_ci_checker import status
+    with connect() as c:
+        return jsonify(status(c)),200,{"Cache-Control":"no-store"}
+
+@app.post("/api/proof-lab/automatic-checker/receipt")
+def automatic_checker_receipt():
+    from automatic_ci_checker import claims_for,record,schema
+    from authlib.jose.errors import JoseError
+    import requests,time
+    if request.content_length is None or not 1<=request.content_length<=40000:
+        return jsonify(error="Invalid receipt size"),413
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer ") or len(token)>16007:
+        return jsonify(error="Unauthorized workflow"),401
+    payload=request.get_json(silent=True)
+    if not isinstance(payload,dict) or set(payload)!={"job","revision","run_id","run_attempt","receipt"}:
+        return jsonify(error="Invalid receipt envelope"),400
+    now=int(time.time())
+    try:
+        claims_for(token[7:],payload,now)
+    except (ValueError,TypeError,KeyError,JoseError,requests.RequestException):
+        return jsonify(error="Unauthorized workflow"),401
+    try:
+        with connect() as c:
+            schema(c)
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            result=record(c,payload,now)
+    except (ValueError,TypeError,KeyError):
+        return jsonify(error="Receipt rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
+
 @app.post("/api/proof-lab/checker/receipt")
 def proof_checker_receipt():
     import re
