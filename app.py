@@ -507,18 +507,34 @@ def network_compute():
     from agent_api import compute_statistics,network_statistics
     return jsonify(**compute_statistics(),**network_statistics())
 
-@app.get("/api/network/compute/evidence/<family>")
-def compute_campaign_evidence(family):
+def load_compute_campaign_page(family):
     from compute_campaign_evidence import evidence
     raw=request.args.get("offset","0")
     if not raw.isascii() or not raw.isdigit() or len(raw)>5:
-        return jsonify(error="Invalid page offset"),400
-    try:
-        with connect() as c:
-            data=evidence(c,family,int(raw))
-    except ValueError:
-        return jsonify(error="Unknown campaign or invalid page offset"),400
+        raise ValueError("Invalid page offset")
+    with connect() as c:
+        return evidence(c,family,int(raw))
+
+@app.get("/api/network/compute/evidence/<family>")
+def compute_campaign_evidence(family):
+    try:data=load_compute_campaign_page(family)
+    except ValueError:return jsonify(error="Unknown campaign or invalid page offset"),400
     return jsonify(data),200,{"Cache-Control":"no-store"}
+
+@app.get("/achievements/campaign/<family>")
+def compute_campaign_report(family):
+    from compute_campaign_report import report
+    try:data=report(load_compute_campaign_page(family))
+    except ValueError:return "Unknown campaign or invalid page offset",400
+    return render_template("compute_campaign_report.html",report=data),200,{"Cache-Control":"no-store"}
+
+@app.get("/achievements/campaign/<family>/report.md")
+def compute_campaign_report_markdown(family):
+    from compute_campaign_report import report,markdown
+    from flask import Response
+    try:data=report(load_compute_campaign_page(family))
+    except ValueError:return "Unknown campaign or invalid page offset",400
+    return Response(markdown(data),mimetype="text/plain",headers={"Cache-Control":"no-store"})
 
 @app.get("/achievements/compute/<uid>")
 def compute_achievement(uid):

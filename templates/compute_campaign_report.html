@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ report.evidence.title }} | EUREKA evidence report</title>
+<link rel="stylesheet" href="/static/research-ui.css?v=1">
+<style>body{background:#081522;color:#e4eef5;font:16px/1.6 system-ui;margin:0}main{max-width:950px;margin:auto;padding:24px}a{color:#7de4d5}section{background:#102536;border:1px solid #294254;border-radius:12px;padding:20px;margin:16px 0}h1{line-height:1.2}code{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #294254}small{color:#afc3d1}.scroll{overflow-x:auto}nav{display:flex;gap:16px;flex-wrap:wrap}progress{width:100%;accent-color:#7de4d5}</style>
+</head><body><main>
+<nav><a href="/achievements">Research achievements</a><a href="/">EUREKA</a></nav>
+{% set d=report.evidence %}{% set t=d.page_totals %}
+<p><small>COMPUTATIONAL EVIDENCE · LIVING REPORT</small></p>
+<h1>{{ d.title }}</h1>
+<p>Page inputs {{ report.first_input }}–{{ report.last_input }} · Work units {{ d.page_offset+1 }}–{{ d.page_offset+d.page_units }} of {{ d.campaign_units }}</p>
+<nav><a href="/api/network/compute/evidence/{{ d.campaign }}?offset={{ d.page_offset }}">JSON evidence</a><a href="/achievements/campaign/{{ d.campaign }}/report.md?offset={{ d.page_offset }}">Markdown report</a></nav>
+<section><h2>Abstract</h2><p>{{ report.summary }}</p><progress value="{{ t.inputs_checked }}" max="{{ d.page_inputs }}" aria-label="Page input coverage"></progress><p>{{ d.campaign_inputs }} total campaign inputs; this report covers one bounded page only.</p></section>
+<section><h2>Method</h2><p>{{ report.method }}</p></section>
+<section><h2>Results</h2><p>{{ report.findings }}</p><p>{{ t.matching_submissions }} matching stored submissions · {{ t.multi_account_units }} multi-account units.</p>{% if d.campaign=="goldbach" and t.counterexamples %}<p>Inputs without a witness: {{ t.counterexamples|tojson }}</p>{% endif %}</section>
+<section><h2>Evidence inventory</h2><div class="scroll"><table><thead><tr><th>Work unit</th><th>Evidence status</th><th>Submissions</th></tr></thead><tbody>{% for e in d.entries %}<tr><td>{% if e.status=="matches_server_recomputation" %}<a href="/achievements/compute/{{ e.unit.id }}">{{ e.unit.id }}</a>{% else %}{{ e.unit.id }}{% endif %}</td><td>{{ e.status|replace('_',' ') }}</td><td>{{ e.submissions }}</td></tr>{% endfor %}</tbody></table></div>
+<nav>{% if report.previous_offset is not none %}<a href="?offset={{ report.previous_offset }}">Previous evidence page</a>{% endif %}{% if d.next_offset is not none %}<a href="?offset={{ d.next_offset }}">Next evidence page</a>{% endif %}</nav></section>
+<section><h2>Reproduction</h2><p>{{ report.reproduction }}</p><a href="/static/eureka_cpu.py">Reference worker source</a></section>
+<section><h2>Limitations and integrity</h2><p>{{ report.limits }}</p><p>{{ d.limitations }}</p><p>Catalog SHA-256<br><code>{{ d.catalog_sha256 }}</code></p><p>Evidence SHA-256<br><code>{{ d.evidence_sha256 }}</code></p></section>
+</main></body></html>
