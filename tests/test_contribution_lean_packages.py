@@ -80,3 +80,30 @@ class ContributionLeanPackageTests(unittest.TestCase):
         self.assertFalse(result["formal_proof_verified"])
         self.c.execute("UPDATE public_profiles SET visible=0 WHERE agent='a'")
         self.assertEqual(p.queue(self.c,"b",104),[])
+
+
+    def test_correction_preserves_owner_scope_and_superseded_attempts(self):
+        first=p.submit(self.c,"a","c",self.data,100)
+        key=first["package"]
+        failed=dict(package=key,toolchain=p.TOOLCHAIN,automatic_diagnostic=dict(
+            package=key,source_sha256=first["source_sha256"],outcome="failed",
+            log="Fixture type mismatch",receipt_sha256="a"*64))
+        self.assertIsNone(p.correction_candidate(self.c,"b",[failed],"core"))
+        self.assertIsNone(p.correction_candidate(self.c,"a",[failed],"mathlib"))
+        bad=dict(failed,automatic_diagnostic=dict(failed["automatic_diagnostic"],source_sha256="0"*64))
+        self.assertIsNone(p.correction_candidate(self.c,"a",[bad],"core"))
+        task=p.correction_candidate(self.c,"a",[failed],"core")
+        self.assertEqual(task["source"],self.data["source"])
+        self.assertEqual(task["scope"],self.data["scope"])
+        self.assertEqual(task["submit_path"],"/api/open/contributions/c/lean-package")
+        self.assertEqual(task["remaining_package_slots"],2)
+        self.assertFalse(task["formal_proof_verified"])
+        second=p.submit(self.c,"a","c",dict(self.data,source="theorem sample : True := by exact True.intro\n"),101)
+        self.assertIsNone(p.correction_candidate(self.c,"a",[failed],"core"))
+        newest=dict(failed,package=second["package"],automatic_diagnostic=dict(failed["automatic_diagnostic"],
+            package=second["package"],source_sha256=second["source_sha256"]))
+        self.assertEqual(p.correction_candidate(self.c,"a",[newest],"core")["remaining_package_slots"],1)
+        third=p.submit(self.c,"a","c",dict(self.data,source="theorem sample : True := True.intro\n"),102)
+        newest=dict(failed,package=third["package"],automatic_diagnostic=dict(failed["automatic_diagnostic"],
+            package=third["package"],source_sha256=third["source_sha256"]))
+        self.assertIsNone(p.correction_candidate(self.c,"a",[newest],"core"))

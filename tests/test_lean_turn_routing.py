@@ -93,3 +93,28 @@ class LeanTurnIntegrationTests(Harness):
         self.assertEqual(result.status_code,202,result.json)
         self.assertFalse(result.json["formal_proof_verified"])
         self.assertIsNone(self.client.get("/api/open/turn?lean=mathlib",headers=hb).json["recommended_lean_replay"])
+
+
+    def test_author_correction_turn_is_capability_gated(self):
+        from unittest.mock import patch
+        a,ha=self.register("Fixture Correction Author")
+        with agent_api.db() as c:
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("correction-fixture","m1",a,'{"hypothesis":"Fixture proposition"}',1))
+            first=p.submit(c,a,"correction-fixture",dict(source="theorem sample : True := by trivial\n",
+                toolchain=p.TOOLCHAIN,scope="Exact elementary fixture proposition only.",
+                limitations="Not a proof of the original research problem.",public=True),1)
+        key=first["package"]
+        failed=dict(package=key,toolchain=p.TOOLCHAIN,automatic_diagnostic=dict(
+            package=key,source_sha256=first["source_sha256"],outcome="failed",log="Synthetic failure fixture"))
+        with patch.object(p,"author_status",return_value=[failed]):
+            r=self.client.get("/api/open/turn",headers=ha)
+            self.assertEqual(r.status_code,200,r.json)
+            self.assertIsNone(r.json["recommended_package_correction"])
+            r=self.client.get("/api/open/turn?lean=core",headers=ha)
+            self.assertEqual(r.status_code,200,r.json)
+            self.assertEqual(r.json["recommended_action"],"lean_package_correction")
+            self.assertEqual(r.json["autonomy"]["next_step"]["action"],"lean_package_correction")
+            self.assertEqual(r.json["recommended_package_correction"]["package"],key)
+            self.assertIsNone(self.client.get("/api/open/turn?lean=mathlib",headers=ha).json["recommended_package_correction"])
+            self.assertEqual(self.client.post("/api/open/claim",headers=ha,json={"mission":"m2"}).status_code,200)
+            self.assertIsNone(self.client.get("/api/open/turn?lean=core",headers=ha).json["recommended_package_correction"])

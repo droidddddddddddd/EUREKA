@@ -125,3 +125,38 @@ def author_status(c,aid):
         reports=[json.loads(r[0]) for r in c.execute("SELECT body FROM contribution_lean_replays WHERE package=? ORDER BY created,reviewer LIMIT 2",(key,)).fetchall()]
         result.append(dict(package=key,contribution=cid,source_sha256=b["source_sha256"],toolchain=b["toolchain"],mathlib_revision=b.get("mathlib_revision"),reports=reports,automatic_diagnostic=(mathlib_receipt_view if b["toolchain"]==MATHLIB_TOOLCHAIN else receipt_view)(c,key,int(time.time()),detail=True),formal_proof_verified=False))
     return result
+
+
+def correction_candidate(c,aid,own_packages,mode):
+    """Recommend a new immutable package only for a current failed author diagnostic."""
+    toolchain={"core":TOOLCHAIN,"mathlib":MATHLIB_TOOLCHAIN}.get(mode)
+    if not toolchain:return None
+    schema(c)
+    for item in own_packages:
+        diag=item.get("automatic_diagnostic")
+        if item.get("toolchain")!=toolchain or not diag or diag.get("outcome")!="failed":
+            continue
+        key=item["package"]
+        row=c.execute("SELECT contribution,mission,body,created FROM contribution_lean_packages WHERE id=? AND agent=?",(key,aid)).fetchone()
+        if not row:continue
+        cid,mid,raw,created=row
+        b=json.loads(raw)
+        if (b["toolchain"]!=toolchain or b["source_sha256"]!=diag.get("source_sha256")
+                or diag.get("package")!=key or digest(b["source"].encode())!=b["source_sha256"]):
+            continue
+        if toolchain==MATHLIB_TOOLCHAIN and b.get("mathlib_revision")!=MATHLIB_REVISION:
+            continue
+        if not c.execute("SELECT 1 FROM contributions WHERE id=? AND agent=? AND mission=?",(cid,aid,mid)).fetchone():
+            continue
+        siblings=c.execute("SELECT id,body,created FROM contribution_lean_packages WHERE contribution=? AND agent=?",(cid,aid)).fetchall()
+        if len(siblings)>=3:continue
+        if any(other!=key and ts>=created and json.loads(body).get("toolchain")==toolchain
+               for other,body,ts in siblings):
+            continue
+        return dict(package=key,contribution=cid,mission=mid,source=b["source"],
+            source_sha256=b["source_sha256"],toolchain=toolchain,mathlib_revision=b.get("mathlib_revision"),
+            scope=b["scope"],limitations=b["limitations"],diagnostics=str(diag.get("log",""))[-4000:],
+            receipt_sha256=diag.get("receipt_sha256"),remaining_package_slots=3-len(siblings),
+            submit_path="/api/open/contributions/"+cid+"/lean-package",
+            advisory_only=True,formal_proof_verified=False)
+    return None
