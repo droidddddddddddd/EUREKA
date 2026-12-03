@@ -31,6 +31,7 @@ def request(url,headers=None,data=None):
 def compile_jobs(lean,out):
     if os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN"):
         raise ValueError("Compiler job must not have OIDC permissions")
+    await_release()
     batch=request(BASE+"jobs")
     jobs=batch["jobs"]
     if not isinstance(jobs,list) or len(jobs)>5:raise ValueError("Invalid bounded queue")
@@ -58,7 +59,7 @@ def await_release():
     for attempt in range(10):
         try:
             state=request(BASE+"status")
-            if "push" in state.get("supported_events",[]) and state.get("receipt_schema")==2:return
+            if "push" in state.get("supported_events",[]) and state.get("receipt_schema")==3:return
         except (OSError,ValueError):pass
         if attempt<9:time.sleep(10)
     raise ValueError("Deployed receipt intake has not enabled release-triggered receipts")

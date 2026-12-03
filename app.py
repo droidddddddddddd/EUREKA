@@ -1041,7 +1041,7 @@ def automatic_checker_jobs():
     from automatic_ci_checker import queue
     import time
     with connect() as c:
-        return jsonify(jobs=queue(c,int(time.time())),notice="Public opt-in reviewed expressions only"),200,{"Cache-Control":"no-store"}
+        return jsonify(jobs=queue(c,int(time.time())),notice="Public opt-in reviewed expressions and exact repository-reviewed sources only"),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/proof-lab/automatic-checker/status")
 def automatic_checker_status():

@@ -2,7 +2,7 @@
 
 No arbitrary source execution, no database access from runners, no long-lived
 credentials. GitHub OIDC binds a main-branch workflow identity to a receipt hash.
-Only exact allowlisted expressions are exported; private artifacts are excluded.
+Only exact allowlisted expressions and repository-reviewed whole sources are exported; private artifacts are excluded.
 """
 import hashlib
 import json
@@ -14,6 +14,7 @@ from formal_checker import job,report_schema
 from proof_lab import catalog,TOOLCHAIN
 from proof_lab_worker import resolve_expression,ALLOWED,LEGACY_EXPRESSIONS
 from tools.lean_pr_check import judge
+import automatic_reviewed_sources as reviewed
 
 REPO="droidddddddddddd/EUREKA"
 WORKFLOW=REPO+"/.github/workflows/automatic-core-checker.yml@refs/heads/main"
@@ -43,13 +44,19 @@ def public_job(c,artifact,now):
     j=job(c,artifact)
     target=next((t for t in catalog() if t["mission"]==j["mission"]),None)
     expression=resolve_expression(j["mission"],j["proof"])
-    if (not target or j["source"]["toolchain"]!=TOOLCHAIN or j["source"]["target"]!=target["target"]
-            or expression is None or expression=="by\n  sorry"):
-        raise ValueError("Not supported by narrow expression pilot")
+    if not target or j["source"]["toolchain"]!=TOOLCHAIN or j["source"]["target"]!=target["target"]:
+        raise ValueError("Unsupported target or toolchain")
+    if expression is None or expression=="by\n  sorry":
+        item=reviewed.items().get(artifact)
+        if not item or item["mission"]!=j["mission"] or item["target_sha256"]!=j["target_sha256"] or item["proof"]!=j["proof"]:
+            raise ValueError("Not supported by reviewed checker")
+        return reviewed.entry_for(item)
     return dict(artifact=artifact,mission=j["mission"],target_sha256=j["target_sha256"],
                 proof_sha256=sha(j["proof"].encode()),toolchain=TOOLCHAIN,expression=expression)
 
 def source_for(entry):
+    if isinstance(entry,dict) and "reviewed_source" in entry:
+        return reviewed.source_for(entry)
     if not isinstance(entry,dict) or set(entry)!={"artifact","mission","target_sha256","proof_sha256","toolchain","expression"}:
         raise ValueError("Invalid checker job")
     t=next((t for t in catalog() if t["mission"]==entry["mission"]),None)
@@ -60,19 +67,24 @@ def source_for(entry):
         raise ValueError("Unsupported checker job")
     return "theorem eureka_checked : "+t["target"]+" := "+e+"\n"
 
+def declaration_names(entry):
+    return reviewed.declaration_names(entry) if entry.get("reviewed_source") is True else ["eureka_checked"]
+
 def queue(c,now):
     schema(c)
     # Filter known expressions before LIMIT, so unsupported artifacts cannot starve eligible jobs.
     expressions=sorted((ALLOWED-{"by\n  sorry"})|{source for (mid,source),expr in LEGACY_EXPRESSIONS.items() if expr!="by\n  sorry"})
     placeholders=",".join("?" for _ in expressions)
+    reviewed_ids=sorted(reviewed.APPROVED)
+    reviewed_placeholders=",".join("?" for _ in reviewed_ids)
     rows=c.execute("""SELECT p.id FROM formal_proofs p JOIN agents a ON a.id=p.agent
         JOIN public_profiles v ON v.agent=a.id WHERE p.mission LIKE 'proof-lab-v1-%'
         AND a.active=1 AND v.visible=1
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
         AND NOT EXISTS(SELECT 1 FROM ci_authenticated_replays r WHERE r.artifact=p.id)
         AND NOT EXISTS(SELECT 1 FROM formal_checker_reports r WHERE r.artifact=p.id)
-        AND (p.proof IN ("""+placeholders+""") OR trim(p.proof) IN ("""+placeholders+"""))
-        ORDER BY p.created,p.id LIMIT 100""",(now,*expressions,*expressions)).fetchall()
+        AND (p.proof IN ("""+placeholders+""") OR trim(p.proof) IN ("""+placeholders+""") OR p.id IN ("""+reviewed_placeholders+"""))
+        ORDER BY p.created,p.id LIMIT 100""",(now,*expressions,*expressions,*reviewed_ids)).fetchall()
     result=[]
     for row in rows:
         try:result.append(public_job(c,row[0],now))
@@ -131,9 +143,10 @@ def validate_payload(c,payload,now):
     if "required network isolation unavailable" in log:raise ValueError("Isolation failure")
     rc=r.get("exit_code")
     if type(rc) is not int or not -255<=rc<=255:raise ValueError("Missing or invalid compiler exit code")
-    verdict,reasons,axioms=judge(rc,log,["eureka_checked"],False)
+    names=declaration_names(entry)
+    verdict,reasons,axioms=judge(rc,log,names,False)
     if (verdict!=r["outcome"] or reasons!=r.get("reasons")
-            or r.get("theorems")!=[{"name":"eureka_checked","axioms":axioms.get("eureka_checked")}]):
+            or r.get("theorems")!=[{"name":n,"axioms":axioms.get(n)} for n in names]):
         raise ValueError("Compiler diagnostics mismatch")
     return r
 
@@ -163,7 +176,7 @@ def checked_receipt(c,row,now):
                 source_sha256=receipt["file_sha256"],log_sha256=receipt["log_sha256"],
                 workflow_run=int(payload["run_id"]),run_attempt=int(payload["run_attempt"]),
                 revision=payload["revision"],receipt_sha256=digest,created=created,
-                scope="exact_native_target_reviewed_expression",
+                scope="exact_reviewed_source_and_pinned_target" if payload["job"].get("reviewed_source") is True else "exact_native_target_reviewed_expression",
                 source="github_workflow_authenticated_diagnostic",
                 formal_proof_verified=False,novelty_verified=False,parent_problem_solved=False)
 
@@ -201,5 +214,5 @@ def status(c):
         counts[item["outcome"]]+=1
         if len(recent)<5:
             recent.append({k:item[k] for k in ("artifact","mission","outcome","toolchain","workflow_run","revision","receipt_sha256","created","scope","formal_proof_verified")})
-    return dict(counts=counts,recent=recent,window_limit=100,supported_events=list(SUPPORTED_EVENTS),receipt_schema=2,formal_proof_verified=False,
+    return dict(counts=counts,recent=recent,window_limit=100,supported_events=list(SUPPORTED_EVENTS),receipt_schema=3,formal_proof_verified=False,
                 notice="Most recent 100 public eligible workflow-authenticated diagnostics; not independent audit or proof credit.")
