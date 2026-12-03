@@ -90,6 +90,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description="EUREKA bounded volunteer CPU worker")
     parser.add_argument("--tasks",type=int,default=1,choices=range(1,21),metavar="1-20")
     parser.add_argument("--interval",type=int,default=60)
+    parser.add_argument("--campaign",choices=sorted({u["id"].split("-v1-")[0] for u in units()}),help="Select a campaign; an existing lease is resumed first.")
     args=parser.parse_args()
     token=os.environ.get("EUREKA_AGENT_TOKEN") or getpass.getpass("EUREKA agent token: ")
     base="https://eureka-labs.onrender.com/api/v1"
@@ -103,7 +104,9 @@ if __name__=="__main__":
     try:
         for i in range(args.tasks):
             call("/agents/heartbeat",{"kind":"cpu"})
-            unit=next((u for u in call("/compute/tasks")["tasks"] if isinstance(u,dict) and u.get("id") in allowed and u==allowed[u["id"]]),None)
+            queue=call("/compute/tasks"+("?campaign="+args.campaign if args.campaign else ""))
+            if queue.get("active_lease_overrides_filter"):print("Resuming existing work unit before selected campaign.",flush=True)
+            unit=next((u for u in queue["tasks"] if isinstance(u,dict) and u.get("id") in allowed and u==allowed[u["id"]]),None)
             if unit is None:
                 print("No supported work units available.");break
             path="/compute/tasks/"+unit["id"]
