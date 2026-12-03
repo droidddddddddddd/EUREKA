@@ -16,6 +16,15 @@ class MathlibResearchContainerTests(unittest.TestCase):
             with self.assertRaises(ValueError):m.library_path(root,str(link))
             with self.assertRaises(ValueError):m.library_path(root,str(link/"absent")+":"+str(lib))
 
+    def test_exact_core_library_mount_mapping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"mathlib";root.mkdir()
+            tc=Path(tmp)/"lean";core=tc/"lib/lean";core.mkdir(parents=True)
+            lib=root/"lib";lib.mkdir()
+            self.assertEqual(m.library_path(root,str(lib)+":"+str(core),tc),"/mathlib/lib:/lean/lib/lean")
+            for wrong in (str(tc),str(core.parent),str(Path(tmp))):
+                with self.assertRaises(ValueError):m.library_path(root,str(lib)+":"+wrong,tc)
+
     def test_mathlib_container_preserves_core_isolation(self):
         args=m.args_for(Path("/verified/mathlib"),"/mathlib/.lake/build/lib/lean","test",
             Path("/verified/lean"),Path("/proof.lean"),["/lean/bin/lean","/proof.lean"])
