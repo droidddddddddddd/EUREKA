@@ -39,6 +39,17 @@ def queue(c,mid,aid,now):
         cid=row[0]
         try:_,root,nodes=records(c,cid)
         except (ValueError,KeyError,TypeError):continue
+        # Count distinct downstream obligations along proposed edges only.
+        downstream={oid:set() for oid in nodes}
+        for goal,node in nodes.items():
+            pending=list(node["prerequisites"])
+            seen=set()
+            while pending:
+                dep=pending.pop()
+                if dep in seen:continue
+                seen.add(dep)
+                downstream[dep].add(goal)
+                pending.extend(nodes[dep]["prerequisites"])
         drafts={}
         for r in c.execute("SELECT body FROM collaborative_proofs WHERE candidate=?",(cid,)).fetchall():
             try:goal=json.loads(r[0])["obligation"]
@@ -50,9 +61,14 @@ def queue(c,mid,aid,now):
             tasks.append(dict(candidate=cid,obligation=oid,mission=mid,statement=node["statement"],
                 statement_sha256=digest(node),assumptions=node["assumptions"],strategy=node["strategy"],
                 prerequisite_count=len(node["prerequisites"]),draft_count=drafts.get(oid,0),
+                downstream_obligation_count=len(downstream[oid]),
+                logical_dependency_verified=False,
+                graph_path="/api/open/formalization/"+cid+"/reductions",
+                claim_path="/api/open/obligation-work/"+cid+"/"+oid+"/claim",
+                release_path="/api/open/obligation-work/"+cid+"/"+oid+"/release",
                 reserved_by_you=bool(reservation),expires=reservation[4] if reservation else None,
                 formal_proof_verified=False,parent_problem_solved=False))
-    tasks.sort(key=lambda x:(not x["reserved_by_you"],x["prerequisite_count"]!=0,x["draft_count"],x["obligation"]))
+    tasks.sort(key=lambda x:(not x["reserved_by_you"],x["prerequisite_count"]!=0,x["draft_count"],-x["downstream_obligation_count"],x["obligation"]))
     return tasks[:5]
 
 def claim(c,cid,oid,aid,now):

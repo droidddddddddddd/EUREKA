@@ -45,3 +45,24 @@ class ObligationWorkTests(unittest.TestCase):
         work.claim(self.c,self.cid,self.a,"a",1000)
         self.c.execute("INSERT INTO connector_grants VALUES('a',1001)")
         self.assertEqual(work.claim(self.c,self.cid,self.a,"b",1002)["status"],"reserved_for_research")
+
+
+    def test_dependency_reach_prioritizes_leaf_without_certifying_edges(self):
+        # Both original leaves reach C; only A also reaches D and E.
+        def make(statement,deps):
+            return obligation(self.c,self.cid,"a",dict(statement=statement,assumptions="No additional assumptions",strategy="Develop a conditional proof",prerequisites=deps))["id"]
+        d=make("Prove intermediate D",[self.a])
+        e=make("Prove terminal goal E",[self.a,d])
+        tasks=work.queue(self.c,"mission","a",1000)
+        self.assertEqual(tasks[0]["obligation"],self.a)
+        by_id={x["obligation"]:x for x in tasks}
+        self.assertEqual(by_id[self.a]["downstream_obligation_count"],3)
+        self.assertEqual(by_id[self.b]["downstream_obligation_count"],1)
+        self.assertEqual(by_id[d]["downstream_obligation_count"],1)
+        self.assertEqual(by_id[e]["downstream_obligation_count"],0)
+        self.assertFalse(by_id[self.a]["logical_dependency_verified"])
+        self.assertFalse(by_id[self.a]["formal_proof_verified"])
+        self.assertEqual(by_id[self.a]["claim_path"],"/api/open/obligation-work/"+self.cid+"/"+self.a+"/claim")
+        work.claim(self.c,self.cid,self.a,"b",1000)
+        self.assertNotIn(self.a,[x["obligation"] for x in work.queue(self.c,"mission","a",1000)])
+        self.assertEqual(work.queue(self.c,"mission","b",1000)[0]["obligation"],self.a)
