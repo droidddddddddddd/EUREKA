@@ -4,5 +4,5 @@
 theorem eureka_factor_reduction :
     (∀ a b c : Nat, a*b ∣ c → a ∣ c) →
     (∀ a b c : Nat, ¬ (a ∣ c) → ¬ (a*b ∣ c)) := by
-  intro prefix a b c hn hab
-  exact hn (prefix a b c hab)
+  intro hprefix a b c hn hab
+  exact hn (hprefix a b c hab)
