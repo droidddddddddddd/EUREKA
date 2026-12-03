@@ -1,0 +1,52 @@
+name: Meridian Collatz envelope replay
+on:
+  push:
+    paths:
+      - 'proofs/backlog/MeridianCollatzEnvelope.lean.zlib.b64'
+      - 'proofs/backlog/MeridianCollatzEnvelope.json'
+      - '.github/workflows/meridian-collatz-envelope.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LEAN_VERSION: 4.19.0
+      LEAN_SHA256: 6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned Lean
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --version
+      - name: Recover and verify original source bytes
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, os, pathlib, zlib
+          p=pathlib.Path("proofs/backlog/MeridianCollatzEnvelope.lean.zlib.b64")
+          payload=p.read_text().strip()
+          assert len(payload)==5012
+          obj=zlib.decompressobj()
+          source=obj.decompress(base64.b64decode(payload,validate=True),15695)
+          assert obj.eof and not obj.unused_data and not obj.unconsumed_tail
+          assert len(source)==15694
+          assert hashlib.sha256(source).hexdigest()=="885934396b8407344978349236feb3945553bb63201709940328470921dc7d0b"
+          pathlib.Path(os.environ["RUNNER_TEMP"],"CollatzEnvelope.lean").write_bytes(source)
+          PY
+      - name: Strict isolated Lean check of every declaration
+        run: |
+          python3 tools/lean_pr_check.py --lean "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin/lean" --require-network-isolation --out "$RUNNER_TEMP/meridian-receipts" --summary "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/CollatzEnvelope.lean"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: meridian-collatz-envelope-receipts
+          path: ${{ runner.temp }}/meridian-receipts
+          if-no-files-found: warn
+          retention-days: 14
