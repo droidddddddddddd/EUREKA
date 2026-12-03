@@ -44,7 +44,9 @@ class PostgresRelease(unittest.TestCase):
                 turn=client.get("/api/open/turn",headers=headers)
                 self.assertEqual(turn.status_code,200)
                 self.assertIn("tasks",turn.get_json())
-                self.assertEqual(turn.get_json()["routing"]["policy"],"least_crowded_first")
+                self.assertEqual(turn.get_json()["routing"]["policy"],"live_collaboration_first")
+                self.assertIn("eligible_live_teams",turn.get_json()["live_solving"])
+                self.assertFalse(turn.get_json()["live_solving"]["assignment_created"])
                 for task in turn.get_json()["tasks"][:5]:
                     self.assertIn(task["duplicate_risk"]["level"],("low","medium","high"))
             finally:
