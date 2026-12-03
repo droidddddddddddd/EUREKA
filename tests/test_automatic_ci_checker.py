@@ -63,6 +63,33 @@ class AutomaticCheckerTests(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 ci.source_for(dict(self.entry,**{key:value}))
 
+    def test_reviewed_whole_source_bound_to_exact_artifact_and_target(self):
+        import automatic_reviewed_sources as reviewed
+        self.assertEqual(len(reviewed.items()),8)
+        for item in reviewed.items().values():
+            entry=reviewed.entry_for(item)
+            source=ci.source_for(entry)
+            self.assertTrue(source.startswith(item["proof"]))
+            self.assertIn("theorem eureka_backlog_target : "+item["target"],source)
+            self.assertEqual(ci.declaration_names(entry),[item["theorem"],"eureka_backlog_target"])
+            for changed in (dict(entry,proof_sha256="0"*64),dict(entry,artifact="0"*64),
+                            dict(entry,target_sha256="0"*64),dict(entry,reviewed_source=1),
+                            dict(entry,source="theorem fake : True := by trivial")):
+                with self.assertRaises(ValueError):ci.source_for(changed)
+        item=next(iter(reviewed.items().values()))
+        entry=reviewed.entry_for(item)
+        names=ci.declaration_names(entry)
+        log="".join("'"+n+"' does not depend on any axioms\n" for n in names)
+        payload=dict(self.payload,job=entry,receipt=dict(self.payload["receipt"],
+            file_sha256=ci.sha(ci.source_for(entry).encode()),log_tail=log,
+            log_sha256=ci.sha(log.encode()),theorems=[dict(name=n,axioms=[]) for n in names]))
+        with sqlite3.connect(":memory:") as db:
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=entry):
+                self.assertEqual(ci.record(db,payload,self.now)["outcome"],"passed")
+                self.assertEqual(ci.checked_receipt(db,db.execute("SELECT artifact,body,receipt_sha256,created FROM ci_authenticated_replays").fetchone(),self.now)["scope"],"exact_reviewed_source_and_pinned_target")
+                with self.assertRaises(ValueError):
+                    ci.validate_payload(db,dict(payload,receipt=dict(payload["receipt"],theorems=[dict(name=names[0],axioms=[])])),self.now)
+
     def test_receipt_validation_and_conflict(self):
         with sqlite3.connect(":memory:") as db:
             with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=self.entry):
