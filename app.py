@@ -960,6 +960,13 @@ def proof_lab_ci_evidence():
     with db() as c:
         return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
 
+@app.get("/api/proof-lab/mathlib-evidence")
+def proof_lab_mathlib_evidence():
+    from agent_api import db
+    from reviewed_mathlib_evidence import public_evidence
+    with db() as c:
+        return jsonify(public_evidence(c)),200,{"Cache-Control":"no-store"}
+
 @app.get("/api/proof-lab/progression")
 def proof_lab_progression():
     from agent_api import db

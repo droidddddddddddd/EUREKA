@@ -65,7 +65,7 @@ jobs:
       - name: Compile reviewed partial results without network
         run: |
           set -euo pipefail
-          python3 tools/check_mathlib_partials.py --manifest proofs/backlog/MathlibPartials20261202.json --lean "$(command -v lean)" --lean-path "$(cat "$RUNNER_TEMP/mathlib-path.txt")" --mathlib-revision "$MATHLIB_REVISION" --commit "${{ github.event.pull_request.head.sha || github.sha }}" --out "$RUNNER_TEMP/mathlib-receipts"
+          python3 tools/check_mathlib_partials.py --manifest proofs/backlog/MathlibPartials20261202.json --lean "$(command -v lean)" --lean-path "$(cat "$RUNNER_TEMP/mathlib-path.txt")" --mathlib-revision "$MATHLIB_REVISION" --commit "${{ github.event.pull_request.head.sha || github.sha }}" --out "$RUNNER_TEMP/mathlib-receipts" --include-correction
       - name: Upload diagnostic receipts
         if: always()
         uses: actions/upload-artifact@v4
