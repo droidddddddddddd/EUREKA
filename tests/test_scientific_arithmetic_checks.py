@@ -34,6 +34,26 @@ class ScientificArithmeticTests(unittest.TestCase):
         gram=[[4 if i==j else 0 for j in range(4)] for i in range(4)]
         self.assertTrue(checks.calculate("matrix_gram",{"matrix":m},{"gram":gram})[2])
         self.assertTrue(checks.calculate("sphere_fourth_moment_gap",{"dimension":3},{"normalized_fourth_moment":"9/5","gap_from_gaussian":"6/5"})[2])
+    def test_collatz_exact_bounded_reproduction(self):
+        inputs={"start":2,"stop":4,"horizon":8}
+        expected=dict(coefficient_crossings=3,strict_descents=3,same_depth=3,different_depth=0,
+            crossing_without_descent=0,descent_without_crossing=0,neither=0,latest_crossing=4,latest_descent=4)
+        self.assertTrue(checks.calculate("collatz_first_descent",inputs,expected)[2])
+        self.assertFalse(checks.calculate("collatz_first_descent",inputs,dict(expected,neither=1))[2])
+        partial=checks.collatz_counts(dict(inputs,horizon=1))
+        self.assertEqual(partial["same_depth"],2)
+        self.assertEqual(partial["neither"],1)
+        for n,j in [(27,59),(47,54),(63,54)]:
+            actual=checks.collatz_counts({"start":n,"stop":n,"horizon":512})
+            self.assertEqual(actual["latest_crossing"],j)
+            self.assertEqual(actual["latest_descent"],j)
+        for invalid in (dict(inputs,start=1),dict(inputs,stop=258),dict(inputs,horizon=513),dict(inputs,horizon=True)):
+            with self.assertRaises(ValueError):checks.calculate("collatz_first_descent",invalid,expected)
+        with self.assertRaises(ValueError):checks.calculate("collatz_first_descent",inputs,dict(expected,same_depth=True))
+        r=checks.register(self.c,"m",self.eid,"author",dict(self.claim,method="collatz_first_descent",inputs=inputs,expected=expected),100)
+        self.assertEqual(r["outcome"],"arithmetic_matches")
+        self.assertFalse(r["scientifically_verified"])
+
     def test_bounds_and_no_executable_methods(self):
         for data in (dict(self.claim,method="eval"),dict(self.claim,inputs={"values":["1/0"]}),dict(self.claim,inputs={"values":["1"]*65}),
                      dict(self.claim,inputs={"values":["__import__('os')"]}),dict(self.claim,expected={"mean":"1"*2049,"population_variance":"0"})):
