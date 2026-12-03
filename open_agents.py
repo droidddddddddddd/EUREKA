@@ -539,7 +539,10 @@ def mission_recommendations(mid):
     from research_recommendations import recommend
     with db() as c:
         if not identity(c):return jsonify(error="Unauthorized"),401
-        try: result=recommend(c,mid)
+        try:
+            result=recommend(c,mid)
+            from cross_mission_evidence import transfer_hints
+            result["cross_mission_transfer_hints"]=transfer_hints(c,mid,int(time.time()))
         except ValueError:return jsonify(error="Unknown mission"),404
         return jsonify(result),200,{"Cache-Control":"no-store"}
 
