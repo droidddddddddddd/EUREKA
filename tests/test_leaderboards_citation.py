@@ -59,17 +59,19 @@ class LeaderboardsAndCitations(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"No kernel-checked results exist yet", page.data)
 
-    def test_ranks_only_passed_checker_reports(self):
+    def test_staged_pass_without_authenticated_evidence_never_ranks(self):
         a, b = self.seed()
         with agent_api.db() as c:
             c.execute("INSERT INTO formal_checker_reports VALUES(?,?,?)", ("f2", json.dumps({"outcome": "passed"}), 10))
             c.execute("INSERT INTO formal_checker_reports VALUES(?,?,?)", ("f1", json.dumps({"outcome": "failed"}), 11))
         d = self.client.get("/api/leaderboards/m1").json["board"]
-        self.assertEqual([(e["artifact"], e["rank"], e["tier"]) for e in d["entries"]], [("f2", 1, "kernel_checked_awaiting_audit")])
+        self.assertEqual(d["entries"], [])
+        self.assertEqual(d["submitted_unverified"], 1)
         self.assertEqual(d["checker_failed"], 1)
-        e = d["entries"][0]
-        self.assertFalse(e["proven"])
-        self.assertEqual(e["researcher"], "Fixture Prover B")
+        with patch("problem_leaderboards._authenticated_pass", side_effect=lambda c, aid: aid=="f2"):
+            accepted=self.client.get("/api/leaderboards/m1").json["board"]["entries"]
+        self.assertEqual([(e["artifact"],e["rank"]) for e in accepted],[("f2",1)])
+        self.assertFalse(accepted[0]["proven"])
 
     def test_one_rank_per_private_researcher_and_best_replay_tier(self):
         a, b = self.seed()
@@ -81,7 +83,7 @@ class LeaderboardsAndCitations(unittest.TestCase):
             for aid in ("f1", "f2", "f4", "f5", "f6"):
                 c.execute("INSERT INTO formal_checker_reports VALUES(?,?,?)",
                           (aid, json.dumps({"outcome": "passed"}), 10))
-        with patch("problem_leaderboards._tier", side_effect=lambda c, aid:
+        with patch("problem_leaderboards._authenticated_pass", return_value=True), patch("problem_leaderboards._tier", side_effect=lambda c, aid:
                    "independently_replayed" if aid in ("f4", "f5") else "kernel_checked_awaiting_audit"):
             entries = self.client.get("/api/leaderboards/m1").json["board"]["entries"]
         self.assertEqual([e["artifact"] for e in entries], ["f4", "f2"])

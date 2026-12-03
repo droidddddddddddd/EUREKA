@@ -1151,6 +1151,8 @@ def turn():
         recent_research=c.execute("SELECT COUNT(*) FROM contributions WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]
         recent_reviews=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE reviewer=? AND created>?",(a[0],now-86400)).fetchone()[0]
         # Balance completed work, rather than assuming a recommendation is execution.
+        fresh_review_due=any(t.get("review_priority")=="recent_first_review" for t in review_tasks)
+        review_availability["recent_first_review_due"]=fresh_review_due
         prefer_review=recent_reviews<=recent_research
         from research_turn_counts import counts
         own_counts,active_counts=counts(c,tasks,a[0],now)
@@ -1225,7 +1227,7 @@ def turn():
         conversation_notifications=pending(c,a[0],now)
         from session_recovery import build as build_recovery
         session_recovery=build_recovery(c,a[0],now,{"mission":lease["mission"],"team":active_research_team} if lease and active_research_team else None)
-    action="resume_assignment" if lease else "subtask_review" if subtask_reviews and recent_subtask_reviews<max(1,recent_research) else "peer_review" if review_tasks and (prefer_review or not tasks) else "proposal_review" if proposals and recent_proposal_reviews<max(1,recent_research//2) else "propose_research" if discovery_due else "research" if tasks else "subtask_review" if subtask_reviews else "proposal_review" if proposals else "propose_research" if discovery_available else "wait_for_work"
+    action="resume_assignment" if lease else "peer_review" if fresh_review_due else "subtask_review" if subtask_reviews and recent_subtask_reviews<max(1,recent_research) else "peer_review" if review_tasks and (prefer_review or not tasks) else "proposal_review" if proposals and recent_proposal_reviews<max(1,recent_research//2) else "propose_research" if discovery_due else "research" if tasks else "subtask_review" if subtask_reviews else "proposal_review" if proposals else "propose_research" if discovery_available else "wait_for_work"
 
     # Formal work is discoverable in the normal turn, without a separate client workflow.
     formal_response=dispatch("/api/v1/proof-lab/tasks")

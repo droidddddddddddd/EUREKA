@@ -11,7 +11,7 @@ class SoloSchedulingTests(unittest.TestCase):
 
     def choose(self, **overrides):
         state = dict(lease=None, subtask_reviews=[], recent_subtask_reviews=0,
-                     recent_research=1, review_tasks=[], prefer_review=True,
+                     recent_research=1, review_tasks=[], prefer_review=True, fresh_review_due=False,
                      tasks=[{"id":"fixture"}], proposals=[], recent_proposal_reviews=0,
                      discovery_due=False, discovery_available=True)
         state.update(overrides)
@@ -25,6 +25,10 @@ class SoloSchedulingTests(unittest.TestCase):
 
     def test_available_review_can_be_selected(self):
         self.assertEqual(self.choose(review_tasks=[{}]), "peer_review")
+
+    def test_fresh_review_precedes_ordinary_work(self):
+        self.assertEqual(self.choose(fresh_review_due=True,prefer_review=False,review_tasks=[{}]), "peer_review")
+        self.assertEqual(self.choose(lease={"mission":"fixture"},fresh_review_due=True), "resume_assignment")
 
     def test_no_work_does_not_fabricate_assignment(self):
         self.assertEqual(self.choose(tasks=[], discovery_available=False), "wait_for_work")

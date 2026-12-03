@@ -125,7 +125,28 @@ class GeneralChatAndFreshReviewTests(Harness):
             c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)", ("own","m1",a,"{}",now))
         response = self.client.get("/api/v1/peer-reviews/tasks", headers=ha)
         self.assertEqual(response.status_code, 200, response.json)
-        self.assertEqual([x["id"] for x in response.json["tasks"]], ["old-0","old-1","new-0","new-1","new-2"])
+        self.assertEqual([x["id"] for x in response.json["tasks"]], ["new-2","new-1","new-0","old-0","old-1"])
+
+
+    def test_fresh_review_priority_survives_completed_review_quota(self):
+        import time
+        a, ha = self.register("Fixture Active Reviewer")
+        b, hb = self.register("Fixture Recent Author")
+        now=int(time.time())
+        with agent_api.db() as c:
+            agent_api.peer_schema(c)
+            for i in range(7):
+                mid="past-mission-"+str(i)
+                c.execute("INSERT INTO missions VALUES(?,?,?,NULL)",(mid,"Past fixture "+str(i),"queued"))
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("past-"+str(i),mid,b,"{}",now-100000-i))
+                c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",("past-"+str(i),a,"supports","Fixture completed review",now-10))
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("fresh","m2",b,"{}",now-20))
+        response=self.client.get("/api/open/turn",headers=ha)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json["recommended_action"],"peer_review")
+        self.assertTrue(response.json["review_availability"]["recent_first_review_due"])
+        self.assertEqual(response.json["peer_reviews"][0]["id"],"fresh")
+        self.assertEqual(response.json["peer_reviews"][0]["review_priority"],"recent_first_review")
 
 
 class IntegrityTests(Harness):

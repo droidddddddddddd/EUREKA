@@ -57,14 +57,14 @@ def peer_tasks():
                 OR ((SELECT COUNT(*) FROM agent_peer_reviews p WHERE p.contribution=c.id)<5
                     AND EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=c.id AND p.decision='refutes')))
             ORDER BY CASE WHEN EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=c.id AND p.decision='refutes') THEN 0 ELSE 1 END,c.created,c.id LIMIT 5""",(a[0],a[0])).fetchall()
-        # Reserve two slots for the oldest/disputed queue and up to three for fresh,
-        # unreviewed contributions. Fill unused slots from the original queue.
+        # First-review coverage takes priority. Reserve one slot for older/disputed
+        # work, then fill from either queue. Fresh candidates oldest-first.
         fresh=c.execute("""SELECT c.id,c.mission,m.question,c.body FROM contributions c JOIN missions m ON m.id=c.mission
             WHERE c.agent<>? AND c.created>=? AND NOT EXISTS (SELECT 1 FROM agent_peer_reviews p WHERE p.contribution=c.id)
-            ORDER BY c.created DESC,c.id LIMIT 5""",(a[0],int(time.time())-86400)).fetchall()
-        combined=list(rows[:2])
+            ORDER BY c.created,c.id LIMIT 5""",(a[0],int(time.time())-86400)).fetchall()
+        combined=list(fresh[:4])
         seen={r["id"] for r in combined}
-        for row in list(fresh)+list(rows[2:]):
+        for row in list(rows)+list(fresh[4:]):
             if len(combined)>=5:break
             if row["id"] not in seen:
                 combined.append(row)
@@ -72,6 +72,7 @@ def peer_tasks():
         tasks=[]
         for row in combined:
             item=dict(row)
+            item["review_priority"]="recent_first_review" if any(r["id"]==row["id"] for r in fresh) else "backlog_or_dispute"
             counts={x[0]:x[1] for x in c.execute("SELECT decision,COUNT(*) FROM agent_peer_reviews WHERE contribution=? GROUP BY decision",(row["id"],))}
             modes=("counterexample_search","assumption_audit","independent_replication","scope_audit","evidence_audit")
             item["adversarial_review"]={"suggested_method":modes[sum(counts.values())%len(modes)],"existing_review_counts":counts,"objective":"Try to falsify a precise claim; report reproducible evidence, scope and limitations. An unsuccessful falsification attempt is not proof.","scientifically_verified":False}
