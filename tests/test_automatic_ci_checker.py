@@ -1,0 +1,91 @@
+import hashlib
+import json
+import sqlite3
+import time
+import unittest
+from unittest.mock import patch
+
+import automatic_ci_checker as ci
+from proof_lab import catalog,TOOLCHAIN
+
+class AutomaticCheckerTests(unittest.TestCase):
+    def setUp(self):
+        self.now=int(time.time())
+        target=catalog()[0]
+        self.entry=dict(artifact="a"*64,mission=target["mission"],
+                        target_sha256=ci.sha(target["target"].encode()),
+                        proof_sha256=ci.sha(b"by intro n; exact Nat.add_zero n"),
+                        toolchain=TOOLCHAIN,expression="by intro n; exact Nat.add_zero n")
+        log="'eureka_checked' does not depend on any axioms\n"
+        self.payload=dict(job=self.entry,revision="b"*40,run_id="12345",run_attempt="1",
+                          receipt=dict(file_sha256=ci.sha(ci.source_for(self.entry).encode()),commit="b"*40,
+                              toolchain=TOOLCHAIN,network_isolated=True,lean_version="Lean (version 4.19.0, test)",
+                              log_tail=log,log_sha256=ci.sha(log.encode()),outcome="passed",reasons=[],
+                              theorems=[dict(name="eureka_checked",axioms=[])]))
+        self.claims=dict(iss=ci.ISSUER,aud=ci.AUDIENCE+ci.sha(ci.canonical(self.payload)),
+                         repository=ci.REPO,repository_id="1473701163",repository_owner_id="198039763",
+                         ref="refs/heads/main",workflow_ref=ci.WORKFLOW,sha="b"*40,workflow_sha="b"*40,
+                         run_id="12345",run_attempt="1",event_name="schedule",
+                         sub="repo:"+ci.REPO+":ref:refs/heads/main",iat=self.now,nbf=self.now,exp=self.now+300)
+
+    def test_claim_binding(self):
+        ci.check_claims(self.claims,self.payload,self.now)
+        for key,value in (("repository_id","123"),("ref","refs/heads/fork"),("event_name","pull_request"),
+                          ("workflow_ref","another"),("aud","wrong"),("sha","c"*40),("run_attempt","2"),
+                          ("exp",self.now-1000)):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                ci.check_claims(dict(self.claims,**{key:value}),self.payload,self.now)
+
+    def test_real_signature_and_expiry(self):
+        from authlib.jose import JsonWebKey,JsonWebToken
+        private=JsonWebKey.generate_key("RSA",2048,is_private=True,options={"kid":"fixture"})
+        public=private.as_dict(is_private=False)
+        jwt=JsonWebToken(["RS256"])
+        token=jwt.encode({"alg":"RS256","kid":"fixture"},self.claims,private).decode()
+        with patch.object(ci,"github_keys",return_value={"keys":[public]}):
+            ci.claims_for(token,self.payload,self.now)
+            with self.assertRaises(Exception):
+                ci.claims_for(token,self.payload,self.now+1000)
+            with self.assertRaises(Exception):
+                ci.claims_for(token,dict(self.payload,run_id="999"),self.now)
+            other=JsonWebKey.generate_key("RSA",2048,is_private=True,options={"kid":"fixture"})
+            forged=jwt.encode({"alg":"RS256","kid":"fixture"},self.claims,other).decode()
+            with self.assertRaises(Exception):
+                ci.claims_for(forged,self.payload,self.now)
+
+    def test_source_allowlist_and_target_binding(self):
+        self.assertIn("theorem eureka_checked",ci.source_for(self.entry))
+        for key,value in (("expression","by sorry"),("expression","by\n  sorry"),("expression","by trivial"),
+                          ("target_sha256","0"*64),("toolchain","unapproved"),("artifact","bad")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                ci.source_for(dict(self.entry,**{key:value}))
+
+    def test_receipt_validation_and_conflict(self):
+        with sqlite3.connect(":memory:") as db:
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=self.entry):
+                result=ci.record(db,self.payload,self.now)
+                self.assertFalse(result["formal_proof_verified"])
+                self.assertFalse(result["duplicate"])
+                self.assertTrue(ci.record(db,self.payload,self.now)["duplicate"])
+                for key,value in (("network_isolated",False),("file_sha256","0"*64),
+                                  ("log_sha256","0"*64),("commit","c"*40)):
+                    with self.subTest(key=key),self.assertRaises(ValueError):
+                        ci.record(db,dict(self.payload,receipt=dict(self.payload["receipt"],**{key:value})),self.now)
+                with self.assertRaises(ValueError):
+                    ci.record(db,dict(self.payload,run_id="999"),self.now)
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",side_effect=ValueError("private")):
+                with self.assertRaises(ValueError):
+                    ci.record(db,self.payload,self.now)
+
+    def test_private_not_exported(self):
+        with sqlite3.connect(":memory:") as db:
+            db.executescript("""CREATE TABLE formal_proofs(id TEXT,mission TEXT,agent TEXT,created INTEGER);
+                CREATE TABLE agents(id TEXT,active INTEGER);CREATE TABLE public_profiles(agent TEXT,visible INTEGER);
+                CREATE TABLE connector_grants(agent TEXT,expires INTEGER);""")
+            db.execute("INSERT INTO formal_proofs VALUES(?,?,?,?)",(self.entry["artifact"],self.entry["mission"],"a",1))
+            db.execute("INSERT INTO agents VALUES('a',1)")
+            db.execute("INSERT INTO public_profiles VALUES('a',0)")
+            with patch.object(ci,"job") as j:
+                with self.assertRaises(ValueError):
+                    ci.public_job(db,self.entry["artifact"],self.now)
+                j.assert_not_called()
