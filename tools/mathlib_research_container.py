@@ -58,7 +58,7 @@ def run(toolchain,root,raw_path,commit):
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"Probe.lean";p.write_text("import Mathlib\n");p.chmod(0o444)
         state,rc,log=run_bounded(toolchain,p,["/bin/sh","-ec",
-          "test \"$(id -u)\" = 65534; test ! -w /; test ! -w /mathlib; test ! -w /mathlib/lake-manifest.json; test ! -w /lean/bin/lean; test ! -w /proof.lean; test ! -e /var/run/docker.sock; test -z \"$(ls /sys/class/net | grep -v '^lo$' || true)\"; /lean/bin/lean --version"],
+          "test \"$(id -u)\" = 65534; test ! -w /; test ! -w /mathlib; test ! -w /mathlib/lake-manifest.json; test -r /mathlib/.lake/build/lib/lean/Mathlib.olean; test ! -w /mathlib/.lake/build/lib/lean/Mathlib.olean; test ! -w /lean/bin/lean; test ! -w /proof.lean; test ! -e /var/run/docker.sock; test -z \"$(ls /sys/class/net | grep -v '^lo$' || true)\"; /lean/bin/lean --version"],
           args_builder=builder,time_limit=TIME_LIMIT)
         if state!="completed" or rc!=0 or not re.search(r"\bversion 4\.33\.1(?:,|\s|$)",log):raise RuntimeError("Isolation or toolchain probe failed: "+log[:1000])
     version=log.strip()
