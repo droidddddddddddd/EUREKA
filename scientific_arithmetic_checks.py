@@ -18,6 +18,7 @@ RATIONAL=re.compile(r"-?(?:0|[1-9][0-9]{0,8})(?:/[1-9][0-9]{0,5})?")
 METHODS={
     "sample_mean_variance":{"inputs":{"values":"1–64 rational strings"},"expected":{"mean":"rational string","population_variance":"rational string"}},
     "matrix_gram":{"inputs":{"matrix":"Rectangular 1–8 by 1–8 integer matrix, absolute entries <= 10000"},"expected":{"gram":"Square integer matrix; rows times their transpose"}},
+    "collatz_first_descent":{"inputs":{"start":"Integer 2–1000000000000","stop":"Inclusive endpoint, at most 256 starts","horizon":"Integer 1–512 shortcut steps"},"expected":{"coefficient_crossings":"integer count","strict_descents":"integer count","same_depth":"integer count","different_depth":"integer count (both found, depths differ)","crossing_without_descent":"integer count","descent_without_crossing":"integer count","neither":"integer count","latest_crossing":"integer depth or 0","latest_descent":"integer depth or 0"}},
     "sphere_fourth_moment_gap":{"inputs":{"dimension":"Integer 1–1000000"},"expected":{"normalized_fourth_moment":"rational string","gap_from_gaussian":"rational string"}},
 }
 
@@ -49,6 +50,37 @@ def matrix(value,max_abs):
         raise ValueError("Invalid matrix entries")
     return value
 
+def collatz_counts(inputs):
+    if set(inputs)!={"start","stop","horizon"}:raise ValueError("Invalid Collatz input fields")
+    start,stop,horizon=(inputs[k] for k in ("start","stop","horizon"))
+    if any(type(v) is not int for v in (start,stop,horizon)) or not 2<=start<=stop<=10**12 or stop-start>=256 or not 1<=horizon<=512:
+        raise ValueError("Require 1–256 bounded starts and at most 512 shortcut steps")
+    counts=dict(coefficient_crossings=0,strict_descents=0,same_depth=0,different_depth=0,
+                crossing_without_descent=0,descent_without_crossing=0,neither=0,latest_crossing=0,latest_descent=0)
+    for n in range(start,stop+1):
+        x,a,b=n,1,1
+        crossing=descent=0
+        for j in range(1,horizon+1):
+            odd=x%2
+            x=(3*x+1)//2 if odd else x//2
+            if not crossing:
+                if odd:a*=3
+                b*=2
+                if a<b:crossing=j
+            if not descent and x<n:descent=j
+            if crossing and descent:break
+        if crossing:
+            counts["coefficient_crossings"]+=1
+            counts["latest_crossing"]=max(counts["latest_crossing"],crossing)
+        if descent:
+            counts["strict_descents"]+=1
+            counts["latest_descent"]=max(counts["latest_descent"],descent)
+        if crossing and descent:counts["same_depth" if crossing==descent else "different_depth"]+=1
+        elif crossing:counts["crossing_without_descent"]+=1
+        elif descent:counts["descent_without_crossing"]+=1
+        else:counts["neither"]+=1
+    return counts
+
 def calculate(method,inputs,expected):
     if not isinstance(method,str) or method not in METHODS or not isinstance(inputs,dict) or not isinstance(expected,dict):
         raise ValueError("Unknown algorithm or invalid fields")
@@ -71,6 +103,11 @@ def calculate(method,inputs,expected):
         claimed={"gram":matrix(expected["gram"],800000000)}
         if len(claimed["gram"])!=len(m) or any(len(r)!=len(m) for r in claimed["gram"]):
             raise ValueError("Invalid claimed Gram shape")
+    elif method=="collatz_first_descent":
+        actual=collatz_counts(inputs)
+        if set(expected)!=set(actual) or any(type(v) is not int or not 0<=v<=512 for v in expected.values()):
+            raise ValueError("Invalid bounded Collatz counts")
+        claimed=dict(expected)
     else:
         if set(inputs)!={"dimension"} or set(expected)!={"normalized_fourth_moment","gap_from_gaussian"}:
             raise ValueError("Invalid sphere moment fields")
