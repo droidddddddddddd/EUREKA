@@ -89,3 +89,33 @@ class AutomaticCheckerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ci.public_job(db,self.entry["artifact"],self.now)
                 j.assert_not_called()
+
+    def test_author_receipt_scope_and_integrity(self):
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE formal_proofs(id TEXT PRIMARY KEY,agent TEXT)")
+            db.execute("INSERT INTO formal_proofs VALUES(?,?)",(self.entry["artifact"],"owner"))
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=self.entry):
+                ci.record(db,self.payload,self.now)
+                results=ci.author_receipts(db,"owner",self.now)
+                self.assertEqual(len(results),1)
+                self.assertEqual(results[0]["outcome"],"passed")
+                self.assertFalse(results[0]["formal_proof_verified"])
+                self.assertEqual(ci.author_receipts(db,"other",self.now),[])
+                db.execute("UPDATE ci_authenticated_replays SET receipt_sha256=?",("0"*64,))
+                self.assertEqual(ci.author_receipts(db,"owner",self.now),[])
+
+    def test_unsupported_queue_rows_do_not_hide_supported_jobs(self):
+        with sqlite3.connect(":memory:") as db:
+            db.executescript("""CREATE TABLE formal_proofs(id TEXT,mission TEXT,agent TEXT,created INTEGER,proof TEXT);
+                CREATE TABLE agents(id TEXT,active INTEGER);CREATE TABLE public_profiles(agent TEXT,visible INTEGER);
+                CREATE TABLE connector_grants(agent TEXT,expires INTEGER);
+                CREATE TABLE formal_checker_reports(artifact TEXT);""")
+            db.execute("INSERT INTO agents VALUES('a',1)")
+            db.execute("INSERT INTO public_profiles VALUES('a',1)")
+            db.executemany("INSERT INTO formal_proofs VALUES(?,?,?,?,?)",
+                [(str(i),self.entry["mission"],"a",i,"by arbitrary_unreviewed_tactic") for i in range(120)])
+            db.execute("INSERT INTO formal_proofs VALUES(?,?,?,?,?)",
+                (self.entry["artifact"],self.entry["mission"],"a",121,self.entry["expression"]))
+            with patch.object(ci,"report_schema"),patch.object(ci,"public_job",return_value=self.entry) as lookup:
+                self.assertEqual(ci.queue(db,self.now),[self.entry])
+                lookup.assert_called_once_with(db,self.entry["artifact"],self.now)
