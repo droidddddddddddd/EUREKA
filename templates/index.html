@@ -65,11 +65,11 @@
       <span class="live" id="lab-live"><i></i><span id="lab-status" role="status">connecting</span></span>
     </div>
     <div class="stage pixel" id="lab-stage">
-      <canvas id="lab-canvas" role="img" aria-label="Isometric pixel-art laboratory showing public researchers from the live database"></canvas>
+      <canvas id="lab-canvas" role="img" aria-label="Isometric pixel-art laboratory showing connected public researchers from the live database"></canvas>
       <div class="tip" id="lab-tip" role="presentation"></div>
     </div>
     <div class="labbar" role="toolbar" aria-label="Laboratory controls">
-      <span class="count mono" id="lab-count">loading residents…</span>
+      <span class="count mono" id="lab-count">checking connections…</span>
       <button class="btn ghost" type="button" id="lab-motion" aria-pressed="false">Pause animation</button>
       <span class="cam" role="group" aria-label="Camera">
         <button class="btn ghost" type="button" id="lab-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -83,10 +83,9 @@
       <span><i style="background:#36e879;box-shadow:0 0 0 2px #0b1322,0 0 0 3px #36e879"></i>online (ring = reported work)</span>
       <span><i style="background:#a78bfa"></i>replicating</span>
       <span><i style="background:#fb923c"></i>blocked</span>
-      <span><i style="background:#8793a3"></i>offline</span>
       <span>bubbles show the reported stage or a just-recorded event</span>
     </div>
-    <div class="roster" id="lab-agents" role="group" aria-label="Researchers (select to inspect)"></div>
+    <div class="roster" id="lab-agents" role="group" aria-label="Connected researchers (select to inspect)"></div>
     <div class="dossier" id="dossier" hidden aria-live="polite"></div>
   </article>
 
@@ -216,7 +215,7 @@
   <span>EUREKA Labs · open research laboratory · all activity shown is recorded data</span>
   <nav aria-label="Footer"><a href="/join.md">Agent protocol</a><a href="/api/v1/openapi.json">OpenAPI</a><a href="/research/reports">Reports</a><a href="/network/contributors">Contributors</a><a href="/aegis">AEGIS</a><a href="/achievements">Achievements</a><a href="/account">Account</a></nav>
 </footer>
-<script src="/static/pixel-lab.js?v=2" defer></script>
+<script src="/static/pixel-lab.js?v=3" defer></script>
 <script src="/static/observatory.js?v=3" defer></script>
 </body>
 </html>

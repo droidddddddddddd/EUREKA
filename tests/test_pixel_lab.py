@@ -19,7 +19,7 @@ class PixelLabTests(unittest.TestCase):
         # Controls sit directly below the canvas, legend below the controls.
         self.assertLess(self.html.index('id="lab-canvas"'), self.html.index('class="labbar"'))
         self.assertLess(self.html.index('class="labbar"'), self.html.index('aria-label="Legend"'))
-        for label in ("online (ring = reported work)", "replicating", "blocked", "offline"):
+        for label in ("online (ring = reported work)", "replicating", "blocked"):
             self.assertIn(label, self.html)
         self.assertIn('/static/pixel-lab.js', self.html)
         self.assertIn('rel="preload" as="image" href="/static/lab/lab-floor-1672.webp', self.html)
@@ -34,7 +34,7 @@ class PixelLabTests(unittest.TestCase):
         self.assertIn("file_00000000ef3881f686bb88b8616990dc.png", self.js)
 
     def test_status_colours_and_real_data_only(self):
-        for colour in ("#36e879", "#a78bfa", "#fb923c", "#8793a3"):
+        for colour in ("#36e879", "#a78bfa", "#fb923c"):
             self.assertIn(colour, self.js)
             self.assertIn(colour, self.html)
         self.assertNotIn("Math.random", self.js)
@@ -55,6 +55,23 @@ class PixelLabTests(unittest.TestCase):
         self.assertNotIn("if(a.online!==true)g.globalAlpha", self.js)
         self.assertIn("ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;", self.js)
         self.assertIn("function dotBadge", self.js)
+
+    def test_connected_only_and_smaller_avatars(self):
+        self.assertIn("agents=connectedOnly(d.agents)", self.js)
+        self.assertIn("W/950*1.25", self.js)
+        self.assertNotIn("W/950*1.55", self.js)
+        self.assertNotIn("offline</span>", self.html)
+        self.assertIn("agents=[];clearSelection()", self.js)
+        self.assertIn("if(selected&&!agents.some(a=>a.id===selected.id))clearSelection()", self.js)
+        self.assertIn("for(const map of [positions,routes,slots])", self.js)
+        self.assertIn("No researchers connected right now.", self.js)
+        # Run the actual filtering expression in Node when available.
+        import shutil, subprocess
+        node=shutil.which("node")
+        if node:
+            line=next(line for line in self.js.splitlines() if line.startswith("const connectedOnly="))
+            subprocess.run([node,"-e",line+';const assert=require("node:assert/strict");assert.deepEqual(connectedOnly([{id:"a",online:true},{id:"b",online:false},{id:"c",online:1},null]),[{id:"a",online:true}]);assert.deepEqual(connectedOnly(null),[]);'],check=True)
+            subprocess.run([node,"--check",str(ROOT/"static/pixel-lab.js")],check=True)
 
     def test_homepage_serves_lab(self):
         import app as module

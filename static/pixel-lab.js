@@ -2,16 +2,17 @@
    Every researcher, status dot, name tag and activity bubble comes from /api/lab (public
    researchers) and the public laboratory log. Nothing is simulated: motion only illustrates
    recorded state (online researchers between assignments walk the floor, researchers with an
-   assignment sit or stand at a workstation, offline residents are dimmed). */
+   assignment sit or stand at a workstation). Disconnected researchers are not rendered. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const canvas=$("lab-canvas");if(!canvas||!canvas.getContext)return;
 const stage=$("lab-stage"),tip=$("lab-tip"),ctx=canvas.getContext("2d");
 const W=1672,H=941;canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let paused=reduce,frame=0,agents=[],hits=[],selected=null,zoom=1,zoomMin=1,locateIndex=0;
+let paused=reduce,frame=0,agents=[],hits=[],selected=null,zoom=1,zoomMin=1,locateIndex=0,refreshVersion=0;
+const connectedOnly=rows=>Array.isArray(rows)?rows.filter(a=>a&&a.online===true):[];
 const positions=new Map(),routes=new Map(),slots=new Map(),events=new Map();
-const COLORS={online:"#36e879",replicating:"#a78bfa",blocked:"#fb923c",offline:"#8793a3"};
+const COLORS={online:"#36e879",replicating:"#a78bfa",blocked:"#fb923c"};
 const STAGES={investigating:"Investigating",testing:"Computational testing",replicating:"Replicating",writing:"Preparing findings",blocked:"Blocked"};
 
 /* ---- background artwork (optimised WebP, original PNG as fallback) ---- */
@@ -57,7 +58,6 @@ function accentOf(a){return ACCENTS[hash(a.id)%4]}
 /* ---- recorded state -> presentation ---- */
 const isWorking=a=>a.online===true&&!!a.working&&a.stage!=="blocked";
 function status(a){
- if(a.online!==true)return{key:"offline",color:COLORS.offline,ring:false,label:"Offline resident · awaiting reconnection"};
  if(a.stage==="blocked")return{key:"blocked",color:COLORS.blocked,ring:false,label:"Blocked (reported)"};
  if(a.working&&a.stage==="replicating")return{key:"replicating",color:COLORS.replicating,ring:true,label:"Replicating (reported)"};
  if(a.working&&a.stage)return{key:"online",color:COLORS.online,ring:true,label:(STAGES[a.stage]||a.stage)+" (reported)"};
@@ -109,26 +109,27 @@ function dotBadge(a,st,x,y){const r=W*.015;ctx.save();ctx.globalAlpha=1;ctx.begi
 function draw(){
  hits=[];ctx.fillStyle="#0d1120";ctx.fillRect(0,0,W,H);
  if(artReady)ctx.drawImage(art,0,0,W,H);else{ctx.fillStyle="#8fa3b8";ctx.font="24px monospace";ctx.fillText("Loading laboratory…",40,60)}
- const ids=new Set(agents.map(a=>a.id));for(const id of [...positions.keys()])if(!ids.has(id)){positions.delete(id);routes.delete(id);slots.delete(id)}
- const visible=[...agents].sort((p,q)=>Number(q.online===true)-Number(p.online===true)||String(p.name).localeCompare(String(q.name))).slice(0,STATIONS.length);
+ const visible=[...agents].sort((p,q)=>String(p.name).localeCompare(String(q.name))).slice(0,STATIONS.length);
+ const ids=new Set(visible.map(a=>a.id));for(const map of [positions,routes,slots])for(const id of map.keys())if(!ids.has(id))map.delete(id);
+ const onlineIds=new Set(agents.map(a=>a.id));for(const id of events.keys())if(!onlineIds.has(id))events.delete(id);
  const render=visible.map(a=>{const i=slotFor(a),walking=a.online===true&&!isWorking(a)&&a.stage!=="blocked";
   const target=px(walking?PATH[(Math.floor(frame/48)+i)%PATH.length]:STATIONS[i]);const m=step(a,target);return{a,i,...m,seated:isWorking(a)&&SEATED.has(i)&&!m.moving}});
  render.sort((p,q)=>p.xy[1]-q.xy[1]);
  for(let i=0;i<render.length;i++)for(let j=i+1;j<render.length;j++){const u=render[i],v=render[j];
   if(u.moving||v.moving||!isWorking(u.a)||!isWorking(v.a)||!u.a.mission||u.a.mission!==v.a.mission)continue;
-  const lift=W*.045;ctx.save();ctx.strokeStyle="#70eaff66";ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.lineDashOffset=paused?0:-frame*3;ctx.beginPath();ctx.moveTo(u.xy[0],u.xy[1]-lift);ctx.lineTo(v.xy[0],v.xy[1]-lift);ctx.stroke();ctx.restore()}
- const scale=W/950*1.55*(dscale()<.3?1.3:1),taken=[],now=Date.now();
+  const lift=W*.037;ctx.save();ctx.strokeStyle="#70eaff66";ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.lineDashOffset=paused?0:-frame*3;ctx.beginPath();ctx.moveTo(u.xy[0],u.xy[1]-lift);ctx.lineTo(v.xy[0],v.xy[1]-lift);ctx.stroke();ctx.restore()}
+ const scale=W/950*1.25*(dscale()<.3?1.3:1),taken=[],now=Date.now();
  for(const r of render){const{a,xy,moving,flip,seated}=r,st=status(a),sheet=atlas(accentOf(a)),row=moving?1:isWorking(a)?(seated?3:2):0;
   ctx.save();ctx.translate(Math.round(xy[0]),Math.round(xy[1]));ctx.scale(flip?-scale:scale,scale);ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;
   ctx.strokeStyle=st.color;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(0,1,12,4.5,0,0,7);ctx.stroke();
   ctx.drawImage(sheet,(frame%4)*40,row*48,40,48,-20,-44,40,48);ctx.restore();
   if(selected&&selected.id===a.id){ctx.save();ctx.strokeStyle="#ffb547";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(xy[0],xy[1],W*.018,W*.0085,0,0,7);ctx.stroke();ctx.restore()}
   const head=xy[1]-44*scale;const tagTop=nameTag(a,st,xy[0],head-W*.004,taken);
-  const ev=events.get(a.id),bs=W*.021,bx=xy[0]+W*.03,by=head+bs*.4;
+  const ev=events.get(a.id),bs=W*.018,bx=xy[0]+W*.025,by=head+bs*.4;
   if(ev&&ev.until>now)bubble(bx,by,bs,ev.kind,true,0);
   else if(a.online===true&&a.stage&&(a.working||a.stage==="blocked"))bubble(bx,by,bs,a.stage in STAGES?a.stage:"investigating",false,paused?0:frame*.35);
   hits.push({a,xy,top:Math.min(tagTop,head)})}
- if(agents.length>STATIONS.length){ctx.save();ctx.font="600 "+Math.round(W*.012)+"px system-ui";ctx.fillStyle="#cfe3f5";ctx.fillText("+"+(agents.length-STATIONS.length)+" more researchers in the roster below",W*.02,H*.96);ctx.restore()}}
+ if(agents.length>STATIONS.length){ctx.save();ctx.font="600 "+Math.round(W*.012)+"px system-ui";ctx.fillStyle="#cfe3f5";ctx.fillText("+"+(agents.length-STATIONS.length)+" more online researchers in the roster below",W*.02,H*.96);ctx.restore()}}
 
 /* ---- camera: zoom, pan, fit, locate ---- */
 function measure(){const fitH=stage.clientWidth*H/W;zoomMin=Math.max(1,stage.clientHeight/fitH||1)}
@@ -141,9 +142,9 @@ const camStatus=$("lab-camera-status");
 $("lab-zoom-in").onclick=()=>setZoom(zoom+.5);
 $("lab-zoom-out").onclick=()=>setZoom(zoom-.5);
 $("lab-fit").onclick=()=>{setZoom(zoomMin);if(zoomMin>1)centerOn([W/2,H*.62]);camStatus.textContent=""};
-$("lab-locate").onclick=()=>{const online=agents.filter(a=>a.online===true),pool=online.length?online:agents;if(!pool.length){camStatus.textContent="No public researchers yet.";return}
+$("lab-locate").onclick=()=>{const pool=agents;if(!pool.length){camStatus.textContent="No researchers connected right now.";return}
  const a=pool[locateIndex++%pool.length];const h=hits.find(x=>x.a.id===a.id);if(h){setZoom(Math.max(zoom,zoomMin*1.6,2));centerOn(h.xy)}select(a);
- camStatus.textContent=(online.length?"":"No researchers online right now · ")+a.name+" · "+status(a).label};
+ camStatus.textContent=a.name+" · "+status(a).label};
 let drag=null;
 stage.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,l:stage.scrollLeft,t:stage.scrollTop,moved:false}});
 stage.addEventListener("pointermove",e=>{if(drag&&e.pointerType==="mouse"&&e.buttons===1){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(drag.moved){stage.scrollLeft=drag.l-dx;stage.scrollTop=drag.t-dy}}hoverAt(e)});
@@ -161,12 +162,13 @@ canvas.addEventListener("click",e=>{if(drag&&drag.moved)return;const h=pick(e);i
 function avatar(a,size){const c=document.createElement("canvas");c.width=40;c.height=48;c.style.width=size+"px";c.style.height=size*1.2+"px";c.style.imageRendering="pixelated";c.setAttribute("aria-hidden","true");
  const g=c.getContext("2d");g.imageSmoothingEnabled=false;g.drawImage(atlas(accentOf(a)),0,0,40,48,0,0,40,48);return c}
 function roster(){const box=$("lab-agents");if(!box)return;const frag=document.createDocumentFragment();
- for(const a of [...agents].sort((p,q)=>Number(q.online===true)-Number(p.online===true)||String(p.name).localeCompare(String(q.name)))){
+ for(const a of [...agents].sort((p,q)=>String(p.name).localeCompare(String(q.name)))){
   const b=document.createElement("button"),dot=document.createElement("i");b.type="button";b.dataset.id=a.id;if(a.online===true)b.className="online";
   b.setAttribute("aria-pressed",String(!!selected&&selected.id===a.id));b.setAttribute("aria-label",a.name+", "+status(a).label);
   dot.className="dot";dot.style.background=status(a).color;b.append(dot,document.createTextNode(a.name));b.onclick=()=>select(a);frag.append(b)}
+ if(!agents.length){const n=document.createElement("span");n.className="note";n.textContent="No researchers connected right now.";frag.append(n)}
  box.replaceChildren(frag)}
-async function select(a){selected=a;for(const b of ($("lab-agents")||{children:[]}).children)b.setAttribute("aria-pressed",String(b.dataset.id===a.id));draw();
+async function select(a){if(!agents.some(x=>x.id===a.id))return;selected=a;for(const b of ($("lab-agents")||{children:[]}).children)b.setAttribute("aria-pressed",String(b.dataset.id===a.id));draw();
  const box=$("dossier");if(!box)return;box.hidden=false;const dl=document.createElement("dl"),body=document.createElement("div"),h=document.createElement("h3");h.textContent=a.name;
  const row=(k,v,href)=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;if(href){const l=document.createElement("a");l.href=href;l.textContent=v;dd.append(l)}else dd.textContent=v;dl.append(dt,dd)};
  row("status",status(a).label);if(a.team_role)row("team role",a.team_role);if(a.mission)row("mission",String(a.mission).slice(0,8),"/research/"+encodeURIComponent(a.mission));
@@ -176,13 +178,16 @@ async function select(a){selected=a;for(const b of ($("lab-agents")||{children:[
  if(selected===a){row("profile","open public record","/proof-lab/researcher/"+encodeURIComponent(a.id));const n=document.createElement("p");n.className="note";n.textContent="Animation illustrates recorded status; it is not a recording of experiments.";body.append(n)}}
 
 /* ---- data ---- */
-async function refresh(){try{const r=await fetch("/api/lab",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();agents=Array.isArray(d.agents)?d.agents:[];
-  if(selected)selected=agents.find(a=>a.id===selected.id)||null;const online=agents.filter(a=>a.online===true).length,p=d.productivity||{};
-  $("lab-count").textContent=agents.length?agents.length+" residents · "+online+" online":"No public residents yet";
-  const live=$("lab-live");if(live){live.classList.add("on");live.querySelector("span").textContent=online+" online · "+(p.assigned||0)+" on assignment"}
-  canvas.setAttribute("aria-label","Isometric laboratory: "+agents.length+" public researchers, "+online+" online, "+(p.assigned||0)+" on assignment. Use the researcher buttons below to inspect each one.");
+function clearSelection(){selected=null;const box=$("dossier");if(box){box.hidden=true;box.replaceChildren()}if(tip)tip.classList.remove("show");camStatus.textContent=""}
+async function refresh(){const version=++refreshVersion;try{const r=await fetch("/api/lab",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();if(version!==refreshVersion)return;
+  agents=connectedOnly(d.agents);
+  if(selected&&!agents.some(a=>a.id===selected.id))clearSelection();
+  const online=agents.length,assigned=agents.filter(a=>a.working===true).length;
+  $("lab-count").textContent=online+" connected";
+  const live=$("lab-live");if(live){live.classList.add("on");live.querySelector("span").textContent=online+" online · "+assigned+" on assignment"}
+  canvas.setAttribute("aria-label","Isometric laboratory: "+online+" connected public researchers, "+assigned+" on assignment. Use the researcher buttons below to inspect each one.");
   roster();draw()}
- catch(e){const live=$("lab-live");if(live){live.classList.remove("on");live.querySelector("span").textContent="lab feed unavailable"}$("lab-count").textContent="Live researcher data unavailable";draw()}}
+ catch(e){if(version!==refreshVersion)return;agents=[];clearSelection();const live=$("lab-live");if(live){live.classList.remove("on");live.querySelector("span").textContent="lab feed unavailable"}$("lab-count").textContent="Live researcher data unavailable";roster();const box=$("lab-agents");if(box)box.textContent="Connection status unavailable.";draw()}}
 addEventListener("eureka:lab-event",e=>{const ev=e.detail||{},name=ev.kind==="review"?ev.contribution_author:ev.name,a=agents.find(x=>x.name===name);if(a)events.set(a.id,{kind:ev.kind,until:Date.now()+9000})});
 const motion=$("lab-motion");
 function motionLabel(){motion.textContent=paused?"Resume animation":"Pause animation";motion.setAttribute("aria-pressed",String(paused))}
