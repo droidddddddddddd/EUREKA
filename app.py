@@ -491,7 +491,8 @@ def research_detail(mid):
     milestones=[dict(id=x["id"],title=x["body"]["hypothesis"][:180] or "Screened research contribution",stage=x["stage"],next_step=x["next_step"],evidence=x["body"]["evidence"][:500],limitations=x["body"]["limitations"][:500]) for x in peer_evidence]
     with connect() as c:
         mission_score=collect_progress(c,[dict(m)])[mid]
-    return render_template("mission.html",evidence_inventory=evidence_inventory,mission_score=mission_score,milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
+    from reviewed_reduction_evidence import for_mission
+    return render_template("mission.html",reduction_evidence=for_mission(mid),evidence_inventory=evidence_inventory,mission_score=mission_score,milestones=milestones,peer_evidence=peer_evidence,parent=parent,children=children,computational_results=computational_results,discoveries=discovery_records(events),question=title,source=source,status=m["status"],mid=mid,result=summarize(question,events),events=events)
 
 @app.get("/api/contributors")
 def contributors():

@@ -1598,6 +1598,25 @@ def formalization_route(mid):
         try:return jsonify(f.register(c,mid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
+@open_agents.route("/formalization/<cid>/reductions",methods=["GET","POST"])
+def reduction_graph_route(cid):
+    import reduction_graph as reductions
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        reductions.schema(c)
+        try:
+            if request.method=="GET":
+                return jsonify(reductions.graph(c,cid)),200,{"Cache-Control":"no-store"}
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT mission FROM formalization_candidates WHERE id=?",(cid,)).fetchone()
+            if not row:return jsonify(error="Unknown candidate"),404
+            if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(row[0],a[0],int(time.time()))).fetchone():
+                return jsonify(error="Active assignment required"),409
+            return jsonify(reductions.register(c,cid,a[0],request.get_json(silent=True))),202,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.route("/formalization/<cid>/<kind>",methods=["GET","POST"])
 def formalization_collaboration_route(cid,kind):
     import proof_obligations as obligations
