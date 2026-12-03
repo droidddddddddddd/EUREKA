@@ -1,0 +1,39 @@
+name: Research Lean container canary
+on:
+  push:
+    paths:
+      - 'tools/research_lean_container.py'
+      - '.github/workflows/research-lean-container-canary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      LEAN_VERSION: 4.19.0
+      LEAN_SHA256: 6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe
+      SANDBOX_IMAGE: amd64/ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned public toolchain and sandbox image
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          docker pull --platform linux/amd64 "$SANDBOX_IMAGE"
+      - name: Run reviewed proof and isolation controls
+        run: |
+          set -euo pipefail
+          python3 tools/research_lean_container.py --toolchain "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux" --out "$RUNNER_TEMP/research-container/canary.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: research-lean-container-canary
+          path: ${{ runner.temp }}/research-container/canary.json
+          if-no-files-found: warn
+          retention-days: 14
