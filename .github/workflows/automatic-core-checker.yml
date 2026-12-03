@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/automatic-core-checker.yml'
+      - 'tools/automatic_checker_client.py'
+      - 'automatic_ci_checker.py'
 permissions: {}
 concurrency:
   group: automatic-native-checker
