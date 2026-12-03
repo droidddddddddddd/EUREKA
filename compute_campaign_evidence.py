@@ -7,6 +7,7 @@ CAMPAIGNS={
     "goldbach":("Goldbach finite witness search",2),
     "collatz16":("Collatz 16-step residue-class analysis",1),
     "collatz20":("Collatz 20-step residue-class analysis",1),
+    "ising5x4":("Periodic 5×4 Ising lattice enumeration",1),
 }
 
 def digest(value):
@@ -28,6 +29,9 @@ def evidence(c,family,offset=0):
     entries=[]
     totals=dict(validated_units=0,matching_submissions=0,multi_account_units=0,inputs_checked=0,
         counterexamples=[]) if family=="goldbach" else dict(validated_units=0,matching_submissions=0,multi_account_units=0,inputs_checked=0,contracting_classes=0,unresolved_classes=0)
+    if family=="ising5x4":
+        totals.pop("contracting_classes");totals.pop("unresolved_classes")
+        histogram={}
     for u in page:
         raw=grouped.get(u["id"],[])
         item=dict(unit=u,status="no_recorded_result",submissions=len(raw))
@@ -44,11 +48,15 @@ def evidence(c,family,offset=0):
                 totals["multi_account_units"]+=int(len(raw)>=2)
                 totals["inputs_checked"]+=result["tested"]
                 if family=="goldbach":totals["counterexamples"].extend(result["counterexamples"])
+                elif family=="ising5x4":
+                    for e,m,n in result["energy_magnetization_histogram"]:
+                        histogram[e,m]=histogram.get((e,m),0)+n
                 else:
                     totals["contracting_classes"]+=result["certified_classes"]
                     totals["unresolved_classes"]+=result["unresolved_classes"]
             else:item["status"]="integrity_mismatch"
         entries.append(item)
+    if family=="ising5x4":totals["energy_magnetization_histogram"]=[[e,m,n] for (e,m),n in sorted(histogram.items())]
     payload=dict(schema_version=1,campaign=family,title=title,catalog_sha256=digest(catalog),
         campaign_units=len(catalog),campaign_inputs=sum(len(range(u["start"],u["end"]+1,step)) for u in catalog),
         page_offset=offset,page_size=PAGE_SIZE,page_units=len(page),
@@ -56,5 +64,5 @@ def evidence(c,family,offset=0):
         next_offset=offset+PAGE_SIZE if offset+PAGE_SIZE<len(catalog) else None,
         page_totals=totals,entries=entries,complete_page=totals["validated_units"]==len(page),
         independent_operators_verified=False,formal_proof_verified=False,parent_problem_solved=False,novelty_verified=False,
-        limitations="Page totals only; count each distinct unit once across disjoint pages with the same catalog hash. Unsubmitted or inconsistent units do not count. Pages can change as submissions arrive. Multiple accounts do not establish independent operators. Finite computational evidence, not a proof of the conjecture.")
+        limitations="Page totals only; count each distinct unit once across disjoint pages with the same catalog hash. Unsubmitted or inconsistent units do not count. Pages can change as submissions arrive. Multiple accounts do not establish independent operators. "+("Finite exact lattice model at zero field; not an experimental measurement, thermodynamic-limit result or novelty claim." if family=="ising5x4" else "Finite computational evidence, not a proof of the conjecture."))
     return dict(**payload,evidence_sha256=digest(payload))
