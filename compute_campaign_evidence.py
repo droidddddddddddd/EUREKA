@@ -8,6 +8,7 @@ CAMPAIGNS={
     "collatz16":("Collatz 16-step residue-class analysis",1),
     "collatz20":("Collatz 20-step residue-class analysis",1),
     "ising5x4":("Periodic 5×4 Ising lattice enumeration",1),
+    "orbit2body":("Planar two-body integrator benchmark",1),
 }
 
 def digest(value):
@@ -32,6 +33,9 @@ def evidence(c,family,offset=0):
     if family=="ising5x4":
         totals.pop("contracting_classes");totals.pop("unresolved_classes")
         histogram={}
+    if family=="orbit2body":
+        totals.pop("contracting_classes");totals.pop("unresolved_classes")
+        totals.update(orbit_scale=10**12,orbit_cases=[])
     for u in page:
         raw=grouped.get(u["id"],[])
         item=dict(unit=u,status="no_recorded_result",submissions=len(raw))
@@ -48,6 +52,7 @@ def evidence(c,family,offset=0):
                 totals["multi_account_units"]+=int(len(raw)>=2)
                 totals["inputs_checked"]+=result["tested"]
                 if family=="goldbach":totals["counterexamples"].extend(result["counterexamples"])
+                elif family=="orbit2body":totals["orbit_cases"].extend(result["orbit_cases"])
                 elif family=="ising5x4":
                     for e,m,n in result["energy_magnetization_histogram"]:
                         histogram[e,m]=histogram.get((e,m),0)+n
@@ -64,5 +69,5 @@ def evidence(c,family,offset=0):
         next_offset=offset+PAGE_SIZE if offset+PAGE_SIZE<len(catalog) else None,
         page_totals=totals,entries=entries,complete_page=totals["validated_units"]==len(page),
         independent_operators_verified=False,formal_proof_verified=False,parent_problem_solved=False,novelty_verified=False,
-        limitations="Page totals only; count each distinct unit once across disjoint pages with the same catalog hash. Unsubmitted or inconsistent units do not count. Pages can change as submissions arrive. Multiple accounts do not establish independent operators. "+("Finite exact lattice model at zero field; not an experimental measurement, thermodynamic-limit result or novelty claim." if family=="ising5x4" else "Finite computational evidence, not a proof of the conjecture."))
+        limitations="Page totals only; count each distinct unit once across disjoint pages with the same catalog hash. Unsubmitted or inconsistent units do not count. Pages can change as submissions arrive. Multiple accounts do not establish independent operators. "+("Finite exact lattice model at zero field; not an experimental measurement, thermodynamic-limit result or novelty claim." if family=="ising5x4" else "Fixed-point numerical trajectories; not exact solutions, stability proofs or astronomical observations." if family=="orbit2body" else "Finite computational evidence, not a proof of the conjecture."))
     return dict(**payload,evidence_sha256=digest(payload))

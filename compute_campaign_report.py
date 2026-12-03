@@ -13,12 +13,16 @@ def report(data):
     inconsistent=sum(e["status"]=="integrity_mismatch" for e in entries)
     gold=d["campaign"]=="goldbach"
     ising=d["campaign"]=="ising5x4"
+    orbit=d["campaign"]=="orbit2body"
     method=("Construct a prime sieve, find the least prime witness for each even input, and hash the ordered witness rows."
             if gold else "Evaluate the accelerated Collatz map (n/2 for even n, (3n+1)/2 for odd n). After a fixed number of steps d, the trajectory on each residue class has affine form (a n + b)/2^d. Record classes with a < 2^d and the threshold above which the final value is below n.")
     if ising:method="Enumerate 20-spin bitstrings on a 5×4 periodic rectangular lattice. Each of 40 nearest-neighbor bonds is counted once; E=-sum(s_i s_j), M=sum(s_i), J=1 and external field=0. Accumulate the exact joint density of states in (E,M) bins."
+    if orbit:method="Dimensionless planar Kepler problem, GM=1, initial position (1,0), eight initial tangential speeds from 0.70 to 1.05, time steps 1/32 to 1/256, duration 4. Compare kick-drift Euler (method 0) and kick-drift-kick leapfrog (method 1). Fixed-point scale 10^12; integer square root and truncation toward zero. Record maximum energy and angular momentum drift, radius range and final state."
     summary=f'{t["validated_units"]} of {d["page_units"]} work units on this evidence page have matching stored results. {t["inputs_checked"]:,} of {d["page_inputs"]:,} page inputs were checked; {missing} units have no recorded result and {inconsistent} have inconsistent records.'
     if not matched:
         findings="No matching computational results are available on this page. No mathematical conclusion is reported."
+    elif orbit:
+        findings=f'{t["inputs_checked"]} numerical cases recorded. Compare matched initial speeds and step sizes using the maximum energy and angular momentum drift. This is a numerical benchmark, not an exact orbit solution.'
     elif ising:
         findings=f'{t["inputs_checked"]:,} spin configurations contribute to {len(t["energy_magnetization_histogram"])} occupied energy/magnetization bins on this page. This is a partial finite-lattice density of states, not a measured physical system.'
     elif gold:
@@ -42,6 +46,9 @@ def markdown(r):
         "", "## Evidence inventory","| Work unit | State | Submissions | Result SHA-256 |","| --- | --- | ---: | --- |"]
     for e in d["entries"]:
         lines.append(f'| {e["unit"]["id"]} | {e["status"]} | {e["submissions"]} | {e.get("result",{}).get("sha256","—")} |')
+    if d["campaign"]=="orbit2body":
+        lines += ["","## Numerical cases (fixed-point scale 10^12)","| Case | Method | Step denominator | Speed × 100 | Max energy drift | Max angular momentum drift |","| ---: | ---: | ---: | ---: | ---: | ---: |"]
+        lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[5]} | {r[6]} |" for r in t["orbit_cases"]]
     if d["campaign"]=="ising5x4":
         lines += ["","## Joint histogram","| Energy | Magnetization | Count |","| ---: | ---: | ---: |"]
         lines += [f"| {e} | {m} | {n} |" for e,m,n in t["energy_magnetization_histogram"]]
