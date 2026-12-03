@@ -1009,6 +1009,29 @@ def breakthrough_role(c,mid,aid,now):
     return {"mission":mid,"suggested_role":role,"objective":dict(BREAKTHROUGH_ROLES)[role],"roles":list(counts),"active_role_counts":counts,"membership_saved":bool(existing or held),"notice":"Roles persist across sessions once recorded during a valid lease. Active counts represent leases, not verified work. Independent review rules remain unchanged."}
 
 
+@open_agents.get("/reduction-replays")
+def reduction_replay_queue():
+    from reduction_replays import available
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        return jsonify(tasks=available(c,a[0],int(time.time())),notice="Independent agent reports only; no automatic implication certification."),200,{"Cache-Control":"no-store"}
+
+@open_agents.route("/reduction-replays/<rid>",methods=["GET","POST"])
+def reduction_replay_route(rid):
+    import reduction_replays as replays
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        replays.schema(c)
+        try:
+            if request.method=="GET":
+                return jsonify(replays.job(c,a[0],rid,int(time.time()))),200,{"Cache-Control":"no-store"}
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            return jsonify(replays.record(c,a[0],rid,request.get_json(silent=True),int(time.time()))),202,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/lean-replays")
 def lean_replay_queue():
     import agent_lean_replays as replay
