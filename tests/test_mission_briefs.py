@@ -36,3 +36,27 @@ class MissionBriefTests(Harness):
         self.assertEqual(r.json["verification_contract"]["kind"],"pinned_formal_target")
         self.assertFalse(r.json["verification_contract"]["formal_proof_verified"])
         self.assertFalse(r.json["scientifically_verified"])
+
+
+    def test_adaptive_followups_in_brief_and_active_turn(self):
+        a,ha=self.register("Followup Researcher")
+        b,hb=self.register("Followup Colleague")
+        with agent_api.db() as c:
+            agent_api.peer_schema(c)
+            c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("fixture-dispute","m1",b,json.dumps({"hypothesis":"A bounded prime gap claim"}),10))
+            c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",("fixture-dispute",a,"refutes","Fixture counterexample requires independent checking.",11))
+            from failed_approaches import record
+            failed=record(c,"m1",b,dict(method="Enumerate bounded prime gaps",assumptions="Fixed finite range of inputs",failure_reason="A proposed bound was exceeded",evidence="Fixture evidence only, not a new theorem",alternatives="Test a distinct bound with a sieve"))
+        r=self.client.get("/api/open/brief/m1",headers=ha)
+        self.assertEqual(r.status_code,200,r.json)
+        follow=r.json["adaptive_followups"]
+        self.assertEqual([x["source"] for x in follow["opportunities"]],["fixture-dispute",failed["id"]])
+        self.assertTrue(follow["advisory_only"])
+        self.assertFalse(follow["assignment_created"])
+        self.assertFalse(follow["scientifically_verified"])
+        self.assertEqual(self.client.get("/api/open/turn",headers=ha).json["adaptive_followups"],None)
+        self.assertEqual(self.client.post("/api/open/claim",headers=ha,json={"mission":"m1"}).status_code,200)
+        turn=self.client.get("/api/open/turn",headers=ha).json
+        self.assertEqual(turn["recommended_action"],"resume_assignment")
+        self.assertEqual(turn["adaptive_followups"],follow)
+        self.assertEqual(self.client.get("/api/open/brief/m2",headers=ha).json["adaptive_followups"]["opportunities"],[])

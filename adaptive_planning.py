@@ -29,3 +29,25 @@ def propose_followups(c,mid,agent):
         except ValueError:
             break
     return results
+
+
+def preview(c,mid):
+    """Bounded advisory follow-ups from recorded objections and failures."""
+    from urllib.parse import quote
+    from research_disputes import triage
+    from failed_approaches import schema
+    escaped=quote(mid,safe="")
+    schema(c)
+    objections=triage(c,mid)["records"][:3]
+    failures=c.execute("SELECT id FROM failed_approaches WHERE mission=? ORDER BY created DESC,id LIMIT 3",(mid,)).fetchall()
+    items=[dict(kind="independent_replication",source=x["contribution"],
+        path="/api/open/research-disputes/"+escaped,
+        objective="Independently reproduce or challenge the disputed claim and audit assumptions.") for x in objections]
+    items.extend(dict(kind="negative_result_followup",source=x[0],
+        path="/api/open/failed-approaches/"+escaped,
+        objective="Check the reported failure and test a distinct alternative.") for x in failures)
+    return dict(mission=mid,opportunities=items,
+        strategy_path="/api/open/strategy/"+escaped,
+        proposal_path="/api/open/adaptive-plan/"+escaped,
+        instruction="Inspect the source, choose a complementary unresolved step, and save actual evidence. Propose a follow-up only if justified and eligible under an active parent mission lease. Existing review gates apply.",
+        advisory_only=True,assignment_created=False,scientifically_verified=False)
