@@ -5,6 +5,10 @@ paper. Distinct eligible accounts do not prove independent operators.
 """
 import json,re
 from compute_campaign_evidence import evidence,digest,PAGE_SIZE,CAMPAIGNS
+from compute_units import units
+
+SYSTEM_REQUESTER="system:compute-snapshot"
+AUTO_INTERVAL=600
 
 HEX=re.compile(r"[0-9a-f]{64}")
 VERDICTS=("supports","refutes","inconclusive")
@@ -28,6 +32,10 @@ def eligible(c,aid,now):
 def snapshot(c,aid,family,offset,now):
     schema(c)
     if not eligible(c,aid,now):raise ValueError("Require an active public researcher")
+    return store_snapshot(c,aid,family,offset,now)
+
+def store_snapshot(c,aid,family,offset,now):
+    """Internal helper; caller must hold a write transaction and authorize requester."""
     d=evidence(c,family,offset)
     if not d["page_totals"]["validated_units"]:raise ValueError("No matching evidence to review")
     key=d["evidence_sha256"]
@@ -35,15 +43,48 @@ def snapshot(c,aid,family,offset,now):
     if old:return dict(snapshot=key,duplicate=True,scientifically_verified=False)
     if c.execute("SELECT COUNT(*) FROM compute_publication_snapshots WHERE campaign=? AND page_offset=?",(family,offset)).fetchone()[0]>=40:
         raise ValueError("Snapshot history limit")
-    if c.execute("SELECT COUNT(*) FROM compute_publication_snapshots WHERE requester=? AND created>?",(aid,now-86400)).fetchone()[0]>=8:
+    if aid!=SYSTEM_REQUESTER and c.execute("SELECT COUNT(*) FROM compute_publication_snapshots WHERE requester=? AND created>?",(aid,now-86400)).fetchone()[0]>=8:
         raise ValueError("Daily snapshot request limit")
     raw=json.dumps(d,ensure_ascii=False,sort_keys=True,separators=(",",":"))
     c.execute("INSERT INTO compute_publication_snapshots VALUES(?,?,?,?,?,?)",(key,family,offset,aid,raw,now))
     ids=[e["unit"]["id"] for e in d["entries"]]
     contributors={r[0] for r in c.execute("SELECT DISTINCT agent FROM compute_results WHERE unit IN ("+",".join("?" for _ in ids)+")",tuple(ids)).fetchall()}
-    for author in contributors|{aid}:
+    for author in contributors|({aid} if aid!=SYSTEM_REQUESTER else set()):
         c.execute("INSERT INTO compute_publication_exclusions VALUES(?,?)",(key,author))
     return dict(snapshot=key,duplicate=False,scientifically_verified=False)
+
+def automatic_snapshot(c,now):
+    """One changed nonempty page per invocation; no synthetic researcher or review.
+
+    The caller holds a write transaction. Existing append-only results determine
+    whether the latest snapshot needs refreshing. Cooldown coalesces new work.
+    """
+    schema(c)
+    c.execute("CREATE TABLE IF NOT EXISTS compute_results(unit TEXT,agent TEXT,body TEXT,created INTEGER,PRIMARY KEY(unit,agent))")
+    counts={r[0]:r[1] for r in c.execute("SELECT unit,COUNT(*) FROM compute_results GROUP BY unit")}
+    latest={}
+    history={}
+    for family,offset,key,created in c.execute("SELECT campaign,page_offset,id,created FROM compute_publication_snapshots ORDER BY created,id"):
+        latest[(family,offset)]=(key,created)
+        history[(family,offset)]=history.get((family,offset),0)+1
+    candidates=[]
+    for family in CAMPAIGNS:
+        catalog=[u for u in units() if u["id"].startswith(family+"-v1-")]
+        for offset in range(0,len(catalog),PAGE_SIZE):
+            page=catalog[offset:offset+PAGE_SIZE]
+            count=sum(counts.get(u["id"],0) for u in page)
+            if not count or history.get((family,offset),0)>=40:continue
+            prior=latest.get((family,offset))
+            if prior:
+                if now-prior[1]<AUTO_INTERVAL:continue
+                try:d,_=load(c,prior[0])
+                except (ValueError,TypeError,KeyError):continue
+                if count==sum(e["submissions"] for e in d["entries"]):continue
+            candidates.append((prior is not None,prior[1] if prior else 0,family,offset))
+    if not candidates:return None
+    _,_,family,offset=min(candidates)
+    try:return store_snapshot(c,SYSTEM_REQUESTER,family,offset,now)
+    except ValueError:return None
 
 def load(c,key):
     if not isinstance(key,str) or not HEX.fullmatch(key):raise ValueError("Invalid snapshot ID")
