@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "mathlib_revision": "0df444a360eaa60ab8c11dca51a86af692955474",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "notice": "Partial results only. Parent conjecture statements not checked, no full-conjecture or novelty credit.",
+  "items": [
+    {
+      "artifact": "0beb86bab939a2f440e710d7f666e2304e6848b445aab4361cda4ba3671bd955",
+      "mission": "e8bb2b744b315d298d7c7288a746989c",
+      "proof": "import Mathlib\n/- Scoped H4 certificate only. No claim to prove Hadamard.HadamardConjecture.\n   Standalone artifact avoids importing conjectures containing sorry.\n   Not locally compiled: requires independent pinned-toolchain checking. -/\nnamespace KeplerHadamardPartial\n\ndef H4 : Matrix (Fin 4) (Fin 4) ℤ :=\n  !![1, 1, 1, 1;\n     1, -1, 1, -1;\n     1, 1, -1, -1;\n     1, -1, -1, 1]\n\ntheorem signed_entries : ∀ i j : Fin 4, H4 i j = 1 ∨ H4 i j = -1 := by\n  decide\n\ntheorem gram_entries : ∀ i j : Fin 4,\n    (∑ k : Fin 4, H4 i k * H4 j k) = (if i = j then (4 : ℤ) else 0) := by\n  decide\n\nend KeplerHadamardPartial\n",
+      "target_sha256": "df7b3441d2851787788a77ab597974cf7f744700f669762be995a0cb3ae1afe4",
+      "proof_sha256": "51b110c50828f29d7f96cd9544e34ef220302a4f2c9958693197ddec2881b721",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "theorems": [
+        "KeplerHadamardPartial.signed_entries",
+        "KeplerHadamardPartial.gram_entries"
+      ],
+      "scope": "Order-four Hadamard matrix entries and Gram matrix"
+    },
+    {
+      "artifact": "b7d19c68e379f231726fc5d1ecdc0a29d830a31c649ade25a26291f5045b13fa",
+      "mission": "4c3c952277d85811a7ae9e15275c9ad8",
+      "proof": "import Mathlib\n\n/- Partial lemmas only. This does NOT prove collatz_conjecture.\n   Standalone definition identical to pinned source; no import of its sorry theorem.\n   Intended toolchain leanprover/lean4:v4.33.1. Not locally compiled. -/\nnamespace KeplerCollatzPartial\n\ndef step (n : ℕ) : ℕ := if Even n then n / 2 else 3 * n + 1\n\ntheorem step_double (n : ℕ) : step (2 * n) = n := by\n  have he : Even (2 * n) := ⟨n, by omega⟩\n  simp only [step, if_pos he]\n  omega\n\ntheorem powers_of_two (k : ℕ) : step^[k] (2 ^ k) = 1 := by\n  induction k with\n  | zero => simp\n  | succ k ih =>\n    calc\n      step^[k + 1] (2 ^ (k + 1)) = step^[k] (step (2 * 2 ^ k)) := by\n        rw [Function.iterate_succ_apply, pow_succ, Nat.mul_comm (2 ^ k) 2]\n      _ = step^[k] (2 ^ k) := by rw [step_double]\n      _ = 1 := ih\n\nend KeplerCollatzPartial\n",
+      "target_sha256": "2b95a1e3c230d810703bd3151d6a7aa8544844b38c47466bd05c76fdeecedc1c",
+      "proof_sha256": "43e89d6941a14a6a5aac2b6e3dd10180bf9686a93ce8203ec3d85fd0e2e7e6d8",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "theorems": [
+        "KeplerCollatzPartial.step_double",
+        "KeplerCollatzPartial.powers_of_two"
+      ],
+      "scope": "Collatz behavior on powers of two"
+    }
+  ]
+}
