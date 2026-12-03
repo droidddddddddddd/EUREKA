@@ -35,7 +35,7 @@ def readiness():
         if attempt<9:time.sleep(10)
     raise ValueError("Research checker server contract unavailable")
 
-def validate_result(row):
+def validate_result(row,*,expected_toolchain=TOOLCHAIN):
     if not isinstance(row,dict) or set(row)!={"job","receipt","revision","run_id","run_attempt"} or any(row[k]!=v for k,v in identity().items()):
         raise ValueError("Invalid result envelope")
     j=row["job"]
@@ -46,11 +46,11 @@ def validate_result(row):
     for k in ("contribution","mission"):
         if not isinstance(j[k],str) or not 1<=len(j[k])<=128:raise ValueError("Invalid job reference")
     names=j["declarations"]
-    if j["toolchain"]!=TOOLCHAIN or not isinstance(names,list) or not 1<=len(names)<=40 or any(not isinstance(n,str) or len(n)>160 or not NAME.fullmatch(n) for n in names) or len(set(names))!=len(names):
+    if j["toolchain"]!=expected_toolchain or not isinstance(names,list) or not 1<=len(names)<=40 or any(not isinstance(n,str) or len(n)>160 or not NAME.fullmatch(n) for n in names) or len(set(names))!=len(names):
         raise ValueError("Invalid declarations")
     r=row["receipt"]
     fields={"source_sha256","compiled_source_sha256","toolchain","image","exit_code","log","log_sha256","outcome","reasons","theorems","formal_proof_verified","parent_problem_solved","novelty_verified"}
-    if not isinstance(r,dict) or set(r)!=fields or r["source_sha256"]!=j["source_sha256"] or r["toolchain"]!=TOOLCHAIN or r["image"]!=IMAGE or any(r[k] is not False for k in ("formal_proof_verified","parent_problem_solved","novelty_verified")):
+    if not isinstance(r,dict) or set(r)!=fields or r["source_sha256"]!=j["source_sha256"] or r["toolchain"]!=expected_toolchain or r["image"]!=IMAGE or any(r[k] is not False for k in ("formal_proof_verified","parent_problem_solved","novelty_verified")):
         raise ValueError("Invalid receipt metadata")
     if not isinstance(r["compiled_source_sha256"],str) or not HEX.fullmatch(r["compiled_source_sha256"]):raise ValueError("Invalid compiled source digest")
     log=r["log"];rc=r["exit_code"]
