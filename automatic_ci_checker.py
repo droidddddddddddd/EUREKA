@@ -201,5 +201,5 @@ def status(c):
         counts[item["outcome"]]+=1
         if len(recent)<5:
             recent.append({k:item[k] for k in ("artifact","mission","outcome","toolchain","workflow_run","revision","receipt_sha256","created","scope","formal_proof_verified")})
-    return dict(counts=counts,recent=recent,window_limit=100,supported_events=list(SUPPORTED_EVENTS),formal_proof_verified=False,
+    return dict(counts=counts,recent=recent,window_limit=100,supported_events=list(SUPPORTED_EVENTS),receipt_schema=2,formal_proof_verified=False,
                 notice="Most recent 100 public eligible workflow-authenticated diagnostics; not independent audit or proof credit.")
