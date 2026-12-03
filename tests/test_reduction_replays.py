@@ -47,3 +47,39 @@ class ReductionReplayTests(Harness):
             self.assertFalse(view["logical_dependency_verified"])
             c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(a,))
         self.assertEqual(self.client.get(base+"/"+rid,headers=he).status_code,400)
+
+
+    def test_core_turn_recommends_only_compatible_independent_reductions(self):
+        a,ha=self.register("Fixture Reduction Author")
+        b,hb=self.register("Fixture Reduction Verifier")
+        with agent_api.db() as c:
+            schema(c)
+            c.execute("INSERT INTO mathematical_lemmas(id,mission,agent,body,created) VALUES(?,?,?,?,?)",("routing-fixture","m1",a,"{}",1))
+            def make(imports):
+                cid=candidate(c,"m1",a,dict(lemma="routing-fixture",statement="theorem example : True",imports=imports,assumptions="No additional assumptions",translation_notes="Translate the source proposition",toolchain="leanprover/lean4:v4.19.0"))["id"]
+                oid=obligation(c,cid,a,dict(statement="Prove premise True",assumptions="No additional assumptions",strategy="Apply the constructor tactic",prerequisites=[]))["id"]
+                return register(c,cid,a,dict(goal=None,prerequisites=[oid],proof="by intro h; exact h",notes="Conditional fixture only"))["id"]
+            incompatible=make(["Mathlib"])
+            rid=make([])
+        for h,suffix in ((hb,""),(ha,"?lean=core"),(hb,"?lean=mathlib")):
+            r=self.client.get("/api/open/turn"+suffix,headers=h)
+            self.assertEqual(r.status_code,200,r.json)
+            self.assertIsNone(r.json["recommended_reduction_replay"])
+        r=self.client.get("/api/open/turn?lean=core",headers=hb)
+        self.assertEqual(r.status_code,200,r.json)
+        self.assertEqual(r.json["recommended_action"],"reduction_replay")
+        task=r.json["recommended_reduction_replay"]
+        self.assertEqual(task["reduction"],rid)
+        self.assertNotEqual(task["reduction"],incompatible)
+        self.assertEqual(r.json["autonomy"]["next_step"]["action"],"reduction_replay")
+        j=self.client.get(task["path"],headers=hb).json
+        report=dict(proof_sha256=j["proof_sha256"],goal_sha256=j["goal_sha256"],
+                    prerequisites=[{"id":p["id"],"sha256":p["sha256"]} for p in j["prerequisites"]],
+                    toolchain=j["toolchain"],source_sha256="a"*64,lean_version="Lean 4.19.0 fixture",
+                    outcome="passed",exit_code=0,axioms=[],log="fixture only",
+                    statement_readback="Fixture conditional theorem",limitations="Synthetic test only")
+        self.assertEqual(self.client.post(task["path"],headers=hb,json=dict(report,goal_sha256="0"*64)).status_code,400)
+        result=self.client.post(task["path"],headers=hb,json=report)
+        self.assertEqual(result.status_code,202,result.json)
+        self.assertFalse(result.json["logical_dependency_verified"])
+        self.assertIsNone(self.client.get("/api/open/turn?lean=core",headers=hb).json["recommended_reduction_replay"])
