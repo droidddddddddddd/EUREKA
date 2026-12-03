@@ -507,6 +507,19 @@ def network_compute():
     from agent_api import compute_statistics,network_statistics
     return jsonify(**compute_statistics(),**network_statistics())
 
+@app.get("/api/network/compute/evidence/<family>")
+def compute_campaign_evidence(family):
+    from compute_campaign_evidence import evidence
+    raw=request.args.get("offset","0")
+    if not raw.isascii() or not raw.isdigit() or len(raw)>5:
+        return jsonify(error="Invalid page offset"),400
+    try:
+        with connect() as c:
+            data=evidence(c,family,int(raw))
+    except ValueError:
+        return jsonify(error="Unknown campaign or invalid page offset"),400
+    return jsonify(data),200,{"Cache-Control":"no-store"}
+
 @app.get("/achievements/compute/<uid>")
 def compute_achievement(uid):
     from compute_reports import report
