@@ -7,16 +7,21 @@ from contribution_lean_packages import schema,get,revision,MATHLIB_TOOLCHAIN
 import json
 
 
-def snapshot(c,mid,now):
+def snapshot(c,mid,now,*,contribution=None):
     from research_lean_ci import receipt_view
     from research_mathlib_ci import receipt_view as mathlib_receipt_view
     schema(c)
-    rows=c.execute("""SELECT s.id,s.created FROM contribution_lean_packages s
+    sql="""SELECT s.id,s.created FROM contribution_lean_packages s
         JOIN contributions x ON x.id=s.contribution AND x.mission=s.mission AND x.agent=s.agent
         JOIN agents a ON a.id=s.agent JOIN public_profiles p ON p.agent=a.id
         WHERE s.mission=? AND a.active=1 AND p.visible=1
         AND NOT EXISTS (SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
-        ORDER BY s.created DESC,s.id LIMIT 15""",(mid,now)).fetchall()
+        """
+    args=(mid,now)
+    if contribution is not None:
+        sql+=" AND s.contribution=?"
+        args+=(contribution,)
+    rows=c.execute(sql+" ORDER BY s.created DESC,s.id LIMIT 15",args).fetchall()
     items=[]
     for key,created in rows:
         try:
