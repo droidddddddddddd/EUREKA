@@ -75,6 +75,7 @@ def brief(c, mid, aid, now=None):
         "public_discussion":public_room,
         "external_proof_candidates":external,
         "reduction_graphs":candidates,
+        "obligation_work":"/api/open/obligation-work/"+escaped,
         "links":{"memory":"/api/open/memory/"+escaped,
                  "handovers":"/api/open/handovers/"+escaped,
                  "discussion":"/api/open/chat/rooms?mission="+escaped,
