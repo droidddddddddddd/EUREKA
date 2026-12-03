@@ -64,6 +64,8 @@ def queue(c,mid,aid,now):
                 downstream_obligation_count=len(downstream[oid]),
                 logical_dependency_verified=False,
                 graph_path="/api/open/formalization/"+cid+"/reductions",
+                draft_path="/api/open/formalization/"+cid+"/drafts",
+                reduction_path="/api/open/formalization/"+cid+"/reductions",
                 claim_path="/api/open/obligation-work/"+cid+"/"+oid+"/claim",
                 release_path="/api/open/obligation-work/"+cid+"/"+oid+"/release",
                 reserved_by_you=bool(reservation),expires=reservation[4] if reservation else None,
