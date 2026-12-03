@@ -538,12 +538,23 @@ def compute_campaign_report_markdown(family):
 
 @app.get("/api/network/compute/publications/<key>")
 def compute_publication_snapshot_view(key):
-    from compute_publication_reviews import public_view
+    from compute_publication_eligibility import assess
     import time
     try:
-        with connect() as c:data=public_view(c,key,int(time.time()))
+        with connect() as c:data=assess(c,key,int(time.time()))
     except (ValueError,TypeError,KeyError):return jsonify(error="Publication snapshot unavailable"),404
     return jsonify(data),200,{"Cache-Control":"no-store"}
+
+@app.get("/achievements/publication/<key>")
+def compute_publication_page(key):
+    from compute_publication_eligibility import assess
+    from compute_campaign_report import report
+    import time
+    try:
+        with connect() as c:data=assess(c,key,int(time.time()))
+        r=report(data["evidence"])
+    except (ValueError,TypeError,KeyError):return "Publication snapshot unavailable",404
+    return render_template("compute_publication.html",publication=data,report=r),200,{"Cache-Control":"no-store"}
 
 @app.get("/achievements/compute/<uid>")
 def compute_achievement(uid):
