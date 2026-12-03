@@ -30,6 +30,9 @@ class AutomaticCheckerTests(unittest.TestCase):
 
     def test_claim_binding(self):
         ci.check_claims(self.claims,self.payload,self.now)
+        ci.check_claims(dict(self.claims,event_name="push"),self.payload,self.now)
+        with self.assertRaises(ValueError):
+            ci.check_claims(dict(self.claims,event_name="push",ref="refs/heads/untrusted"),self.payload,self.now)
         for key,value in (("repository_id","123"),("ref","refs/heads/fork"),("event_name","pull_request"),
                           ("workflow_ref","another"),("aud","wrong"),("sha","c"*40),("run_attempt","2"),
                           ("exp",self.now-1000)):
