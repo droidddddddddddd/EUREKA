@@ -105,19 +105,19 @@ def github_keys(bucket):
     if not isinstance(keys,dict) or not isinstance(keys.get("keys"),list):raise ValueError("Invalid keyset")
     return keys
 
-def claims_for(token,payload,now):
+def claims_for(token,payload,now,*,workflow=WORKFLOW,audience=AUDIENCE):
     from authlib.jose import JsonWebToken
     if not isinstance(token,str) or not 100<=len(token)<=16000:raise ValueError("Invalid OIDC token")
     options={k:{"essential":True} for k in ("iss","aud","exp","iat","nbf","sub")}
     claims=JsonWebToken(["RS256"]).decode(token,github_keys(now//300),claims_options=options)
     claims.validate(now=now,leeway=30)
-    check_claims(claims,payload,now)
+    check_claims(claims,payload,now,workflow=workflow,audience=audience)
     return claims
 
-def check_claims(claims,payload,now):
-    exact={"iss":ISSUER,"aud":AUDIENCE+sha(canonical(payload)),"repository":REPO,
+def check_claims(claims,payload,now,*,workflow=WORKFLOW,audience=AUDIENCE):
+    exact={"iss":ISSUER,"aud":audience+sha(canonical(payload)),"repository":REPO,
            "repository_id":"1473701163","repository_owner_id":"198039763",
-           "ref":"refs/heads/main","workflow_ref":WORKFLOW,
+           "ref":"refs/heads/main","workflow_ref":workflow,
            "sha":payload["revision"],"workflow_sha":payload["revision"],
            "run_id":payload["run_id"],"run_attempt":payload["run_attempt"]}
     if any(claims.get(k)!=v for k,v in exact.items()) or claims.get("event_name") not in SUPPORTED_EVENTS:
