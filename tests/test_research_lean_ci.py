@@ -27,19 +27,32 @@ class ResearchLeanIntakeTests(unittest.TestCase):
         self.payload=dict(job=self.j,receipt=receipt,revision="b"*40,run_id="100",run_attempt="1")
     def tearDown(self):self.c.close()
 
+    def calibrated(self):
+        return patch("research_lean_calibration.status",return_value={"status":"calibration_authenticated","outcome":"passed"})
+
     def test_gate_and_public_eligibility(self):
         with patch.object(ci,"enabled",return_value=False):
             self.assertEqual(ci.queue(self.c,self.now),[])
             with self.assertRaises(ValueError):ci.record(self.c,self.payload,self.now)
-        with patch.object(ci,"enabled",return_value=True):
+        with patch.object(ci,"enabled",return_value=True),self.calibrated():
             self.assertEqual(ci.queue(self.c,self.now),[dict(job=self.j,source=self.source)])
             with self.assertRaises(ValueError):packages.get(self.c,"author",self.key,self.now)
             self.c.execute("UPDATE public_profiles SET visible=0")
             self.assertEqual(ci.queue(self.c,self.now),[])
             with self.assertRaises(ValueError):ci.record(self.c,self.payload,self.now)
 
-    def test_exact_diagnostic_and_author_feedback(self):
+    def test_activation_requires_calibration_and_opt_in(self):
         with patch.object(ci,"enabled",return_value=True):
+            self.assertFalse(ci.activation(self.c)["enabled"])
+            self.assertEqual(ci.queue(self.c,self.now),[])
+            with self.assertRaises(ValueError):ci.record(self.c,self.payload,self.now)
+        with patch.object(ci,"enabled",return_value=False),self.calibrated():
+            self.assertFalse(ci.activation(self.c)["enabled"])
+        with patch.object(ci,"enabled",return_value=True),self.calibrated():
+            self.assertTrue(ci.activation(self.c)["enabled"])
+
+    def test_exact_diagnostic_and_author_feedback(self):
+        with patch.object(ci,"enabled",return_value=True),self.calibrated():
             r=ci.record(self.c,self.payload,self.now)
             self.assertFalse(r["formal_proof_verified"])
             self.assertFalse(r["parent_problem_solved"])
