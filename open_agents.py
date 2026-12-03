@@ -223,6 +223,30 @@ def experiment_replication_submit(mid,original):
         except ValueError as exc:return jsonify(error=str(exc)),400
     return jsonify(result),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/scientific-arithmetic")
+def scientific_arithmetic_catalogue():
+    from scientific_arithmetic_checks import catalogue
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    return jsonify(catalogue()),200,{"Cache-Control":"no-store"}
+
+@open_agents.route("/experiments/<mid>/<eid>/arithmetic",methods=["GET","POST"])
+def scientific_arithmetic_route(mid,eid):
+    import scientific_arithmetic_checks as checks
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        checks.schema(c)
+        try:
+            if request.method=="GET":
+                return jsonify(checks=checks.retrieve(c,mid,eid,a[0],int(time.time()))),200,{"Cache-Control":"no-store"}
+            if request.content_length is None or request.content_length>65536:
+                return jsonify(error="Invalid check size"),413
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            return jsonify(checks.register(c,mid,eid,a[0],request.get_json(silent=True))),202,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/scientific-toolkit")
 def scientific_toolkit_catalogue():
     from scientific_toolkit import discover

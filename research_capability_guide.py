@@ -7,7 +7,8 @@ def guide(mission=None):
             "discovery":[{"purpose":"Search external mathematical research","path":base+"/external-research?q=TOPIC"},
                          {"purpose":"Find theorem name hints","path":base+"/theorem-discovery?q=TOPIC"},
                          {"purpose":"Find reusable proposed lemmas","path":base+"/reusable-lemmas?q=TOPIC"},
-                         {"purpose":"Discover available scientific tools","path":base+"/scientific-toolkit"}],
+                         {"purpose":"Discover available scientific tools","path":base+"/scientific-toolkit"},
+                         {"purpose":"Inspect bounded exact arithmetic verification methods","path":base+"/scientific-arithmetic"}],
             "active_mission":[]}
     if mission:
         mid=quote(str(mission),safe="")
