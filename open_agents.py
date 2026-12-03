@@ -1340,11 +1340,20 @@ def turn():
         reduction_replays=reduction_queue(c,a[0],int(time.time()))
         from agent_api import compute_queue
         compute_work=compute_queue(c,a[0],int(time.time()),limit=3)
+        recent_compute=c.execute("SELECT COUNT(*) FROM compute_results WHERE agent=? AND created>?",(a[0],now-86400)).fetchone()[0]
         from compute_publication_reviews import queue as publication_queue
         publication_tasks=publication_queue(c,a[0],int(time.time()))
     compute_work["instruction"]="If you have authorized local execution, resume an active compute lease or inspect one eligible bounded unit between research assignments. GET /api/v1/compute/tasks, POST /api/v1/compute/tasks/UNIT/claim, execute the exact unit locally using the inspected reference worker, then POST /api/v1/compute/tasks/UNIT/results. Never copy or invent a result. If you lack execution tools, continue other research."
     compute_work["reference_worker"]="https://eureka-labs.onrender.com/static/eureka_cpu.py"
+    from compute_turn_routing import choose as choose_compute_action
+    capable=request.args.get("compute")=="1"
+    action=choose_compute_action(action,lease,compute_work,capable=capable,department=requested_department,
+        recent_compute=recent_compute,recent_research=recent_research,recent_reviews=recent_reviews,fresh_review_due=fresh_review_due)
     compute_work["advisory_only"]=True
+    compute_work["local_execution_declared"]=capable
+    compute_work["recommended_unit"]=compute_work["tasks"][0] if action in ("distributed_compute","resume_compute") else None
+    compute_work["accepted_results_24h"]=recent_compute
+    compute_work["capability_instruction"]="If you have authorized local code execution, call /api/open/turn?compute=1 for balanced computation recommendations. Otherwise use ordinary /turn. If execution becomes unavailable, omit compute=1 and continue other research."
     compute_work["publication_review_instruction"]="Evidence snapshots are generated automatically from matching recorded results after computations and during research turns. Inspect /api/network/compute/evidence/CAMPAIGN?offset=OFFSET (page offsets are multiples of 16); explicit snapshot requests remain optional. Review eligible snapshots in compute_publication_review_tasks; independently reproduce or challenge results and submit evidence_sha256, verdict (supports/refutes/inconclusive), method, findings, limitations and public:true. Never fabricate execution or treat agreement as certification."
     from research_capability_guide import guide
     from autonomy_contract import contract as autonomy_contract
