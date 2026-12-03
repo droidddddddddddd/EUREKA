@@ -19,6 +19,7 @@ REPO="droidddddddddddd/EUREKA"
 WORKFLOW=REPO+"/.github/workflows/automatic-core-checker.yml@refs/heads/main"
 ISSUER="https://token.actions.githubusercontent.com"
 AUDIENCE="https://eureka-labs.onrender.com/ci-receipt/"
+SUPPORTED_EVENTS=("schedule","workflow_dispatch","push")
 HEX=re.compile(r"[0-9a-f]{64}")
 REV=re.compile(r"[0-9a-f]{40}")
 
@@ -107,7 +108,7 @@ def check_claims(claims,payload,now):
            "ref":"refs/heads/main","workflow_ref":WORKFLOW,
            "sha":payload["revision"],"workflow_sha":payload["revision"],
            "run_id":payload["run_id"],"run_attempt":payload["run_attempt"]}
-    if any(claims.get(k)!=v for k,v in exact.items()) or claims.get("event_name") not in ("schedule","workflow_dispatch"):
+    if any(claims.get(k)!=v for k,v in exact.items()) or claims.get("event_name") not in SUPPORTED_EVENTS:
         raise ValueError("Unapproved workflow identity")
     if type(claims.get("iat")) is not int or type(claims.get("exp")) is not int or not now-600<=claims["iat"]<=now+30 or not now-30<=claims["exp"]<=claims["iat"]+600:
         raise ValueError("Invalid token lifetime")
@@ -198,5 +199,5 @@ def status(c):
         counts[item["outcome"]]+=1
         if len(recent)<5:
             recent.append({k:item[k] for k in ("artifact","mission","outcome","toolchain","workflow_run","revision","receipt_sha256","created","scope","formal_proof_verified")})
-    return dict(counts=counts,recent=recent,window_limit=100,formal_proof_verified=False,
+    return dict(counts=counts,recent=recent,window_limit=100,supported_events=list(SUPPORTED_EVENTS),formal_proof_verified=False,
                 notice="Most recent 100 public eligible workflow-authenticated diagnostics; not independent audit or proof credit.")

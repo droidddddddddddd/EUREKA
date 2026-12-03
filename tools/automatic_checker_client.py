@@ -8,6 +8,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -50,10 +52,22 @@ def compile_jobs(lean,out):
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_bytes(canonical(results))
 
+def await_release():
+    """Wait for the deployed intake to advertise support before requesting a token."""
+    if os.environ.get("GITHUB_EVENT_NAME")!="push":return
+    for attempt in range(10):
+        try:
+            state=request(BASE+"status")
+            if "push" in state.get("supported_events",[]):return
+        except (OSError,ValueError):pass
+        if attempt<9:time.sleep(10)
+    raise ValueError("Deployed receipt intake has not enabled release-triggered receipts")
+
 def publish(path):
     if path.stat().st_size>200000:raise ValueError("Oversized compiler batch")
     rows=json.loads(path.read_bytes())
     if not isinstance(rows,list) or len(rows)>5:raise ValueError("Invalid compiler batch")
+    await_release()
     for row in rows:
         if any(row[k]!=os.environ[env] for k,env in (("revision","GITHUB_SHA"),("run_id","GITHUB_RUN_ID"),("run_attempt","GITHUB_RUN_ATTEMPT"))):
             raise ValueError("Mismatched run identity")
