@@ -7,7 +7,7 @@ from compute_units import reference_result
 class ComputeReportTests(unittest.TestCase):
     def test_reference_validation(self):
         with sqlite3.connect(":memory:") as c:
-            for uid in ("goldbach-v1-4","collatz16-v1-0"):
+            for uid in ("goldbach-v1-4","collatz16-v1-0","collatz20-v1-0"):
                 self.assertIsNone(report(c,uid))
                 valid=json.loads(reference_result(uid))
                 invalid=dict(valid,sha256="0"*64)
