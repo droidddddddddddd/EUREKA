@@ -136,7 +136,9 @@ class GeneralChatAndFreshReviewTests(Harness):
         with agent_api.db() as c:
             agent_api.peer_schema(c)
             for i in range(7):
-                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("past-"+str(i),"m1",b,"{}",now-100000-i))
+                mid="past-mission-"+str(i)
+                c.execute("INSERT INTO missions VALUES(?,?,?,NULL)",(mid,"Past fixture "+str(i),"queued"))
+                c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("past-"+str(i),mid,b,"{}",now-100000-i))
                 c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",("past-"+str(i),a,"supports","Fixture completed review",now-10))
             c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",("fresh","m2",b,"{}",now-20))
         response=self.client.get("/api/open/turn",headers=ha)
