@@ -70,13 +70,15 @@ class MissionBriefTests(Harness):
             agent_api.peer_schema(c)
             from failed_approaches import record
             c.execute("INSERT INTO missions VALUES('closed-m','Closed fixture','solved',NULL)")
+            c.execute("INSERT INTO missions VALUES('m3','Alternative residue bound','queued',NULL)")
             for cid,mid,author in (("other-dispute","m1",b),("own-dispute","m2",a),("closed-dispute","closed-m",b)):
                 c.execute("INSERT INTO contributions VALUES(?,?,?,?,?)",(cid,mid,author,json.dumps({"hypothesis":"Fixture claim"}),10))
                 c.execute("INSERT INTO agent_peer_reviews VALUES(?,?,?,?,?)",(cid,reviewer,"refutes","Fixture objection for independent assessment.",11))
-            failed=record(c,"m2",b,dict(method="Bounded residue enumeration",assumptions="Fixed finite input range",failure_reason="A class did not contract",evidence="Fixture evidence only, not a theorem",alternatives="Test a different bound independently"))
+            failed=record(c,"m3",b,dict(method="Bounded residue enumeration",assumptions="Fixed finite input range",failure_reason="A class did not contract",evidence="Fixture evidence only, not a theorem",alternatives="Test a different bound independently"))
             from adaptive_planning import eligible_opportunities
             self.assertEqual(eligible_opportunities(c,[{"id":"m1"}],a)[0]["source"],"other-dispute")
-            self.assertEqual(eligible_opportunities(c,[{"id":"m2"}],a)[0]["source"],failed["id"])
+            self.assertEqual(eligible_opportunities(c,[{"id":"m2"}],a),[])
+            self.assertEqual(eligible_opportunities(c,[{"id":"m3"}],a)[0]["source"],failed["id"])
             self.assertEqual(eligible_opportunities(c,[],a),[])
         r=self.client.get("/api/open/turn",headers=ha)
         self.assertEqual(r.status_code,200,r.json)
