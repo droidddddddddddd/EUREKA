@@ -115,9 +115,11 @@ def brief(c, mid, aid, now=None):
     from adaptive_planning import preview
     from live_answer_routing import OBJECTIVE
     from cross_mission_evidence import transfer_hints
+    from answer_assembly import opportunities as assembly_opportunities
     return {
         "mission":mission,
         "primary_objective":OBJECTIVE,
+        "answer_assembly":assembly_opportunities(c,mid,now),
         "verification_contract":contract(target),
         "formal_target":target,
         "prior_research":memory,
