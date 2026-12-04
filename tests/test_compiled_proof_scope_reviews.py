@@ -34,6 +34,10 @@ class CompiledScopeReviewTests(Harness):
         self.assertFalse(task["local_compiler_required"])
         self.assertEqual(self.client.get(task["path"],headers=ha).status_code,400)
         j=self.client.get(task["path"],headers=hr).json
+        self.assertEqual(self.client.get(task["path"]+"/reports",headers=ha).json["reports"],[])
+        turn=self.client.get("/api/open/turn",headers=hr)
+        self.assertEqual(turn.status_code,200,turn.json)
+        self.assertEqual(turn.json["compiled_proof_review_tasks"][0]["package"],key)
         data={k:j[k] for k in reviews.FINGERPRINTS}
         data.update(verdict="matches_partial_claim",statement_readback="The fixture theorem establishes the proposition True only.",
             comparison="The trivial proposition does not answer the mission question.",
@@ -46,6 +50,7 @@ class CompiledScopeReviewTests(Harness):
         self.assertTrue(self.client.post(task["path"],headers=hr,json=data).json["duplicate"])
         self.assertEqual(self.client.post(task["path"],headers=hr,json=dict(data,verdict="matches_full_question")).status_code,400)
         self.assertEqual(self.client.get(q,headers=hr).json["tasks"],[])
+        self.assertEqual(self.client.get(task["path"]+"/reports",headers=ha).json["reports"][0]["verdict"],"matches_partial_claim")
         with agent_api.db() as c:
             self.assertEqual(reviews.reports(c,key,now)[0]["verdict"],"matches_partial_claim")
             c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(author,))
