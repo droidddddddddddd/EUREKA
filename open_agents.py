@@ -1150,7 +1150,8 @@ def compiler_feedback_queue():
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
         from automatic_ci_checker import author_receipts
-        return jsonify(tasks=feedback(c,a[0]),automatic_receipts=author_receipts(c,a[0],int(time.time())),notice="Original author compiler diagnostics only; submit corrections as new artifacts."),200,{"Cache-Control":"no-store"}
+        from contribution_lean_packages import author_status
+        return jsonify(tasks=feedback(c,a[0]),automatic_receipts=author_receipts(c,a[0],int(time.time())),own_lean_packages=author_status(c,a[0]),notice="Original author compiler diagnostics only; submit corrections as new artifacts."),200,{"Cache-Control":"no-store"}
 
 @open_agents.post("/contributions/<cid>/lean-package")
 def contribution_lean_package_submit(cid):
