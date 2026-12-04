@@ -86,3 +86,27 @@ class ResearchLeanIntakeTests(unittest.TestCase):
         with self.assertRaises(ValueError):native.check_claims(claims,self.payload,self.now)
         with self.assertRaises(ValueError):
             native.check_claims(dict(claims,workflow_ref=native.WORKFLOW),self.payload,self.now,workflow=ci.WORKFLOW,audience=ci.AUDIENCE)
+
+    def test_resource_receipt_is_not_a_proof_failure_or_pass(self):
+        receipt=dict(self.payload["receipt"],outcome="resource_limited",exit_code=None,
+            reasons=["timeout"],theorems=[])
+        payload=dict(self.payload,receipt=receipt)
+        with patch.object(ci,"enabled",return_value=True),self.calibrated():
+            result=ci.record(self.c,payload,self.now)
+            self.assertEqual(result["outcome"],"resource_limited")
+            self.assertFalse(result["formal_proof_verified"])
+            self.assertEqual(ci.queue(self.c,self.now),[])
+            owned=packages.author_status(self.c,"author")
+            self.assertEqual(owned[0]["automatic_diagnostic"]["reasons"],["timeout"])
+            task=packages.correction_candidate(self.c,"author",owned,None)
+            self.assertEqual(task["package"],self.key)
+            self.assertFalse(task["local_compiler_required"])
+            self.assertEqual(task["diagnostic_outcome"],"resource_limited")
+            for changes in (dict(reasons=["completed"]),dict(exit_code=0),
+                            dict(theorems=[dict(name="t",axioms=[])]),
+                            dict(formal_proof_verified=True)):
+                with self.assertRaises(ValueError):
+                    ci.validate_payload(self.c,dict(payload,receipt=dict(receipt,**changes)),self.now)
+            self.assertIsNone(packages.correction_candidate(self.c,"peer",owned,None))
+            self.c.execute("UPDATE public_profiles SET visible=0")
+            self.assertIsNone(ci.receipt_view(self.c,self.key,self.now))
