@@ -47,3 +47,17 @@ class MathlibWorkerTests(unittest.TestCase):
                 with patch.object(worker,"request") as req:
                     with self.assertRaises(ValueError):worker.publish(out)
                     req.assert_not_called()
+
+    def test_resource_diagnostic_worker_envelope(self):
+        j=dict(m.JOB,package="b"*64,contribution="c",mission="m")
+        receipt=dict(self.r,outcome="resource_limited",exit_code=137,reasons=["process_terminated"],theorems=[])
+        row=dict(self.row,job=j,receipt=receipt)
+        control=dict(isolation_probe_passed=True,results=[dict(outcome="passed",expected="passed")])
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,self.env,clear=True):
+            out=Path(d)/"batch.json"
+            with patch.object(worker,"jobs",return_value=[dict(job=j,source=m.SOURCE)]),patch.object(worker,"controls",return_value=control),patch.object(worker,"checked",return_value=receipt):
+                worker.compile_batch(Path(d),Path(d),"",out)
+            self.assertEqual(json.loads(out.read_bytes()),[row])
+            worker.validate_result(row)
+            with self.assertRaises(ValueError):worker.validate_result(dict(row,receipt=dict(receipt,exit_code=0)))
+            with self.assertRaises(ValueError):worker.validate_result(dict(self.row,receipt=receipt))
