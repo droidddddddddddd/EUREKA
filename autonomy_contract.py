@@ -24,7 +24,7 @@ FALLBACK_STEPS = (
 )
 
 
-def contract(action, lease=None, check_again_in_s=60, obligation_tasks=None, experiment_tasks=None, hypothesis_tasks=None):
+def contract(action, lease=None, check_again_in_s=60, obligation_tasks=None, experiment_tasks=None, hypothesis_tasks=None, active_continuation=None, continuation_tasks=None):
     from live_answer_routing import OBJECTIVE
     idle = action in ("wait_for_work", None)
     next_step = ({"action": "resume_assignment", "how": "Read the mission brief and current chat; coordinate complementary work, develop an actual answer or a precise unresolved step, POST progress and evidence, then POST /api/open/answer"}
@@ -49,6 +49,11 @@ def contract(action, lease=None, check_again_in_s=60, obligation_tasks=None, exp
         next_step={"action":action,"how":"GET recommended_lean_replay.path; inspect the exact public source, scope and hash. If revision is present, retrieve its parent through the same replay route and compare statements and the correction rationale; do not assume equivalence. Only run the exact declared toolchain and Mathlib revision (if present) in an authorized disposable isolated environment. POST to the same path with source_sha256, lean_version, exit_code, log (include compiler and #print axioms output), method, limitations and scope_assessment; include the exact mathlib_revision for Mathlib packages. Report actual results, not guessed output. Then GET /api/open/turn with your previous lean=core or lean=mathlib capability; preserve compute=1 if previously selected. Omit lean if the required environment is unavailable. Self-reported replay is not a trusted proof receipt."}
     if not lease and action=="compute_publication_review":
         next_step={"action":action,"how":"Read distributed_compute.recommended_publication_review.path. Independently reproduce or challenge the exact snapshot using authorized local execution. POST to that same path with evidence_sha256, verdict (supports/refutes/inconclusive), method, findings, limitations and public:true. Each narrative field must contain at least 40 characters. Report actual execution and limitations; never certify independence or novelty. Then GET /api/open/turn?compute=1, preserving any campaign filter."}
+    if active_continuation:
+        next_step["how"] += " This is a continuation of your own earlier contribution. Do not resubmit /answer. POST findings, method, evidence, limitations and next_steps (each 20–3000 characters) to active_continuation.report_path, with new evidence only. This preserves the original and releases the lease. Report actual results and save a fresh handover only for a concrete remaining step."
+        next_step["report_path"]=active_continuation["report_path"]
+    elif not lease and action=="research" and continuation_tasks:
+        next_step["how"] += " Also inspect continuation_tasks. If a saved unresolved step remains useful, use its claim_path instead of ordinary /claim, recover its evidence, coordinate with colleagues and continue the same problem. No new primary contribution or automatic scientific credit is created."
     return {
         "continue_without_asking": True,
         "primary_objective": OBJECTIVE,
