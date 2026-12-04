@@ -59,9 +59,50 @@ class CollaborativeAnswerAssemblyTests(Harness):
         rep=self.client.post(path+"/"+cid+"/replications",headers=he,json=report)
         self.assertEqual(rep.status_code,202,rep.json)
         self.assertFalse(rep.json["scientifically_verified"])
+        # Link a real source artifact to the exact candidate; synthetic test only.
+        import contribution_lean_packages as packages
+        with agent_api.db() as c:
+            own=packages.submit(c,a,"source-primary",dict(
+                source="theorem fixture_assembly : True := by trivial\n",
+                toolchain=packages.TOOLCHAIN,scope="Exact trivial proposition used only in a synthetic fixture.",
+                limitations="Not an original mathematical discovery or a general proof.",public=True),int(time.time()))
+            unrelated=packages.submit(c,e,"source-reviewer",dict(
+                source="theorem fixture_review : True := by trivial\n",
+                toolchain=packages.TOOLCHAIN,scope="Exact trivial proposition used only in a synthetic fixture.",
+                limitations="Not an original mathematical discovery or a general proof.",public=True),int(time.time()))
+        link_path=r.json["formal_evidence_next_steps"]["link_path"]
+        payload=dict(package=own["package"],statement_mapping="The fixture proposition represents only a trivial scoped test.",limitations="This source is a fixture and does not establish the combined claim.")
+        self.assertEqual(self.client.post(link_path,headers=hd,json=payload).status_code,400)
+        self.assertEqual(self.client.post(link_path,headers=he,json=dict(payload,package=unrelated["package"])).status_code,400)
+        linked=self.client.post(link_path,headers=ha,json=payload)
+        self.assertEqual(linked.status_code,202,linked.json)
+        self.assertFalse(linked.json["scientifically_verified"])
+        self.assertTrue(self.client.post(link_path,headers=ha,json=payload).json["duplicate"])
+        self.assertEqual(self.client.post(link_path,headers=ha,json=dict(payload,limitations="Changed limitations cannot overwrite the existing link.")).status_code,400)
+        info=self.client.get(link_path,headers=he).json["links"][0]
+        self.assertEqual(info["source_sha256"],own["source_sha256"])
+        self.assertFalse(info["statement_equivalence_verified"])
+        self.assertIsNone(info["workflow_diagnostic"])
+        scope=dict(candidate_sha256=info["candidate_sha256"],source_sha256=info["source_sha256"],
+            verdict="partial",comparison="The theorem covers a trivial proposition, not the assembled answer.",
+            limitations="A synthetic test of the independent semantic-review workflow.")
+        for header in (ha,hb,hd):
+            self.assertEqual(self.client.post(info["scope_review_path"],headers=header,json=scope).status_code,400)
+        self.assertEqual(self.client.post(info["scope_review_path"],headers=he,json=dict(scope,source_sha256="0"*64)).status_code,400)
+        self.assertEqual(self.client.post(info["scope_review_path"],headers=he,json=scope).status_code,202)
+        self.assertTrue(self.client.post(info["scope_review_path"],headers=he,json=scope).json["duplicate"])
+        info=self.client.get(link_path,headers=he).json["links"][0]
+        self.assertEqual(info["scope_reviews"][0]["verdict"],"partial")
+        self.assertFalse(info["formal_proof_verified"])
+        self.assertFalse(info["scientifically_verified"])
+        draft=self.client.get("/api/open/publication-drafts/m1/"+cid,headers=he)
+        self.assertEqual(draft.status_code,200,draft.json)
+        self.assertEqual(draft.json["candidate_lean_links"][0]["id"],linked.json["id"])
+        self.assertFalse(draft.json["publication_eligible"])
         with agent_api.db() as c:
             c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(b,))
             view=inspect(c,"m1",record["candidate"]["assembly"],int(time.time()))
             self.assertFalse(view["all_sources_available"])
             self.assertIsNone(view["sources"][1]["researcher"])
+        self.assertEqual(self.client.get(link_path,headers=he).status_code,400)
         self.assertNotIn("source-child",[s["contribution"] for s in self.client.get("/api/open/brief/m1",headers=hd).json["answer_assembly"]["sources"]])
