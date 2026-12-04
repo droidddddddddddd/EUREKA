@@ -7,7 +7,7 @@ Never print untrusted compiler output to the workflow command channel.
 import argparse,json,os,re,sys,time,urllib.parse
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from research_lean_ci import AUDIENCE,validate_job,HEX,NAME,TOOLCHAIN,IMAGE,LOG_LIMIT
+from research_lean_ci import AUDIENCE,validate_job,HEX,NAME,TOOLCHAIN,IMAGE,LOG_LIMIT,validate_resource_diagnostic
 from automatic_ci_checker import canonical,sha
 from tools.automatic_checker_client import request
 from tools.research_lean_container import checked,canaries
@@ -30,7 +30,7 @@ def readiness():
     for attempt in range(10):
         try:
             state=request(BASE+"status")
-            if state.get("schema_version")==1 and type(state.get("enabled")) is bool:return state["enabled"]
+            if state.get("schema_version")==1 and state.get("resource_feedback_supported") is True and type(state.get("enabled")) is bool:return state["enabled"]
         except (OSError,ValueError,AttributeError):pass
         if attempt<9:time.sleep(10)
     raise ValueError("Research checker server contract unavailable")
@@ -54,6 +54,11 @@ def validate_result(row,*,expected_toolchain=TOOLCHAIN):
         raise ValueError("Invalid receipt metadata")
     if not isinstance(r["compiled_source_sha256"],str) or not HEX.fullmatch(r["compiled_source_sha256"]):raise ValueError("Invalid compiled source digest")
     log=r["log"];rc=r["exit_code"]
+    if r["outcome"]=="resource_limited":
+        if expected_toolchain!=TOOLCHAIN or not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:
+            raise ValueError("Invalid resource diagnostic log or toolchain")
+        validate_resource_diagnostic(r)
+        return
     if not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"] or type(rc) is not int or not -255<=rc<=255 or rc in (125,126,127,137,143) or r["outcome"] not in ("passed","failed"):
         raise ValueError("Invalid diagnostics")
     verdict,reasons,axioms=judge(rc,log,names,False)
@@ -82,7 +87,14 @@ def compile_batch(toolchain,out):
             if j["package"] in seen:raise ValueError("Duplicate package")
             seen.add(j["package"])
             receipt=checked(toolchain,source)
-            if receipt["outcome"] not in ("passed","failed"):
+            if receipt["outcome"]=="infrastructure_or_resource_limit":
+                reason=receipt.get("reasons")
+                rc=receipt.get("exit_code")
+                if reason in (["timeout"],["output_limit"]) and rc is None:
+                    receipt=dict(receipt,outcome="resource_limited",theorems=[])
+                elif reason==["completed"] and rc in (137,143):
+                    receipt=dict(receipt,outcome="resource_limited",reasons=["process_terminated"],theorems=[])
+            if receipt["outcome"] not in ("passed","failed","resource_limited"):
                 print("Deferred",j["package"],flush=True)
                 continue
             if receipt["compiled_source_sha256"]!=sha(compiled.encode()):raise ValueError("Compiled source mismatch")
@@ -160,7 +172,10 @@ if __name__=="__main__":
     p.add_argument("--toolchain",type=Path)
     args=p.parse_args()
     if args.mode=="ready":
-        print("enabled="+("true" if readiness() else "false"))
+        enabled=readiness()
+        print("enabled="+("true" if enabled else "false"))
+        jobs=request(BASE+"jobs") if enabled else {"jobs":[]}
+        print("has_jobs="+("true" if jobs.get("jobs") else "false"))
     elif args.mode=="compile":compile_batch(args.toolchain,args.file)
     elif args.mode=="calibrate":compile_calibration(args.toolchain,args.file)
     else:publish(args.file)

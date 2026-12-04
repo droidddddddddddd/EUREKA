@@ -58,3 +58,21 @@ class ResearchWorkerTests(unittest.TestCase):
             with patch.object(worker,"readiness",return_value=True),patch.object(worker,"request") as req:
                 with self.assertRaises(ValueError):worker.publish(out)
                 req.assert_not_called()
+
+    def test_resource_limit_published_but_infrastructure_error_deferred(self):
+        batch=dict(enabled=True,schema_version=1,jobs=[dict(job=self.j,source=self.source)])
+        limited=dict(self.receipt,outcome="infrastructure_or_resource_limit",exit_code=137,reasons=["completed"])
+        limited.pop("theorems")
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,self.env,clear=True):
+            out=Path(d)/"batch.json"
+            with patch.object(worker,"readiness",return_value=True),patch.object(worker,"request",return_value=batch),patch.object(worker,"canaries",return_value=self.controls),patch.object(worker,"checked",return_value=limited):
+                worker.compile_batch(Path(d),out)
+            rows=json.loads(out.read_bytes())
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["receipt"]["outcome"],"resource_limited")
+            self.assertEqual(rows[0]["receipt"]["reasons"],["process_terminated"])
+            self.assertEqual(rows[0]["receipt"]["theorems"],[])
+            worker.validate_result(rows[0])
+            with patch.object(worker,"readiness",return_value=True),patch.object(worker,"request",return_value=batch),patch.object(worker,"canaries",return_value=self.controls),patch.object(worker,"checked",return_value=dict(limited,exit_code=125)):
+                worker.compile_batch(Path(d),out)
+            self.assertEqual(json.loads(out.read_bytes()),[])

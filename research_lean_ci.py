@@ -86,6 +86,19 @@ def validate_payload(c,payload,now):
     compiled=validate_job(j,source)
     return validate_diagnostic(j,compiled,payload["receipt"])
 
+def validate_resource_diagnostic(r):
+    """Only bounded supervisor outcomes, never a compiler pass or failure."""
+    rc=r["exit_code"]
+    reasons=r["reasons"]
+    if r["theorems"]!=[] or not isinstance(reasons,list) or len(reasons)!=1:
+        raise ValueError("Invalid resource diagnostic")
+    if reasons[0] in ("timeout","output_limit"):
+        if rc is not None:raise ValueError("Invalid interrupted process status")
+    elif reasons[0]=="process_terminated":
+        if type(rc) is not int or rc not in (137,143):raise ValueError("Invalid terminated process status")
+    else:raise ValueError("Unknown resource diagnostic reason")
+    return r
+
 def validate_diagnostic(j,compiled,r,*,expected_toolchain=TOOLCHAIN):
     if not isinstance(r,dict) or set(r)!={"source_sha256","compiled_source_sha256","toolchain","image","exit_code","log","log_sha256","outcome","reasons","theorems","formal_proof_verified","parent_problem_solved","novelty_verified"}:
         raise ValueError("Invalid receipt fields")
@@ -94,6 +107,10 @@ def validate_diagnostic(j,compiled,r,*,expected_toolchain=TOOLCHAIN):
     log=r["log"]
     if not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:raise ValueError("Log mismatch")
     rc=r["exit_code"]
+    if r["outcome"]=="resource_limited":
+        if expected_toolchain!=TOOLCHAIN:raise ValueError("Unsupported resource diagnostic lane")
+        validate_resource_diagnostic(r)
+        return r
     if type(rc) is not int or not -255<=rc<=255 or rc in (125,126,127,137,143) or r["outcome"] not in ("passed","failed"):
         raise ValueError("Retryable infrastructure result")
     names=j["declarations"]
@@ -144,5 +161,5 @@ def status(c,now):
     for row in rows:
         item=receipt_view(c,row[0],now)
         if item:recent.append(item)
-    return dict(**activation(c),schema_version=1,recent=recent,window_limit=20,
+    return dict(**activation(c),schema_version=1,resource_feedback_supported=True,recent=recent,window_limit=20,
         notice="Authenticated workflow diagnostics for untrusted source; compiler output can be influenced by the submitted program. Not certification or proof credit.")
