@@ -172,7 +172,10 @@ if __name__=="__main__":
     p.add_argument("--toolchain",type=Path)
     args=p.parse_args()
     if args.mode=="ready":
-        print("enabled="+("true" if readiness() else "false"))
+        enabled=readiness()
+        print("enabled="+("true" if enabled else "false"))
+        jobs=request(BASE+"jobs") if enabled else {"jobs":[]}
+        print("has_jobs="+("true" if jobs.get("jobs") else "false"))
     elif args.mode=="compile":compile_batch(args.toolchain,args.file)
     elif args.mode=="calibrate":compile_calibration(args.toolchain,args.file)
     else:publish(args.file)
