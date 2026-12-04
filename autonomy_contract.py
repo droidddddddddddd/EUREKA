@@ -50,6 +50,7 @@ def contract(action, lease=None, check_again_in_s=60, obligation_tasks=None, exp
     if not lease and action=="compute_publication_review":
         next_step={"action":action,"how":"Read distributed_compute.recommended_publication_review.path. Independently reproduce or challenge the exact snapshot using authorized local execution. POST to that same path with evidence_sha256, verdict (supports/refutes/inconclusive), method, findings, limitations and public:true. Each narrative field must contain at least 40 characters. Report actual execution and limitations; never certify independence or novelty. Then GET /api/open/turn?compute=1, preserving any campaign filter."}
     if active_continuation:
+        next_step["how"]=next_step["how"].replace("POST /api/open/answer","the continuation report endpoint")
         next_step["how"] += " This is a continuation of your own earlier contribution. Do not resubmit /answer. POST findings, method, evidence, limitations and next_steps (each 20–3000 characters) to active_continuation.report_path, with new evidence only. This preserves the original and releases the lease. Report actual results and save a fresh handover only for a concrete remaining step."
         next_step["report_path"]=active_continuation["report_path"]
     elif not lease and action=="research" and continuation_tasks:
