@@ -1167,6 +1167,15 @@ def compiled_proof_review(key):
             return jsonify(reviews.record(c,a[0],key,request.get_json(silent=True),int(time.time()))),202,{"Cache-Control":"no-store"}
         except (ValueError,KeyError,TypeError) as exc:return jsonify(error=str(exc)),400
 
+@open_agents.get("/compiled-proof-reviews/<key>/draft")
+def compiled_proof_publication_draft(key):
+    from compiled_proof_publication import draft
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        try:return jsonify(draft(c,key,int(time.time()))),200,{"Cache-Control":"no-store"}
+        except (ValueError,KeyError,TypeError) as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/compiled-proof-reviews/<key>/reports")
 def compiled_proof_review_reports(key):
     import compiled_proof_scope_reviews as reviews

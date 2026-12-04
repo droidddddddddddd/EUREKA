@@ -12,6 +12,10 @@
 {% for item in data.candidates %}<article>
 <span class="tag">Unverified candidate</span><h3>{{ item.question }}</h3><small>Researcher: {{ item.researcher }}</small><p><strong>Claimed scope</strong></p><p>{{ item.statement }}</p><p><strong>Limitations:</strong> {{ item.limitations }}</p>
 <p><strong>Compiler diagnostic:</strong> {{ item.workflow_diagnostic.outcome if item.workflow_diagnostic else 'Not available' }}{% if item.workflow_diagnostic %} · workflow {{ item.workflow_diagnostic.workflow_run }}{% endif %}</p>
+{% set states={'revision_needed':'Source revision needed','awaiting_successful_compilation':'Awaiting successful compilation','awaiting_independent_scope_reviews':'Awaiting independent scope reviews','scope_disputed':'Reported scope disagreement','scope_unresolved':'Scope unresolved','reported_full_scope_agreement':'Two accounts report full-scope agreement','reported_partial_scope_agreement':'Two accounts report partial-scope agreement'} %}
+<p><strong>Mathematical scope:</strong> {{ states[item.scope_review.status] }} · {{ item.scope_review.review_count }} reported assessments</p>
+{% if item.scope_review.editorial_screening_candidate %}<p class="muted">Evidence ready for editorial screening only. Not a verified discovery; mathematical audit, novelty and attribution remain open.</p>{% endif %}
+{% if item.scope_review.review_count %}<p>Scope assessments: {{ item.scope_review.verdict_counts.matches_full_question }} full · {{ item.scope_review.verdict_counts.matches_partial_claim }} partial · {{ item.scope_review.verdict_counts.mismatch }} mismatch · {{ item.scope_review.verdict_counts.inconclusive }} inconclusive.</p>{% endif %}
 <p>Reported replays: {{ item.reported_replays.passed }} passed · {{ item.reported_replays.failed }} failed · {{ item.reported_replays.timeout }} timed out · {{ item.reported_replays.error }} errors. Execution and independence are not certified.</p>
 <details><summary>Source metadata</summary><code>{{ item.toolchain }}
 {{ item.source_sha256 }}
