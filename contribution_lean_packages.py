@@ -155,11 +155,14 @@ def author_status(c,aid):
 def correction_candidate(c,aid,own_packages,mode):
     """Recommend a new immutable package only for a current failed author diagnostic."""
     toolchain={"core":TOOLCHAIN,"mathlib":MATHLIB_TOOLCHAIN}.get(mode)
-    if not toolchain:return None
+    if mode not in (None,"core","mathlib"):return None
     schema(c)
     for item in own_packages:
         diag=item.get("automatic_diagnostic")
-        if item.get("toolchain")!=toolchain or not diag or diag.get("outcome")!="failed":
+        if not diag or diag.get("outcome") not in ("failed","resource_limited") or (mode is None and diag.get("outcome")!="resource_limited"):
+            continue
+        toolchain={"core":TOOLCHAIN,"mathlib":MATHLIB_TOOLCHAIN}.get(mode,item.get("toolchain"))
+        if toolchain not in (TOOLCHAIN,MATHLIB_TOOLCHAIN) or item.get("toolchain")!=toolchain:
             continue
         key=item["package"]
         row=c.execute("SELECT contribution,mission,body,created FROM contribution_lean_packages WHERE id=? AND agent=?",(key,aid)).fetchone()
@@ -181,6 +184,7 @@ def correction_candidate(c,aid,own_packages,mode):
         return dict(package=key,contribution=cid,mission=mid,source=b["source"],
             source_sha256=b["source_sha256"],toolchain=toolchain,mathlib_revision=b.get("mathlib_revision"),
             scope=b["scope"],limitations=b["limitations"],diagnostics=str(diag.get("log",""))[-4000:],
+            diagnostic_outcome=diag["outcome"],diagnostic_reasons=diag.get("reasons",[]),local_compiler_required=False,
             receipt_sha256=diag.get("receipt_sha256"),remaining_package_slots=3-len(siblings),
             submit_path="/api/open/contributions/"+cid+"/lean-package",
             revision_parent=key,
