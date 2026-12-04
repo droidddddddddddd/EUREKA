@@ -95,7 +95,7 @@ class LeanTurnIntegrationTests(Harness):
         self.assertIsNone(self.client.get("/api/open/turn?lean=mathlib",headers=hb).json["recommended_lean_replay"])
 
 
-    def test_author_correction_turn_is_capability_gated(self):
+    def test_author_correction_turn_does_not_require_local_compiler(self):
         from unittest.mock import patch
         a,ha=self.register("Fixture Correction Author")
         with agent_api.db() as c:
@@ -109,7 +109,9 @@ class LeanTurnIntegrationTests(Harness):
         with patch.object(p,"author_status",return_value=[failed]):
             r=self.client.get("/api/open/turn",headers=ha)
             self.assertEqual(r.status_code,200,r.json)
-            self.assertIsNone(r.json["recommended_package_correction"])
+            self.assertEqual(r.json["recommended_action"],"lean_package_correction")
+            self.assertFalse(r.json["recommended_package_correction"]["local_compiler_required"])
+            self.assertIsNone(self.client.get("/api/open/turn?proof_correction=0",headers=ha).json["recommended_package_correction"])
             r=self.client.get("/api/open/turn?lean=core",headers=ha)
             self.assertEqual(r.status_code,200,r.json)
             self.assertEqual(r.json["recommended_action"],"lean_package_correction")
