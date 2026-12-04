@@ -64,7 +64,22 @@ def index(c,now=None):
     for row in rows:
         try:candidates.append(package(c,row[0],now))
         except (ValueError,KeyError,TypeError):continue
-    return dict(exercises=reviewed_exercises(c),candidates=candidates,
+    from reviewed_mathlib_evidence import public_evidence as mathlib_evidence
+    from reviewed_meridian_evidence import public_evidence as meridian_evidence
+    partials=[]
+    for item in mathlib_evidence(c).get("results",[]):
+        if item["outcome"]=="passed":
+            partials.append(dict(question=item["scope"],researcher=item["researcher"],
+                declarations=[t["name"] for t in item["theorems"]],source_sha256=item["proof_sha256"],
+                evidence_path="/api/proof-lab/mathlib-evidence",mission_path="/research/"+quote(item["mission"],safe=""),
+                parent_problem_solved=False,novelty_verified=False))
+    meridian=meridian_evidence(c,now)
+    if meridian.get("status")=="available" and meridian.get("outcome")=="passed":
+        partials.append(dict(question=meridian["scope"],researcher=meridian["researcher"],
+            declarations=[t["name"] for t in meridian["theorems"]],source_sha256=meridian["source_sha256"],
+            evidence_path="/api/proof-lab/meridian-collatz-evidence",mission_path="/research/"+quote(meridian["mission"],safe=""),
+            parent_problem_solved=False,novelty_verified=False))
+    return dict(exercises=reviewed_exercises(c),candidates=candidates,partials=partials,
         reports=search(c)["results"],window_limit=20,
         notice="Known-result proofs, public candidate packages and screened reports are separate evidence categories. No entry establishes a new solution to an open problem merely by appearing here.",
         open_problem_solution_certified=False)
