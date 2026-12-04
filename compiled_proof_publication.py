@@ -6,7 +6,7 @@ from compiled_proof_scope_reviews import job,reports,VERDICTS
 def summary(c,key,now,receipt):
     counts={v:0 for v in VERDICTS}
     if not receipt or receipt.get("outcome")!="passed":
-        return dict(status="awaiting_successful_compilation",review_count=0,verdict_counts=counts,
+        return dict(status="revision_needed" if receipt and receipt.get("outcome") in ("failed","resource_limited") else "awaiting_successful_compilation",review_count=0,verdict_counts=counts,
             editorial_screening_candidate=False,scientifically_verified=False)
     reviews=reports(c,key,now)
     for r in reviews:
