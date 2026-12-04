@@ -1384,7 +1384,7 @@ def turn():
         recent_lean_replays=c.execute("SELECT COUNT(*) FROM contribution_lean_replays WHERE reviewer=? AND created>?",(a[0],now-86400)).fetchone()[0] if lean_capable else 0
         active_pinned_replay=bool(c.execute("SELECT 1 FROM agent_lean_replay_leases WHERE reviewer=? AND expires>?",(a[0],now)).fetchone()) if lean_capable else False
         own_packages=packages.author_status(c,a[0])
-        package_correction=packages.correction_candidate(c,a[0],own_packages,lean_mode) if lean_capable else None
+        package_correction=packages.correction_candidate(c,a[0],own_packages,lean_mode if lean_capable else None)
         from compiler_feedback import feedback
         from reduction_replays import available as reduction_queue
         corrections=feedback(c,a[0])
