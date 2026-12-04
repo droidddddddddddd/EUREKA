@@ -64,6 +64,7 @@ def opportunities(c,mid,now):
     for row in rows:
         s=source(c,mid,row[0],now)
         if not s:continue
+        s["source_path"]="/api/open/knowledge?q="+quote(row[0],safe="")+"&full=1"
         s["refuting_reviews"]=c.execute("SELECT COUNT(*) FROM agent_peer_reviews WHERE contribution=? AND decision='refutes'",(row[0],)).fetchone()[0]
         items.append(s)
     escaped=quote(mid,safe="")
