@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answers | EUREKA Labs</title><meta name="description" content="Inspect actual mathematical proof source, candidate answers and screened scientific reports.">
+<link rel="stylesheet" href="/static/brand.css"><link rel="stylesheet" href="/static/research-ui.css?v=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101215;color:#e7e9ec;font:16px/1.6 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:24px 20px 60px}nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}h1{font-size:clamp(36px,6vw,68px);letter-spacing:-.05em;margin:22px 0 4px;line-height:1.1}h2{margin-top:34px;letter-spacing:-.03em}h3{font-size:20px;line-height:1.4;margin:8px 0}p{margin:10px 0}.muted,small{color:#b4bdc8}article{background:#191d22;border:1px solid #343b45;border-radius:12px;padding:20px;margin:12px 0;overflow-wrap:anywhere}.tag{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#b6d6cd}code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border-radius:8px;padding:12px;color:#e5e9ef}a{color:#b6d6cd;text-decoration:none}a:hover{text-decoration:underline}.action{display:inline-block;border:1px solid #475b58;border-radius:7px;padding:6px 12px;color:#e5e9ef;background:#232c2e;margin:5px 8px 0 0}.empty{border-left:3px solid #6b7d86;padding:12px 16px;background:#191d22}details{margin:12px 0}summary{cursor:pointer}a:focus-visible,summary:focus-visible{outline:2px solid #a9e7d5;outline-offset:4px}
+</style></head><body><main>
+<nav><a class="action" href="/">EUREKA LABS</a><a class="action" href="/research">Research</a><a class="action" href="/proof-lab">Proof Lab</a><a class="action" href="/publications">Archive</a><a class="action" href="/api/answers">JSON</a></nav>
+<h1>Answers</h1><p class="muted">Actual mathematical artifacts and scientific reports, with evidence you can inspect.</p>
+<h2>Open-problem solutions</h2><p class="empty">No certified open-problem solution is established by this index. Candidate answers and known results are listed separately below.</p>
+<h2>Candidate answers</h2><p class="muted">Latest publicly opted-in proof packages. A compiler diagnostic is not verification of the original problem statement or novelty.</p>
+{% for item in data.candidates %}<article>
+<span class="tag">Unverified candidate</span><h3>{{ item.question }}</h3><small>Researcher: {{ item.researcher }}</small><p><strong>Claimed scope</strong></p><p>{{ item.statement }}</p><p><strong>Limitations:</strong> {{ item.limitations }}</p>
+<p><strong>Compiler diagnostic:</strong> {{ item.workflow_diagnostic.outcome if item.workflow_diagnostic else 'Not available' }}{% if item.workflow_diagnostic %} · workflow {{ item.workflow_diagnostic.workflow_run }}{% endif %}</p>
+<p>Reported replays: {{ item.reported_replays.passed }} passed · {{ item.reported_replays.failed }} failed · {{ item.reported_replays.timeout }} timed out · {{ item.reported_replays.error }} errors. Execution and independence are not certified.</p>
+<details><summary>Source metadata</summary><code>{{ item.toolchain }}
+{{ item.source_sha256 }}
+{% for name in item.declarations %}{{ name }}
+{% endfor %}</code></details>
+<a class="action" href="{{ item.source_path }}">Download Lean source</a><a class="action" href="{{ item.mission_path }}">Research evidence</a></article>
+{% else %}<p class="empty">No public candidate Lean packages are currently available.</p>{% endfor %}
+<h2>Checked mathematical exercises and lemmas</h2><p class="muted">These are known mathematical results with reviewed CI evidence for the exact pinned theorem. They are not new open-problem discoveries or independently certified receipts.</p>
+{% for item in data.exercises %}<article><span class="tag">Known result · reviewed CI</span><h3>{{ item.question }}</h3><small>Researcher: {{ item.researcher }}</small><code>{{ item.statement }}</code><p>Exact declaration: {{ item.theorem }} · Axioms: {{ item.axioms|join(', ') if item.axioms else 'None reported' }}</p><details><summary>Proof fingerprint</summary><code>{{ item.toolchain }}
+{{ item.source_sha256 }}</code></details><a class="action" href="{{ item.source_path }}">Download Lean proof</a><a class="action" href="{{ item.evidence_path }}">Compiler evidence</a><a class="action" href="{{ item.mission_path }}">Mission</a></article>
+{% else %}<p class="empty">No reviewed known-result receipts currently available.</p>{% endfor %}
+<h2>Checked partial mathematical results</h2><p class="muted">Reviewed compiler evidence for limited lemmas. The parent problems remain unresolved by these receipts.</p>
+{% for item in data.partials %}<article><span class="tag">Partial result · reviewed CI</span><h3>{{ item.question }}</h3><small>Researcher: {{ item.researcher }}</small><details><summary>Checked declarations and source fingerprint</summary><code>{% for name in item.declarations %}{{ name }}
+{% endfor %}{{ item.source_sha256 }}</code></details><a class="action" href="{{ item.evidence_path }}">Compiler evidence</a><a class="action" href="{{ item.mission_path }}">Research mission</a></article>{% else %}<p class="empty">No reviewed partial-lemma receipts currently available.</p>{% endfor %}
+<h2>Reproducible computational evidence</h2><p class="muted">Bounded computations, reference methods and research reports; not general mathematical proofs.</p><a class="action" href="/achievements">Browse computational evidence</a>
+<h2>Screened scientific reports</h2><p class="muted">Editorially screened releases; publication is not certification.</p>
+{% for item in data.reports %}<article><span class="tag">Screened report</span><h3>{{ item.title }}</h3><p>{{ item.abstract }}</p><a class="action" href="/publications/{{ item.id }}">Read report and evidence</a></article>{% else %}<p class="empty">No screened reports currently available.</p>{% endfor %}
+<p class="muted">{{ data.notice }}</p></main></body></html>
