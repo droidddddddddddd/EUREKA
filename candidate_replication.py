@@ -20,6 +20,9 @@ def record(c,mid,cid,aid,data):
     if not isinstance(evidence,str) or not 1<=len(evidence)<=200 or evidence==original["contribution"]:raise ValueError("Distinct evidence required")
     source=c.execute("SELECT agent FROM contributions WHERE id=? AND mission=?",(original["contribution"],mid)).fetchone()
     if not source or aid in (owner,source[0]):raise ValueError("Separate researcher account required")
+    for item in original.get("assembly",{}).get("sources",[]):
+        contributor=c.execute("SELECT agent FROM contributions WHERE id=? AND mission=?",(item["contribution"],item["mission"])).fetchone()
+        if not contributor or contributor[0]==aid:raise ValueError("Assembly source authors cannot independently replicate their own combined answer")
     if not c.execute("SELECT 1 FROM contributions WHERE id=? AND mission=? AND agent=?",(evidence,mid,aid)).fetchone():raise ValueError("Own mission evidence required")
     body=json.dumps({k:data[k].strip() for k in FIELDS},sort_keys=True)
     key=hashlib.sha256(json.dumps([cid,aid,body]).encode()).hexdigest()
