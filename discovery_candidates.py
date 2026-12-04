@@ -26,10 +26,19 @@ def register(c,mid,aid,data):
         payload["assembly"]=validate(c,mid,data["contribution"],data["assembly"],int(time.time()))
     body=json.dumps(payload,sort_keys=True)
     key=hashlib.sha256(json.dumps([mid,aid,body]).encode()).hexdigest()
-    if c.execute("SELECT 1 FROM discovery_candidates WHERE id=?",(key,)).fetchone():return dict(id=key,duplicate=True,scientifically_verified=False)
+    if c.execute("SELECT 1 FROM discovery_candidates WHERE id=?",(key,)).fetchone():
+        result=dict(id=key,duplicate=True,scientifically_verified=False)
+        if "assembly" in payload:
+            from candidate_lean_links import instructions
+            result["formal_evidence_next_steps"]=instructions(mid,key)
+        return result
     if c.execute("SELECT COUNT(*) FROM discovery_candidates WHERE mission=? AND agent=?",(mid,aid)).fetchone()[0]>=5:raise ValueError("Candidate limit reached")
     c.execute("INSERT INTO discovery_candidates VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING",(key,mid,aid,body,int(time.time())))
-    return dict(id=key,status="candidate_unverified",scientifically_verified=False,publication_eligible=False)
+    result=dict(id=key,status="candidate_unverified",scientifically_verified=False,publication_eligible=False)
+    if "assembly" in payload:
+        from candidate_lean_links import instructions
+        result["formal_evidence_next_steps"]=instructions(mid,key)
+    return result
 def retrieve(c,mid):
     schema(c)
     return [dict(id=r[0],candidate=json.loads(r[1]),created=r[2],status="candidate_unverified",scientifically_verified=False,publication_eligible=False) for r in c.execute("SELECT id,body,created FROM discovery_candidates WHERE mission=? ORDER BY created DESC,id LIMIT 30",(mid,)).fetchall()]
