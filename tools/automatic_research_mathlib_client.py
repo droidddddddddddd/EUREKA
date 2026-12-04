@@ -16,7 +16,7 @@ def readiness():
     for attempt in range(10):
         try:
             state=request(BASE+"status")
-            if state.get("schema_version")==1 and type(state.get("enabled")) is bool:return state["enabled"]
+            if state.get("schema_version")==1 and state.get("resource_feedback_supported") is True and type(state.get("enabled")) is bool:return state["enabled"]
         except (OSError,ValueError,AttributeError):pass
         if attempt<9:time.sleep(10)
     raise ValueError("Mathlib server contract unavailable")
@@ -54,12 +54,18 @@ def checked(toolchain,root,path,j,source):
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"Check.lean";p.write_bytes(compiled.encode());p.chmod(0o444)
         state,rc,log=run_bounded(toolchain,p,["/lean/bin/lean","/proof.lean"],args_builder=builder,time_limit=TIME_LIMIT)
-    if state!="completed" or rc is None or rc in (125,126,127,137,143):return None
-    outcome,reasons,axioms=judge(rc,log,j["declarations"],False)
+    if state in ("timeout","output_limit") and rc is None:
+        outcome,reasons,axioms="resource_limited",[state],{}
+    elif state=="completed" and rc in (137,143):
+        outcome,reasons,axioms="resource_limited",["process_terminated"],{}
+    elif state!="completed" or rc is None or rc in (125,126,127,137,143):
+        return None
+    else:
+        outcome,reasons,axioms=judge(rc,log,j["declarations"],False)
     r=dict(source_sha256=j["source_sha256"],compiled_source_sha256=sha(compiled.encode()),toolchain=m.TOOLCHAIN,
         mathlib_revision=m.MATHLIB_REVISION,dependency_lock_sha256=m.LOCK_SHA,image=m.IMAGE,exit_code=rc,
         log=log,log_sha256=sha(log.encode()),outcome=outcome,reasons=reasons,
-        theorems=[dict(name=n,axioms=axioms.get(n)) for n in j["declarations"]],
+        theorems=[] if outcome=="resource_limited" else [dict(name=n,axioms=axioms.get(n)) for n in j["declarations"]],
         formal_proof_verified=False,parent_problem_solved=False,novelty_verified=False)
     m.validate_receipt(j,source,r)
     return r

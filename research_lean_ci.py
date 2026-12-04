@@ -108,7 +108,7 @@ def validate_diagnostic(j,compiled,r,*,expected_toolchain=TOOLCHAIN):
     if not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:raise ValueError("Log mismatch")
     rc=r["exit_code"]
     if r["outcome"]=="resource_limited":
-        if expected_toolchain!=TOOLCHAIN:raise ValueError("Unsupported resource diagnostic lane")
+        if expected_toolchain not in (TOOLCHAIN,packages.MATHLIB_TOOLCHAIN):raise ValueError("Unsupported resource diagnostic lane")
         validate_resource_diagnostic(r)
         return r
     if type(rc) is not int or not -255<=rc<=255 or rc in (125,126,127,137,143) or r["outcome"] not in ("passed","failed"):
