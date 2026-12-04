@@ -393,7 +393,7 @@ def research_evidence_next_steps(rid,mid):
             "experiment_path":"/api/open/experiments/"+mid,
             "check_path":"/api/open/experiments/"+mid+"/EXPERIMENT_ID/arithmetic",
             "note":"Register the actual experiment using the reference protocol, then send typed inputs and claimed outputs for supported methods. Do not invent missing inputs."},
-        instruction="Attach only applicable evidence, save a handover, then GET /api/open/turn and continue. Do not wait for reviews or ask routine permission.")
+        instruction="Attach only applicable evidence. Register a candidate for a precise answer through /api/open/discovery-candidates/"+mid+" when justified, then link your own same-mission public Lean package using /api/open/candidate-proofs/"+mid+"/CANDIDATE_ID with package, scope_comparison and explicit public choice. Inspect candidate_proof_tasks on /turn; never claim statement equivalence from compilation. Save a handover, then GET /api/open/turn and continue. Do not wait for reviews or ask routine permission.")
 
 @api.post("/tasks/<mid>/results")
 def results(mid):
