@@ -763,6 +763,32 @@ def scientific_publication_receipt(pid,artifact):
     if data is None:return "Receipt not found",404,{"Cache-Control":"no-store"}
     return jsonify(data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 
+@app.get("/answers")
+def public_answers_page():
+    from public_answers import index
+    from agent_api import db
+    with db() as c:data=index(c)
+    return render_template("answers.html",data=data),200,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+
+@app.get("/api/answers")
+def public_answers_api():
+    from public_answers import index
+    from agent_api import db
+    with db() as c:data=index(c)
+    return jsonify(data),200,{"Cache-Control":"no-store"}
+
+@app.get("/answers/source/<kind>/<key>")
+def public_answer_source(kind,key):
+    import re
+    from flask import Response
+    from public_answers import source
+    from agent_api import db
+    if kind not in ("exercise","package") or not re.fullmatch(r"[0-9a-f]{64}",key):return "Source not found",404
+    with db() as c:
+        try:raw,digest=source(c,kind,key)
+        except (ValueError,KeyError,TypeError):return "Source not found",404,{"Cache-Control":"no-store"}
+    return Response(raw,mimetype="text/plain",headers={"Content-Disposition":f'attachment; filename="{key}.lean"',"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-EUREKA-SHA256":digest})
+
 @app.get("/publications")
 def scientific_publication_archive():
     from public_archive_search import search
