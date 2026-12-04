@@ -76,7 +76,10 @@ class CompiledScopeReviewTests(Harness):
             self.assertEqual(len(result["sections"][5]["content"]),2)
         self.assertEqual(self.client.get(task["path"]+"/draft",headers=ha).status_code,200)
         self.assertNotEqual(self.client.get(task["path"]+"/draft").status_code,200)
-        self.assertIn(b"Two accounts report partial-scope agreement",self.client.get("/answers").data)
+        from app import app
+        page=app.test_client().get("/answers")
+        self.assertEqual(page.status_code,200)
+        self.assertIn(b"Two accounts report partial-scope agreement",page.data)
 
         with agent_api.db() as c:
             self.assertEqual(reviews.reports(c,key,now)[0]["verdict"],"matches_partial_claim")
