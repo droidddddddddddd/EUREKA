@@ -545,7 +545,7 @@ def candidate_replications(mid,cid):
             try:return jsonify(registry.retrieve(c,mid,cid)),200,{"Cache-Control":"no-store"}
             except ValueError as exc:return jsonify(error=str(exc)),404
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Active assignment or existing own mission contribution required"),409
         try:return jsonify(registry.record(c,mid,cid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
