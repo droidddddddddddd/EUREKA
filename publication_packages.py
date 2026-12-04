@@ -29,7 +29,8 @@ def package(c,mid,cid):
     proof_evidence=snapshot(c,mid,int(time.time()),contribution=candidate["contribution"])
     from answer_assembly import inspect
     assembly=inspect(c,mid,candidate.get("assembly"),int(time.time()))
-    result=dict(version=2,answer_assembly=assembly,mission=mid,candidate_id=cid,created=row[1],candidate=candidate,
+    from candidate_proofs import listing as linked_proofs
+    result=dict(version=2,candidate_proof_links=linked_proofs(c,mid,cid,int(time.time())),answer_assembly=assembly,mission=mid,candidate_id=cid,created=row[1],candidate=candidate,
         hypothesis_refinement=lineage(c,hid),planned_experiment_outcomes=planned_outcomes,
         contribution_proof_evidence=proof_evidence,
         hypothesis=json.loads(h[0]),experiment=plan,contribution=json.loads(e[0]),
