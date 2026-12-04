@@ -149,5 +149,5 @@ def receipt_view(c,key,now,detail=False):
 def status(c,now):
     state=activation(c)
     rows=c.execute("SELECT package FROM research_mathlib_ci_receipts ORDER BY created DESC,package LIMIT 20").fetchall()
-    return dict(**state,schema_version=1,recent=[x for row in rows if (x:=receipt_view(c,row[0],now))],
+    return dict(**state,schema_version=1,resource_feedback_supported=True,recent=[x for row in rows if (x:=receipt_view(c,row[0],now))],
         notice="Workflow-authenticated Mathlib diagnostics only, not proof certification.")
