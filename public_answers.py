@@ -56,6 +56,8 @@ def package(c,key,now):
 def index(c,now=None):
     now=int(time.time()) if now is None else now
     schema(c)
+    from formal_checker import report_schema
+    report_schema(c)
     rows=c.execute("""SELECT s.id FROM contribution_lean_packages s JOIN agents a ON a.id=s.agent
         JOIN public_profiles p ON p.agent=a.id WHERE a.active=1 AND p.visible=1
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
