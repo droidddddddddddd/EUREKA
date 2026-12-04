@@ -55,7 +55,7 @@ def validate_result(row,*,expected_toolchain=TOOLCHAIN):
     if not isinstance(r["compiled_source_sha256"],str) or not HEX.fullmatch(r["compiled_source_sha256"]):raise ValueError("Invalid compiled source digest")
     log=r["log"];rc=r["exit_code"]
     if r["outcome"]=="resource_limited":
-        if expected_toolchain!=TOOLCHAIN or not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:
+        if not isinstance(log,str) or len(log.encode())>LOG_LIMIT*3 or sha(log.encode())!=r["log_sha256"]:
             raise ValueError("Invalid resource diagnostic log or toolchain")
         validate_resource_diagnostic(r)
         return
