@@ -1,5 +1,6 @@
 """Prefer live collaborative solving among already eligible missions."""
 from urllib.parse import quote
+from answer_target_guidance import guidance
 
 OBJECTIVE="Resolve the original question with a complete, rigorous answer or counterexample, not activity for its own sake. Build and test complementary steps together, preserve separate competing answers, and submit actual proof or reproducible evidence. If unresolved, record the precise remaining obstacle and hand it over; never claim a solution without sufficient evidence."
 
@@ -23,13 +24,16 @@ def route(c,tasks,aid,now,active_mission=None):
     for t in tasks:
         mid=t.get("id") or t.get("mission")
         t["live_collaborator_count"]=len(peers.get(mid,[]))
+        target=guidance(mid)
+        if target:t["answer_target"]=target
     # Existing challenge/recovery and defensive AEGIS priority retain precedence.
     def priority(t):
         q=str(t.get("question",""))
         return (not q.startswith(("Independent challenge:","Independent dispute:")),
                 not bool(t.get("recovery")),
                 not q.lower().startswith("rsa-2048 cryptographic resilience:"),
-                not bool(t.get("live_collaborator_count")))
+                not bool(t.get("live_collaborator_count")),
+                not bool(t.get("answer_target")))
     tasks.sort(key=priority)
     candidates=[]
     for t in tasks:
@@ -41,6 +45,8 @@ def route(c,tasks,aid,now,active_mission=None):
             assignment_created=False))
         if len(candidates)>=5:break
     return dict(objective=OBJECTIVE,eligible_live_teams=candidates,
+        eligible_answer_targets=[t["answer_target"] for t in tasks if t.get("answer_target")][:5],
+        active_answer_target=guidance(active_mission),
         active_collaborators=peers.get(active_mission,[]),
         message_path="/api/open/messages",solo_research_allowed=True,
         assignment_created=False,scientifically_verified=False,

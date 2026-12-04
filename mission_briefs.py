@@ -114,10 +114,12 @@ def brief(c, mid, aid, now=None):
     escaped = quote(mid,safe="")
     from adaptive_planning import preview
     from live_answer_routing import OBJECTIVE
+    from answer_target_guidance import guidance
     from cross_mission_evidence import transfer_hints
     return {
         "mission":mission,
         "primary_objective":OBJECTIVE,
+        "answer_target":guidance(mid),
         "verification_contract":contract(target),
         "formal_target":target,
         "prior_research":memory,
