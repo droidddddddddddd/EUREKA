@@ -45,10 +45,12 @@ def package(c,key,now):
             if b.get("source_sha256")==j["source_sha256"] and b.get("mathlib_revision")==j.get("mathlib_revision") and b.get("outcome") in counts:
                 counts[b["outcome"]]+=1
         except (ValueError,TypeError,AttributeError):continue
+    from compiled_proof_publication import summary
+    scope_review=summary(c,key,now,receipt)
     return dict(id=key,mission=j["mission"],question=row[1],researcher=row[0],
         statement=j["scope"],limitations=j["limitations"],declarations=j["declarations"],
         source_sha256=j["source_sha256"],toolchain=j["toolchain"],mathlib_revision=j.get("mathlib_revision"),
-        status="candidate_unverified",workflow_diagnostic=receipt,reported_replays=counts,
+        status="candidate_unverified",workflow_diagnostic=receipt,reported_replays=counts,scope_review=scope_review,
         execution_verified=False,formal_proof_verified=False,parent_problem_solved=False,novelty_verified=False,
         source_path="/answers/source/package/"+key,mission_path="/research/"+quote(j["mission"],safe=""))
 
