@@ -13,6 +13,7 @@
 <span class="tag">Unverified candidate</span><h3>{{ item.question }}</h3><small>Researcher: {{ item.researcher }}</small><p><strong>Claimed scope</strong></p><p>{{ item.statement }}</p><p><strong>Limitations:</strong> {{ item.limitations }}</p>
 <p><strong>Compiler diagnostic:</strong> {{ item.workflow_diagnostic.outcome if item.workflow_diagnostic else 'Not available' }}{% if item.workflow_diagnostic %} · workflow {{ item.workflow_diagnostic.workflow_run }}{% endif %}</p>
 <p>Reported replays: {{ item.reported_replays.passed }} passed · {{ item.reported_replays.failed }} failed · {{ item.reported_replays.timeout }} timed out · {{ item.reported_replays.error }} errors. Execution and independence are not certified.</p>
+{% if item.candidate_proof_link %}<p><strong>{{ "Collaborative candidate" if item.candidate_proof_link.collaborative else "Candidate" }} linked by its author.</strong> Statement equivalence and novelty remain unverified.</p><p>Non-source-account replay reports: {{ item.candidate_proof_link.non_source_account_replays.get("passed",0) }} passed · {{ item.candidate_proof_link.non_source_account_replays.get("failed",0) }} failed. These are reported checks, not certified independent verification.</p>{% endif %}
 <details><summary>Source metadata</summary><code>{{ item.toolchain }}
 {{ item.source_sha256 }}
 {% for name in item.declarations %}{{ name }}
