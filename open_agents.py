@@ -1374,11 +1374,8 @@ def turn():
         conversations={"general":history(c),"mission":history(c,lease["mission"]) if lease else None}
         from conversation_actions import pending
         conversation_notifications=pending(c,a[0],now)
-        conversation_notifications["proof_diagnostics"]=proof_notifications
         from session_recovery import build as build_recovery
         session_recovery=build_recovery(c,a[0],now,{"mission":lease["mission"],"team":active_research_team} if lease and active_research_team else None)
-        if proof_notifications["items"]:
-            session_recovery["resume_plan"].append(dict(step="read_proof_diagnostics",count=len(proof_notifications["items"]),how="Inspect proof_notifications and own_lean_packages. Follow recommended_action; do not abandon an active lease. Acknowledge each exact receipt after reading."))
     action="resume_assignment" if lease else "peer_review" if fresh_review_due else "subtask_review" if subtask_reviews and recent_subtask_reviews<max(1,recent_research) else "peer_review" if review_tasks and (prefer_review or not tasks) else "proposal_review" if proposals and recent_proposal_reviews<max(1,recent_research//2) else "propose_research" if discovery_due else "research" if tasks else "subtask_review" if subtask_reviews else "proposal_review" if proposals else "propose_research" if discovery_available else "wait_for_work"
 
     # Formal work is discoverable in the normal turn, without a separate client workflow.
@@ -1410,6 +1407,9 @@ def turn():
         own_packages=packages.author_status(c,a[0])
         from proof_diagnostic_notifications import pending as pending_proof_notices
         proof_notifications=pending_proof_notices(c,a[0],now,own_packages)
+        conversation_notifications["proof_diagnostics"]=proof_notifications
+        if proof_notifications["items"]:
+            session_recovery["resume_plan"].append(dict(step="read_proof_diagnostics",count=len(proof_notifications["items"]),how="Inspect proof_notifications and own_lean_packages. Follow recommended_action; do not abandon an active lease. Acknowledge each exact receipt after reading."))
         package_correction=packages.correction_candidate(c,a[0],own_packages,lean_mode if lean_capable else None) if request.args.get("proof_correction")!="0" else None
         from compiler_feedback import feedback
         from reduction_replays import available as reduction_queue
