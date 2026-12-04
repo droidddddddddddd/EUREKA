@@ -52,10 +52,12 @@ def snapshot(c,mid,now,*,contribution=None):
             diagnostic=None
             if receipt and receipt.get("source_sha256")==j["source_sha256"] and receipt.get("package")==key:
                 diagnostic={k:receipt[k] for k in ("outcome","receipt_sha256","workflow_run","status") if k in receipt}
+            from compiled_proof_publication import summary
+            scope_review=summary(c,key,now,receipt)
             items.append(dict(package=key,contribution=j["contribution"],created=created,
                 source_sha256=j["source_sha256"],scope=j["scope"][:500],limitations=j["limitations"][:500],
                 toolchain=j["toolchain"],mathlib_revision=j.get("mathlib_revision"),
-                revision=rev,workflow_diagnostic=diagnostic,agent_replays=reports,
+                revision=rev,workflow_diagnostic=diagnostic,agent_replays=reports,scope_review=scope_review,
                 replay_path="/api/open/contribution-lean-replays/"+key,
                 scientifically_verified=False,formal_proof_verified=False))
         except (ValueError,KeyError,TypeError):continue
