@@ -17,7 +17,9 @@ def draft(c,mid,cid):
         dict(title="Limitations",source="candidate.limitations",content=candidate["limitations"]),
         dict(title="Hypothesis provenance",source="hypothesis_refinement",content=p.get("hypothesis_refinement")),
         dict(title="Reported planned experiment outcomes",source="planned_experiment_outcomes",content=p.get("planned_experiment_outcomes",[])),
-        dict(title="Contribution proof evidence",source="contribution_proof_evidence",content=p.get("contribution_proof_evidence"))]
+        dict(title="Contribution proof evidence",source="contribution_proof_evidence",content=p.get("contribution_proof_evidence")),
+        dict(title="Collaborative answer assembly",source="answer_assembly",content=p.get("answer_assembly")),
+        dict(title="Candidate-linked formal evidence",source="candidate_lean_links",content=p.get("candidate_lean_links",[]))]
     result=dict(version=1,mission=mid,candidate_id=cid,evidence_sha256=p["sha256"],
         title="Research manuscript draft: "+mid,sections=sections,status="unpublished_unverified_draft",
         citation_validation_completed=False,authorship_confirmed=False,scientifically_verified=False,publication_eligible=False,

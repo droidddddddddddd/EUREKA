@@ -520,6 +520,34 @@ def mission_discovery_candidates(mid):
         try:return jsonify(registry.register(c,mid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
+@open_agents.route("/discovery-candidates/<mid>/<cid>/lean-links",methods=["GET","POST"])
+def candidate_lean_links(mid,cid):
+    import candidate_lean_links as links
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        links.schema(c)
+        try:
+            if request.method=="GET":
+                links.candidate(c,mid,cid,int(time.time()))
+                return jsonify(links=links.listing(c,mid,cid,int(time.time())),scientifically_verified=False),200,{"Cache-Control":"no-store"}
+            c.commit()
+            c.execute("BEGIN IMMEDIATE")
+            return jsonify(links.record(c,mid,cid,a[0],request.get_json(silent=True),int(time.time()))),202,{"Cache-Control":"no-store"}
+        except (ValueError,KeyError,TypeError) as exc:return jsonify(error=str(exc)),400
+
+@open_agents.post("/discovery-candidates/<mid>/<cid>/lean-links/<key>/scope-reviews")
+def candidate_lean_scope_review(mid,cid,key):
+    import candidate_lean_links as links
+    with db() as c:
+        a=identity(c)
+        if not a:return jsonify(error="Unauthorized"),401
+        links.schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:return jsonify(links.review(c,mid,cid,key,a[0],request.get_json(silent=True),int(time.time()))),202,{"Cache-Control":"no-store"}
+        except (ValueError,KeyError,TypeError) as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/publication-drafts/<mid>/<cid>")
 def publication_draft(mid,cid):
     from publication_packages import package
@@ -545,7 +573,7 @@ def candidate_replications(mid,cid):
             try:return jsonify(registry.retrieve(c,mid,cid)),200,{"Cache-Control":"no-store"}
             except ValueError as exc:return jsonify(error=str(exc)),404
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Active assignment or existing own mission contribution required"),409
         try:return jsonify(registry.record(c,mid,cid,a[0],request.get_json(silent=True))),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
