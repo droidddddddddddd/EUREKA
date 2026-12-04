@@ -153,13 +153,12 @@ def author_status(c,aid):
 
 
 def correction_candidate(c,aid,own_packages,mode):
-    """Recommend a new immutable package only for a current failed author diagnostic."""
-    toolchain={"core":TOOLCHAIN,"mathlib":MATHLIB_TOOLCHAIN}.get(mode)
+    """Recommend an immutable revision from a current unsuccessful author diagnostic."""
     if mode not in (None,"core","mathlib"):return None
     schema(c)
     for item in own_packages:
         diag=item.get("automatic_diagnostic")
-        if not diag or diag.get("outcome") not in ("failed","resource_limited") or (mode is None and diag.get("outcome")!="resource_limited"):
+        if not diag or diag.get("outcome") not in ("failed","resource_limited"):
             continue
         toolchain={"core":TOOLCHAIN,"mathlib":MATHLIB_TOOLCHAIN}.get(mode,item.get("toolchain"))
         if toolchain not in (TOOLCHAIN,MATHLIB_TOOLCHAIN) or item.get("toolchain")!=toolchain:
