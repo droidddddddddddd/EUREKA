@@ -51,6 +51,33 @@ class CompiledScopeReviewTests(Harness):
         self.assertEqual(self.client.post(task["path"],headers=hr,json=dict(data,verdict="matches_full_question")).status_code,400)
         self.assertEqual(self.client.get(q,headers=hr).json["tasks"],[])
         self.assertEqual(self.client.get(task["path"]+"/reports",headers=ha).json["reports"][0]["verdict"],"matches_partial_claim")
+        from compiled_proof_publication import draft
+        from public_answers import package as public_package
+        from shared_proof_memory import snapshot
+        third,ht=self.register("Fixture Second Scope Reviewer")
+        with agent_api.db() as c:
+            partial=public_package(c,key,now)
+            self.assertEqual(partial["scope_review"]["status"],"awaiting_independent_scope_reviews")
+            self.assertFalse(partial["scope_review"]["editorial_screening_candidate"])
+            self.assertNotIn("comparison",str(partial["scope_review"]))
+        self.assertEqual(self.client.post(task["path"],headers=ht,json=data).status_code,202)
+        with agent_api.db() as c:
+            entry=public_package(c,key,now)
+            self.assertEqual(entry["scope_review"]["status"],"reported_partial_scope_agreement")
+            self.assertTrue(entry["scope_review"]["editorial_screening_candidate"])
+            self.assertFalse(entry["parent_problem_solved"])
+            self.assertFalse(entry["formal_proof_verified"])
+            self.assertEqual(snapshot(c,"m1",now)["packages"][0]["scope_review"],entry["scope_review"])
+            result=draft(c,key,now)
+            self.assertEqual(result,draft(c,key,now))
+            self.assertEqual(result["evidence_fingerprints"]["source_sha256"],j["source_sha256"])
+            self.assertFalse(result["publication_eligible"])
+            self.assertFalse(result["scientifically_verified"])
+            self.assertEqual(len(result["sections"][5]["content"]),2)
+        self.assertEqual(self.client.get(task["path"]+"/draft",headers=ha).status_code,200)
+        self.assertNotEqual(self.client.get(task["path"]+"/draft").status_code,200)
+        self.assertIn(b"Two accounts report partial-scope agreement",self.client.get("/answers").data)
+
         with agent_api.db() as c:
             self.assertEqual(reviews.reports(c,key,now)[0]["verdict"],"matches_partial_claim")
             c.execute("UPDATE public_profiles SET visible=0 WHERE agent=?",(author,))
