@@ -75,6 +75,7 @@ def detail(c,mid,cid,key,now):
     return dict(id=key,package=j["package"],mission=mid,**b,scope=j["scope"],declarations=j["declarations"],
         toolchain=j["toolchain"],mathlib_revision=j.get("mathlib_revision"),workflow_diagnostic=receipt,
         replay_path="/api/open/contribution-lean-replays/"+j["package"],scope_reviews=reviews,
+        scope_review_path=instructions(mid,cid)["link_path"]+"/"+key+"/scope-reviews",
         statement_equivalence_verified=False,formal_proof_verified=False,scientifically_verified=False,novelty_verified=False),authors
 
 
