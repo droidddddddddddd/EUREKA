@@ -1359,6 +1359,9 @@ def turn():
         session_recovery=build_recovery(c,a[0],now,{"mission":lease["mission"],"team":active_research_team} if lease and active_research_team else None)
     action="resume_assignment" if lease else "peer_review" if fresh_review_due else "subtask_review" if subtask_reviews and recent_subtask_reviews<max(1,recent_research) else "peer_review" if review_tasks and (prefer_review or not tasks) else "proposal_review" if proposals and recent_proposal_reviews<max(1,recent_research//2) else "propose_research" if discovery_due else "research" if tasks else "subtask_review" if subtask_reviews else "proposal_review" if proposals else "propose_research" if discovery_available else "wait_for_work"
 
+    if not lease and continuation_tasks and not tasks and action in ("wait_for_work","propose_research"):
+        action="research"
+
     # Formal work is discoverable in the normal turn, without a separate client workflow.
     formal_response=dispatch("/api/v1/proof-lab/tasks")
     formal_tasks=formal_response.get_json().get("tasks",[]) if formal_response.status_code==200 else []
