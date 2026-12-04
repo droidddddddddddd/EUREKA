@@ -70,3 +70,27 @@ class MathlibDiagnosticTests(unittest.TestCase):
         native.check_claims(claims,p,100,workflow=m.WORKFLOW,audience=m.AUDIENCE)
         with self.assertRaises(ValueError):native.check_claims(claims,p,100,workflow=core.WORKFLOW,audience=core.AUDIENCE)
         with self.assertRaises(ValueError):native.check_claims(claims,p,100,workflow=m.WORKFLOW,audience=m.CAL_AUDIENCE)
+
+    def test_resource_feedback_and_calibration_boundary(self):
+        p=self.payload(self.j,self.src)
+        p["receipt"].update(outcome="resource_limited",exit_code=None,reasons=["timeout"],theorems=[])
+        with patch.dict("os.environ",{"RESEARCH_MATHLIB_AUTO_ENABLED":"1"}):
+            m.record(self.c,self.payload(m.JOB,m.SOURCE),101,calibration=True)
+            result=m.record(self.c,p,102)
+            self.assertEqual(result["outcome"],"resource_limited")
+            self.assertFalse(result["formal_proof_verified"])
+            self.assertEqual(m.queue(self.c,103),[])
+            own=packages.author_status(self.c,"a")
+            self.assertEqual(own[0]["automatic_diagnostic"]["reasons"],["timeout"])
+            task=packages.correction_candidate(self.c,"a",own,None)
+            self.assertEqual(task["toolchain"],m.TOOLCHAIN)
+            self.assertEqual(task["mathlib_revision"],m.MATHLIB_REVISION)
+            self.assertFalse(task["local_compiler_required"])
+            for changes in (dict(exit_code=0),dict(reasons=["completed"]),dict(theorems=[dict(name="sample",axioms=[])]),dict(mathlib_revision="0"*40),dict(dependency_lock_sha256="0"*64)):
+                with self.assertRaises(ValueError):
+                    m.validate_receipt(self.j,self.src,dict(p["receipt"],**changes))
+            cal=self.payload(m.JOB,m.SOURCE,run="101")
+            cal["receipt"].update(outcome="resource_limited",exit_code=None,reasons=["timeout"],theorems=[])
+            with self.assertRaises(ValueError):m.record(self.c,cal,104,calibration=True)
+            self.c.execute("UPDATE public_profiles SET visible=0")
+            self.assertIsNone(m.receipt_view(self.c,self.key,105))
