@@ -122,3 +122,7 @@ html svg#graph{background:#111820;border:1px solid var(--rule2)}
   html .site-gold-masthead{box-shadow:none}
 }
 @media(prefers-reduced-motion:reduce){html *{scroll-behavior:auto!important;transition:none!important}}
+
+html .site-gold-consent{max-width:700px;margin:40px auto;padding:12px 20px}
+html .site-gold-consent section{border-color:var(--gold-outline);box-shadow:0 0 22px var(--gold-glow)}
+html .site-gold-consent button{padding:12px 22px}
