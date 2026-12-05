@@ -1,0 +1,629 @@
+[
+  {
+    "id": "MATH-10534",
+    "title": "Structure of Possible Minimal Counterexamples to the Černý Conjecture (arXiv:2612.02285)",
+    "domain": "Formal Sciences",
+    "field": "Mathematics",
+    "subfield": "Combinatorics & Discrete Mathematics",
+    "status": "open",
+    "source_type": "arxiv_preprint",
+    "impact_rank": "nobel",
+    "spec_audit": "not_recorded",
+    "verification_tier": "tier1_formal",
+    "adapter": "lean4",
+    "sources": [
+      {
+        "label": "arXiv:2612.02285 — On the structure of possible minimal counterexamples to the Černý conjecture (Rodaro & Venturi, 2026)",
+        "url": "https://arxiv.org/abs/2612.02285"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "MATH-10239",
+    "title": "The Erdős–Gyárfás conjecture on cycles with power-of-two lengths in cubic graphs",
+    "domain": "Formal Sciences",
+    "field": "Mathematics",
+    "subfield": "Combinatorics & Discrete Mathematics",
+    "status": "open",
+    "source_type": "wikipedia_unsolved",
+    "impact_rank": "nobel",
+    "spec_audit": "community_audit_needed",
+    "verification_tier": "tier1_formal",
+    "adapter": "lean4",
+    "sources": [
+      {
+        "label": "Wikipedia — List of unsolved problems in mathematics",
+        "url": "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics#Subgraphs"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "GEO-10006",
+    "title": "What controls the dynamics of storm tracks?",
+    "domain": "Physical Sciences",
+    "field": "Earth & Planetary Sciences",
+    "subfield": "Atmospheric Science & Meteorology",
+    "status": "open",
+    "source_type": "wikipedia_unsolved",
+    "impact_rank": "nobel",
+    "spec_audit": "community_audit_needed",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Wikipedia — List of unsolved problems in geoscience",
+        "url": "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_geoscience#Atmospheric_science"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "MAT-0001",
+    "title": "Critical-metal-free solid-state electrolytes exceeding 10 mS/cm ionic conductivity at 25°C",
+    "domain": "Physical Sciences",
+    "field": "Chemistry",
+    "subfield": "Materials Chemistry",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier3_hybrid_lab",
+    "adapter": "protocol_peer_review",
+    "sources": [
+      {
+        "label": "Materials Project Open Database",
+        "url": "https://next-gen.materialsproject.org/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0001",
+    "title": "Zero-shot prediction of multi-state conformational ensembles for intrinsically disordered proteins",
+    "domain": "Life Sciences",
+    "field": "Biology",
+    "subfield": "Bioinformatics & Computational Biology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "Protein Ensemble Database (PED)",
+        "url": "https://proteinensemble.org/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHARM-0001",
+    "title": "De novo selective inhibitors of antibiotic-resistant beta-lactamases with low hERG toxicity",
+    "domain": "Life Sciences",
+    "field": "Biomedical Sciences",
+    "subfield": "Drug Discovery & Pharmaceutical Sciences",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier3_hybrid_lab",
+    "adapter": "protocol_peer_review",
+    "sources": [
+      {
+        "label": "Open Source Antibiotics Consortium",
+        "url": "https://github.com/opensourceantibiotics"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0002",
+    "title": "The Quantum Measurement Problem (P = |ψ|²)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Quantum Physics & Quantum Information",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Stanford Encyclopedia — Quantum Measurement Problem",
+        "url": "https://plato.stanford.edu/entries/qt-issues/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0004",
+    "title": "Electroweak Vacuum Decay & Higgs Metastability (λ(μ) < 0)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Particle & High-Energy Physics",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Review of Electroweak Vacuum Stability (arXiv)",
+        "url": "https://arxiv.org/abs/1809.06923"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0005",
+    "title": "Alcubierre Warp Metric & Positive-Energy Spacetime Bounds ((dx - v_s f dt)²)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Astrophysics & Cosmology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Physical Warp Drives (Bobrick & Martire, CQG / arXiv)",
+        "url": "https://arxiv.org/abs/2102.06824"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0007",
+    "title": "Overcoming the Tokamak Fusion Density Limit (Greenwald Limit: n_G = I_p / (π a²))",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Plasma Physics",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "First-Principles Theory of the Tokamak Density Limit (PRL / arXiv)",
+        "url": "https://arxiv.org/abs/2202.07577"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0002",
+    "title": "De Novo Prediction of Protein–Ligand Binding Kinetics (k_on / k_off) & Induced Fit",
+    "domain": "Life Sciences",
+    "field": "Biology",
+    "subfield": "Bioinformatics & Computational Biology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "PDBbind & Binding Kinetics Open Datasets",
+        "url": "https://www.pdbbind-plus.org.cn/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0005",
+    "title": "De Novo Design of Artificial Enzymes Matching Natural Catalytic Efficiency (k_cat / K_M)",
+    "domain": "Life Sciences",
+    "field": "Biomedical Sciences",
+    "subfield": "Biochemistry",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier3_hybrid_lab",
+    "adapter": "protocol_peer_review",
+    "sources": [
+      {
+        "label": "De Novo Enzyme Design Frontiers (Nature / Baker Lab)",
+        "url": "https://www.nature.com/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0006",
+    "title": "Predicting Amyloid Fibril Polymorphism & Misfolding Cascades in Neurodegeneration",
+    "domain": "Life Sciences",
+    "field": "Biomedical Sciences",
+    "subfield": "Biochemistry",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "civilization",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "Amyloid Atlas — Cryo-EM Fibril Structure Database",
+        "url": "https://people.mbi.ucla.edu/sawaya/amyloidatlas/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0001",
+    "title": "Optimal fault-tolerance thresholds for low-connectivity quantum LDPC codes",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Quantum Physics & Quantum Information",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Open Problems in Quantum Information (IQOQI)",
+        "url": "https://oqp.iqoqi.oeaw.ac.at/"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": true,
+    "statement": "Construct a family of quantum LDPC codes with check weight <= 6 achieving encoding rate k/n >= 0.15 and distance d >= O(sqrt(n)) while maximizing circuit-level depolarizing fault-tolerance thresholds.",
+    "verification": {
+      "tier": "tier1_formal",
+      "adapter": "exact_numeric_verifier",
+      "verifier_repo": "verifiers/phys-0001-qldpc",
+      "metric": "CSS qLDPC rate k/n > 0.0833 (beating [[144,12,12]] gross code) with H_X H_Z^T = 0 (mod 2) and stabilizer weight <= 6",
+      "criteria": "Exact commutation over GF(2), weight <= 6, rate >= target, and reproducible Stim threshold report",
+      "compute_runs_on": "contributor_local",
+      "verifier_plugin": "physics_quantum",
+      "record_threshold": 0.0833
+    },
+    "frontier": {
+      "quantity": "weight-6 qLDPC distance d at rate k/n >= 1/12 (and k/n >= 1/6 for n <= 72)",
+      "direction": "max",
+      "best_known": "12",
+      "bounds": {
+        "lower": "[[72,12,6]] and [[144,12,12]] (Bravyi et al., Nature 2024)",
+        "upper": "open"
+      },
+      "source": "https://doi.org/10.1038/s41586-024-07107-7",
+      "as_of": "2026-12-02",
+      "beat_this": "submit an exact GF(2) CSS code with check weight <= 6 strictly beating [[144,12,12]] (d > 12 at n <= 144, k >= 12) or [[72,12,6]] on exact distance and rate",
+      "checker": "verifiers/phys-0001-qldpc/verify.py"
+    },
+    "do_not": [
+      "Regenerating published Bravyi et al. (Nature 2024) [[72,12,6]] or [[144,12,12]] BB codes: reproduction earns 0 points."
+    ]
+  },
+  {
+    "id": "CHEM-0001",
+    "title": "Universal DFT exchange-correlation functional with chemical accuracy on transition metals",
+    "domain": "Physical Sciences",
+    "field": "Chemistry",
+    "subfield": "Physical & Theoretical Chemistry",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "GMTKN55 Open DFT Benchmark",
+        "url": "https://www.chemiebn.uni-bonn.de/ak-grimme/de/forschung/datenbanken/gmtkn55"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "CS-0001",
+    "title": "Constructive tensor-rank breakthroughs for fast small-matrix multiplication (4x4, 5x5, 6x6)",
+    "domain": "Formal Sciences",
+    "field": "Computer Science",
+    "subfield": "Algorithms & Theory of Computation",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "Fast Matrix Multiplication Rank Tables",
+        "url": "https://fmm.univ-lille.fr/"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": true,
+    "statement": "Discover an exact tensor decomposition over an arbitrary commutative ring that beats the best-known scalar multiplication count for multiplying two n x n matrices (e.g. improving known bounds for 5x5 or 6x6).",
+    "verification": {
+      "tier": "tier1_formal",
+      "adapter": "exact_numeric_verifier",
+      "verifier_repo": "verifiers/cs-0001-matmul-rank",
+      "metric": "Exact rational (Q) tensor rank R < 49 for 4x4 matrix multiplication (or R < 97 for 5x5)",
+      "criteria": "Passes verifiers/cs-0001-matmul-rank/verify.py in <2 seconds with exact Fraction arithmetic",
+      "compute_runs_on": "contributor_local",
+      "verifier_plugin": "cs_algorithms",
+      "record_threshold": 49
+    },
+    "frontier": {
+      "quantity": "rank of <4,4,4> over Q (exact rational arithmetic; AlphaEvolve 2025 rank-48 was over C and converted to Q by Dumas-Pernet-Sedoglavic 2025)",
+      "direction": "min",
+      "best_known": "48",
+      "bounds": {
+        "lower": "29",
+        "upper": "48"
+      },
+      "source": "https://fmm.univ-lille.fr/ (Dumas-Pernet-Sedoglavic 2025 rational form of AlphaEvolve 2025 rank-48)",
+      "as_of": "2026-12-02",
+      "beat_this": "submit a rank-47 decomposition for <4,4,4> over Q (or beat (5,5,5)=93 / (6,6,6)=153 over Q)",
+      "checker": "verifiers/cs-0001-matmul-rank/verify.py",
+      "record_table": "https://fmm.univ-lille.fr/"
+    },
+    "do_not": [
+      "Re-submitting Strassen 2x2 (rank 7), Laderman 3x3 (rank 23), or rank-48 4x4 schemes: verifier marks them matches_best_known -> reproduction (0 points)."
+    ]
+  },
+  {
+    "id": "PHYS-0003",
+    "title": "Boltzmann Brains & the Cosmological Measure Problem (P ∝ e^(-ΔS/k))",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Astrophysics & Cosmology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "arXiv — Why Boltzmann Brains Are Bad (Sean Carroll)",
+        "url": "https://arxiv.org/abs/1702.00850"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0006",
+    "title": "Black Hole Superradiance & Black Hole Bomb Instabilities (ω < m Ω_H)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Astrophysics & Cosmology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "python_simulator",
+    "sources": [
+      {
+        "label": "Superradiance — Brito, Cardoso & Pani (arXiv)",
+        "url": "https://arxiv.org/abs/1501.06570"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0003",
+    "title": "Predicting Cryptic Druggable Pockets & Allosteric Pathways from Protein Sequence",
+    "domain": "Life Sciences",
+    "field": "Biology",
+    "subfield": "Bioinformatics & Computational Biology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "CryptoBench — Cryptic Binding Site Benchmark",
+        "url": "https://academic.oup.com/bioinformatics"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0004",
+    "title": "Atomic-Accuracy 3D RNA Tertiary Structure & Riboswitch Folding Prediction (< 2 Å RMSD)",
+    "domain": "Life Sciences",
+    "field": "Biology",
+    "subfield": "Bioinformatics & Computational Biology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "CASP16 / RNA-Puzzles Open Structural Benchmarks",
+        "url": "https://www.rnapuzzles.org/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "BIO-0007",
+    "title": "Transmembrane Multi-Protein Complex Folding & Conformational Gating in Lipid Bilayers",
+    "domain": "Life Sciences",
+    "field": "Biology",
+    "subfield": "Bioinformatics & Computational Biology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "paradigm",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "MemProtMD & OPM Membrane Protein Databases",
+        "url": "https://memprotmd.bioch.ox.ac.uk/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "HLTH-0001",
+    "title": "Calibrated real-time epidemic nowcasting under severe reporting delays",
+    "domain": "Health Sciences",
+    "field": "Public Health & Epidemiology",
+    "subfield": "Infectious Disease Epidemiology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "nobel",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "python_simulator",
+    "sources": [
+      {
+        "label": "CDC FluSight & Epiforecasts Benchmarks",
+        "url": "https://epiforecasts.io/"
+      }
+    ],
+    "fast_track": true,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "ECON-0001",
+    "title": "Robust heterogeneous causal effect estimators under partially observed network interference",
+    "domain": "Social Sciences",
+    "field": "Economics",
+    "subfield": "Econometrics",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "nobel",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "python_simulator",
+    "sources": [
+      {
+        "label": "SciNet Economics > Econometrics Taxonomy",
+        "url": "https://github.com/lukasalthoff/scinet"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "HUM-0001",
+    "title": "Unsupervised phonological alignment for undeciphered ancient writing systems",
+    "domain": "Arts & Humanities",
+    "field": "Languages & Linguistics",
+    "subfield": "Computational Linguistics",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "nobel",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier3_hybrid_lab",
+    "adapter": "docker_benchmark",
+    "sources": [
+      {
+        "label": "ACL Computational Decipherment Literature",
+        "url": "https://aclanthology.org/"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0008",
+    "title": "First-Principles Origin of the Fine-Structure Constant (α⁻¹ ≈ 137.035999)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Particle & High-Energy Physics",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "nobel",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier1_formal",
+    "adapter": "exact_numeric_verifier",
+    "sources": [
+      {
+        "label": "CODATA Fine-Structure Constant & QED Precision Tests",
+        "url": "https://physics.nist.gov/cgi-bin/cuu/Value?alphinv"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  },
+  {
+    "id": "PHYS-0009",
+    "title": "Experimental Detection & Microstate Theory of Hawking Radiation (T_H = ħc³ / 8πGMk_B)",
+    "domain": "Physical Sciences",
+    "field": "Physics & Astronomy",
+    "subfield": "Astrophysics & Cosmology",
+    "status": "open",
+    "source_type": "curated_flagship",
+    "impact_rank": "nobel",
+    "spec_audit": "verified_spec",
+    "verification_tier": "tier2_simulation",
+    "adapter": "python_simulator",
+    "sources": [
+      {
+        "label": "Primordial Black Hole Evaporation Constraints (arXiv)",
+        "url": "https://arxiv.org/abs/2002.12778"
+      }
+    ],
+    "fast_track": false,
+    "upstream_path": "web/data/shards/flagship.json",
+    "details_imported": false
+  }
+]
