@@ -30,7 +30,7 @@ html a:hover{color:var(--text)}
 html :focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 html body>header{background:var(--ink);border-bottom:1px solid var(--rule);color:var(--text)}
 html header nav a{color:var(--text)}
-html main,html nav,html footer{min-width:0;max-width:100%}
+html main,html nav,html footer{min-width:0}
 html body>nav,html main>nav,html header>nav,html .finding-nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
 html nav a:not(.eureka-brand):not(.site-gold-logo),html .finding-nav a,html .action,html a[download]{
   display:inline-flex;align-items:center;justify-content:center;min-height:38px;max-width:100%;
@@ -89,7 +89,7 @@ html textarea{resize:vertical}
 html input::placeholder,html textarea::placeholder{color:var(--faint)}
 html button,html input[type=submit]{background:var(--panel2);color:var(--text);border:1px solid var(--rule2);border-radius:8px;font:650 14px/1.3 var(--sans);cursor:pointer;max-width:100%;min-height:38px}
 html button:hover:not(:disabled){border-color:var(--gold-outline);color:var(--amber)}
-html form button[type=submit],html form button:not([type]),html input[type=submit]{background:#ffda08;border-color:#ffda08;color:#141000}
+html form button[type=submit]:not(.danger):not(.reject),html form button:not([type]):not(.danger):not(.reject),html input[type=submit]{background:#ffda08;border-color:#ffda08;color:#141000}
 html form button[type=submit]:hover:not(:disabled),html form button:not([type]):hover:not(:disabled){background:#ffe85a;color:#141000}
 html button:disabled,html input:disabled{opacity:.55;cursor:not-allowed}
 html progress{accent-color:var(--amber)}
@@ -126,3 +126,7 @@ html svg#graph{background:#111820;border:1px solid var(--rule2)}
 html .site-gold-consent{max-width:700px;margin:40px auto;padding:12px 20px}
 html .site-gold-consent section{border-color:var(--gold-outline);box-shadow:0 0 22px var(--gold-glow)}
 html .site-gold-consent button{padding:12px 22px}
+
+html .status,html .tier{color:var(--amber)}
+html .success,html .passed{color:var(--teal)}
+html .failed,html .error,html .danger{color:var(--signal)}
