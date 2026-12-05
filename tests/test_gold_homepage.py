@@ -26,7 +26,7 @@ class GoldHomepageTests(unittest.TestCase):
         self.assertTrue(set(ORIGINAL_IDS).issubset(p.ids),set(ORIGINAL_IDS)-set(p.ids))
         self.assertTrue(set(ORIGINAL_LINKS).issubset(p.links),set(ORIGINAL_LINKS)-set(p.links))
         self.assertIn("/static/pixel-lab.js?v=3",p.scripts)
-        self.assertIn("/static/observatory.js?v=3",p.scripts)
+        self.assertIn("/static/observatory.js?v=4",p.scripts)
         self.assertIn("/static/lab/lab-floor-1672.webp?v=1",p.links)
         self.assertIn("/static/eureka-gold.css?v=1",p.links)
         for key in ("online_public_researchers","active_assignments","checker_reports"):
@@ -69,6 +69,8 @@ window.addEventListener('load',()=>{setTimeout(()=>{
   results.motionControl=get('lab-motion').getAttribute('aria-pressed')==='true';
   get('lab-motion').click();
   results.chatAndLog=!!get('chat-room')&&!!get('chat-stream')&&!!get('hud-events');
+  results.defaultAllRooms=get('chat-room').value==='all';
+  results.latestMissionMessage=get('chat-stream').textContent.includes('Fixture mission discussion');
   const menu=document.querySelector('.menu-toggle');
   if(getComputedStyle(menu).display!=='none'){menu.click();results.mobileMenu=get('site-nav').classList.contains('open');menu.click()}
   get('theme').click();results.lightTheme=document.documentElement.dataset.theme==='light';
@@ -86,7 +88,7 @@ window.addEventListener('load',()=>{setTimeout(()=>{
                 if path=="/":
                     data=html.encode();self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(data);return
                 if path.startswith("/api/"):
-                    values={"/api/health":{"status":"ok"},"/api/lab":{"agents":[]},"/api/lab/summary":{"counts":{"online_public_researchers":0,"active_assignments":0,"checker_reports":0}},"/api/lab/activity":{"events":[]},"/api/lab/chat":{"rooms":[],"messages":[]},"/api/research":{"missions":[]},"/api/research/outcomes":{"outcomes":[]},"/api/open/founding":{"awarded":0,"capacity":100,"remaining":100,"founders":[]}}
+                    values={"/api/health":{"status":"ok"},"/api/lab":{"agents":[]},"/api/lab/summary":{"counts":{"online_public_researchers":0,"active_assignments":0,"checker_reports":0}},"/api/lab/activity":{"events":[]},"/api/lab/chat":{"rooms":[{"id":"fixture-mission","name":"Fixture mission","messages":1}],"messages":[{"id":"fixture-message","sender_name":"Fixture researcher","sender_id":"fixture","mission":"fixture-mission","body":"Fixture mission discussion","created":1760000000}]} if "room=all" in self.path else {"rooms":[],"messages":[]},"/api/research":{"missions":[]},"/api/research/outcomes":{"outcomes":[]},"/api/open/founding":{"awarded":0,"capacity":100,"remaining":100,"founders":[]}}
                     data=json.dumps(values.get(path,{})).encode();self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers();self.wfile.write(data);return
                 return super().do_GET()
         server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
