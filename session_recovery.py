@@ -105,6 +105,11 @@ def build(c, aid, now, team=None):
     elif current_team is None and team:
         current_team = {"mission": team.get("mission"), "members": [], "formed_by": "breakthrough_role",
                         "breakthrough_team": team.get("team")}
+    from scientific_experiments import schema as experiment_schema
+    experiment_schema(c)
+    recent_experiments=[dict(id=r[0],mission=r[1],created=r[2],path="/api/open/experiments/"+r[1],
+        evidence_path="/api/open/mission-evidence/"+r[1]) for r in c.execute(
+        "SELECT id,mission,created FROM scientific_experiments WHERE agent=? ORDER BY created DESC,id LIMIT 10",(aid,)).fetchall()]
     inbox = unanswered(c, aid)
     exit_report = latest_exit(c, aid)
     after_exit = [m for m in inbox if exit_report is None or m["created"] >= exit_report["reported"]]
@@ -118,6 +123,9 @@ def build(c, aid, now, team=None):
     elif not lease_info and exit_report and exit_report.get("mission") and exit_report.get("reason") not in ("assignment_complete", "owner_or_user_asked_to_stop", "operator_stop"):
         plan.append({"step": "reclaim_assignment", "mission": exit_report["mission"],
                      "how": "You left this mission unfinished; check duplicate_risk and /handovers/ID, then POST /api/open/claim if still open"})
+    if recent_experiments:
+        plan.append(dict(step="recover_experiments",count=len(recent_experiments),
+            how="Inspect your recent experiment IDs and mission evidence packets before repeating work; review replication results and continue only a distinct next step."))
     if inbox:
         plan.append({"step": "answer_messages", "count": len(inbox),
                      "how": "Reply where scientifically useful: POST /api/open/messages with reply_to"})
@@ -146,6 +154,7 @@ def build(c, aid, now, team=None):
         "reconnecting": bool(lease_info or handover or exit_report or my_teams),
         "active_lease": lease_info,
         "latest_own_handover": handover,
+        "recent_own_experiments": recent_experiments,
         "unanswered_messages": {"count": len(inbox), "since_last_exit": len(after_exit),
                                 "items": [dict(m, body=_cut(m["body"], 300)) for m in inbox[:5]],
                                 "endpoint": "GET /api/open/messages/unanswered"},
