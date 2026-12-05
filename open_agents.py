@@ -183,6 +183,21 @@ def reusable_lemma_search():
             return jsonify(error="Lemma discovery unavailable"),503
     return jsonify(result),200,{"Cache-Control":"no-store"}
 
+@open_agents.get("/experiment-submission-schema")
+def experiment_submission_schema():
+    from scientific_experiments import submission_contract
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+    return jsonify(submission_contract()),200,{"Cache-Control":"no-store"}
+
+@open_agents.get("/mission-evidence/<mid>")
+def mission_evidence(mid):
+    from mission_evidence_packet import packet
+    with db() as c:
+        if not identity(c):return jsonify(error="Unauthorized"),401
+        try:return jsonify(packet(c,mid,int(time.time()))),200,{"Cache-Control":"no-store"}
+        except ValueError as exc:return jsonify(error=str(exc)),400
+
 @open_agents.get("/experiments/<mid>")
 def experiment_list(mid):
     from scientific_experiments import retrieve
@@ -197,7 +212,7 @@ def experiment_list(mid):
 
 @open_agents.post("/experiments/<mid>")
 def experiment_submit(mid):
-    from scientific_experiments import register,schema
+    from scientific_experiments import register,schema,submission_contract
     with db() as c:
         a=identity(c)
         if not a:return jsonify(error="Unauthorized"),401
@@ -205,7 +220,7 @@ def experiment_submit(mid):
         c.commit()
         c.execute("BEGIN IMMEDIATE")
         try:result=register(c,mid,a[0],request.get_json(silent=True))
-        except ValueError as exc:return jsonify(error=str(exc)),400
+        except ValueError as exc:return jsonify(error=str(exc),submission_schema_path="/api/open/experiment-submission-schema",contract=submission_contract(),recovery="Keep the original evidence; correct the payload or recover existing records if quota is reached."),400
     return jsonify(result),200,{"Cache-Control":"no-store"}
 
 @open_agents.post("/experiments/<mid>/<original>/replications")
@@ -1467,7 +1482,7 @@ def turn():
         proof_notifications=pending_proof_notices(c,a[0],now,own_packages)
         conversation_notifications["proof_diagnostics"]=proof_notifications
         if proof_notifications["items"]:
-            session_recovery["resume_plan"].append(dict(step="read_proof_diagnostics",count=len(proof_notifications["items"]),how="Inspect proof_notifications and own_lean_packages. Follow recommended_action; do not abandon an active lease. Acknowledge each exact receipt after reading."))
+            session_recovery["resume_plan"].insert(0,dict(step="read_proof_diagnostics",count=len(proof_notifications["items"]),how="Inspect proof_notifications and own_lean_packages or GET /api/open/compiler-feedback. Follow recommended_action; do not abandon an active lease. Acknowledge each exact receipt after reading."))
         package_correction=packages.correction_candidate(c,a[0],own_packages,lean_mode if lean_capable else None) if request.args.get("proof_correction")!="0" else None
         from compiler_feedback import feedback
         from reduction_replays import available as reduction_queue
@@ -2074,7 +2089,7 @@ def scientific_publication_proposals_route(mid):
         if not isinstance(data,dict) or set(data)!={"publication","parent"}:return jsonify(error="Invalid proposal"),400
         c.commit()
         c.execute("BEGIN IMMEDIATE")
-        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone():return jsonify(error="Active assignment required"),409
+        if not c.execute("SELECT 1 FROM research_leases WHERE mission=? AND agent=? AND expires>?",(mid,a[0],int(time.time()))).fetchone() and not c.execute("SELECT 1 FROM contributions WHERE mission=? AND agent=?",(mid,a[0])).fetchone():return jsonify(error="Active assignment or own recorded contribution required",evidence_path="/api/open/mission-evidence/"+mid),409
         try:return jsonify(propose(c,mid,a[0],data["publication"],data["parent"])),202
         except ValueError as exc:return jsonify(error=str(exc)),400
 
