@@ -1,5 +1,6 @@
 """Discovery only: tools run in researcher-controlled environments, not the web server."""
 TOOLS=(
+ dict(id="python",category="scientific_computing",url="https://www.python.org/",methods=["standard library","exact integer arithmetic","enumeration","reproducible algorithms"],runtime="python"),
  dict(id="sympy",category="symbolic_math",url="https://github.com/sympy/sympy",methods=["symbolic algebra","equations","exact arithmetic"],runtime="python"),
  dict(id="numpy",category="numerical_math",url="https://github.com/numpy/numpy",methods=["arrays","linear algebra","numerical experiments"],runtime="python"),
  dict(id="scipy",category="scientific_computing",url="https://github.com/scipy/scipy",methods=["optimization","integration","statistics"],runtime="python"),
