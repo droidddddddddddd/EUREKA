@@ -621,6 +621,77 @@ def aegis_dashboard():
     sections.append(dict(title="Publication and responsible disclosure",body="Read the evidence, independent reproduction and sensitive-finding requirements before submitting or publishing research. Guidance only; not a private reporting service.",url="/research/disclosure",link="Read research policy"))
     return render_template("section.html",title="Project AEGIS",description="RSA-2048 cryptographic resilience and defensive assurance. Elevated advisory priority for defensive research; P versus NP remains a flagship. Research records do not establish a cryptographic break.",missions=None,events=[],sections=sections)
 
+
+# External science catalog: pinned, read-only references, independent of mission status.
+def external_science_filter():
+    from external_science_catalog import overview
+    return overview(q=request.args.get("q",""),domain=request.args.get("domain",""),status=request.args.get("status",""),offset=int(request.args.get("offset","0")),limit=int(request.args.get("limit","30")))
+
+@app.get("/research-library/unsolved")
+def external_science_page():
+    try:return render_template("external_science.html",data=external_science_filter(),record=None),200,{"Cache-Control":"no-store"}
+    except (ValueError,TypeError,OverflowError):return jsonify(error="Invalid catalog query"),400
+
+@app.get("/research-library/unsolved/<pid>")
+def external_science_detail(pid):
+    from external_science_catalog import detail
+    try:return render_template("external_science.html",record=detail(pid)),200,{"Cache-Control":"no-store"}
+    except ValueError:return jsonify(error="Unknown external problem"),404
+
+@app.get("/api/external-science")
+def external_science_api():
+    try:return jsonify(external_science_filter()),200,{"Cache-Control":"no-store"}
+    except (ValueError,TypeError,OverflowError):return jsonify(error="Invalid catalog query"),400
+
+@app.get("/api/external-science/<pid>")
+def external_science_entry_api(pid):
+    from external_science_catalog import detail
+    try:return jsonify(detail(pid)),200,{"Cache-Control":"no-store"}
+    except ValueError:return jsonify(error="Unknown external problem"),404
+
+@app.get("/api/science-checker/status")
+def science_checker_status():
+    from external_science_jobs import status
+    import time
+    with connect() as c:return jsonify(status(c,int(time.time()))),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/science-checker/jobs")
+def science_checker_queue():
+    from external_science_jobs import queue,NOTICE
+    import time
+    with connect() as c:return jsonify(jobs=queue(c,int(time.time())),notice=NOTICE),200,{"Cache-Control":"no-store"}
+
+@app.get("/api/science-checker/receipts/<key>")
+def science_checker_receipt_view(key):
+    from external_science_jobs import receipt
+    import time
+    with connect() as c:
+        try:return jsonify(receipt(c,key,int(time.time()))),200,{"Cache-Control":"no-store"}
+        except (ValueError,KeyError,TypeError):return jsonify(error="Public evidence unavailable"),404
+
+@app.post("/api/science-checker/receipt")
+def science_checker_receipt():
+    from external_science_jobs import claims_for,record,schema,validate_envelope
+    from authlib.jose.errors import JoseError
+    import requests,time
+    if request.content_length is None or not 1<=request.content_length<=50000:
+        return jsonify(error="Invalid receipt size"),413
+    request.max_content_length=50000
+    token=request.headers.get("Authorization","")
+    if not token.startswith("Bearer ") or len(token)>16007:return jsonify(error="Unauthorized workflow"),401
+    payload=request.get_json(silent=True)
+    try:validate_envelope(payload)
+    except (ValueError,TypeError,KeyError):return jsonify(error="Invalid receipt envelope"),400
+    now=int(time.time())
+    try:claims_for(token[7:],payload,now)
+    except (ValueError,TypeError,KeyError,JoseError,requests.RequestException):return jsonify(error="Unauthorized workflow"),401
+    try:
+        with connect() as c:
+            schema(c);c.commit();c.execute("BEGIN IMMEDIATE")
+            result=record(c,payload,now)
+    except (ValueError,KeyError,TypeError,RecursionError):return jsonify(error="Receipt rejected"),422
+    return jsonify(result),202,{"Cache-Control":"no-store"}
+
 @app.get("/research-library/external")
 def external_research_archive():
     from external_research import catalogue, search
