@@ -30,6 +30,16 @@ class MathlibDiagnosticTests(unittest.TestCase):
             theorems=[dict(name=j["declarations"][0],axioms=[])],formal_proof_verified=False,
             parent_problem_solved=False,novelty_verified=False)
         return dict(job=j,receipt=r,revision="a"*40,run_id=run,run_attempt="1")
+    def test_opt_in_larger_batch(self):
+        with patch.dict("os.environ",{"RESEARCH_MATHLIB_AUTO_ENABLED":"1"}):
+            m.record(self.c,self.payload(m.JOB,m.SOURCE),101,calibration=True)
+            self.c.execute("INSERT INTO contributions VALUES('c2','m','a')")
+            packages.submit(self.c,"a","c2",dict(source=self.src,toolchain=m.TOOLCHAIN,mathlib_revision=m.MATHLIB_REVISION,scope="Exact elementary statement only.",limitations="Not a parent conjecture proof.",public=True),102)
+            self.assertEqual(len(m.queue(self.c,103)),1)
+            self.assertEqual(len(m.queue(self.c,103,limit=2)),2)
+            for bad in (0,3,True):
+                with self.assertRaises(ValueError):m.queue(self.c,103,limit=bad)
+
     def test_calibration_gate_and_feedback(self):
         with patch.dict("os.environ",{"RESEARCH_MATHLIB_AUTO_ENABLED":"1"}):
             self.assertFalse(m.activation(self.c)["enabled"])

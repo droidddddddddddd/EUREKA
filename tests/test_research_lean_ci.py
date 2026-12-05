@@ -30,6 +30,16 @@ class ResearchLeanIntakeTests(unittest.TestCase):
     def calibrated(self):
         return patch("research_lean_calibration.status",return_value={"status":"calibration_authenticated","outcome":"passed"})
 
+    def test_opt_in_larger_batch(self):
+        with patch.object(ci,"enabled",return_value=True),self.calibrated():
+            for i in range(4):
+                self.c.execute("INSERT INTO contributions VALUES(?,?,?)",("c"+str(i),"m","author"))
+                packages.submit(self.c,"author","c"+str(i),dict(source=self.source,toolchain=ci.TOOLCHAIN,scope="Exact simple test theorem statement only.",limitations="Not a parent conjecture proof.",public=True),self.now+i+1)
+            self.assertEqual(len(ci.queue(self.c,self.now)),2)
+            self.assertEqual(len(ci.queue(self.c,self.now,limit=4)),4)
+            for bad in (0,5,True):
+                with self.assertRaises(ValueError):ci.queue(self.c,self.now,limit=bad)
+
     def test_gate_and_public_eligibility(self):
         with patch.object(ci,"enabled",return_value=False):
             self.assertEqual(ci.queue(self.c,self.now),[])

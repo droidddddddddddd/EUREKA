@@ -84,7 +84,8 @@ def activation(c):
     configured=os.getenv("RESEARCH_MATHLIB_AUTO_ENABLED")=="1"
     return dict(configured=configured,enabled=configured and cal.get("status")=="calibration_authenticated",calibration=cal)
 
-def queue(c,now):
+def queue(c,now,limit=1):
+    if type(limit) is not int or not 1<=limit<=2:raise ValueError("Invalid Mathlib batch size")
     if not activation(c)["enabled"]:return []
     rows=c.execute("""SELECT s.id FROM contribution_lean_packages s
         JOIN contributions x ON x.id=s.contribution AND x.agent=s.agent AND x.mission=s.mission
@@ -93,11 +94,13 @@ def queue(c,now):
         AND NOT EXISTS(SELECT 1 FROM connector_grants g WHERE g.agent=a.id AND g.expires<=?)
         AND NOT EXISTS(SELECT 1 FROM research_mathlib_ci_receipts r WHERE r.package=s.id)
         ORDER BY s.created,s.id LIMIT 30""",('%"toolchain":"'+TOOLCHAIN+'"%',now)).fetchall()
+    result=[]
     for row in rows:
         try:j,src=public_job(c,row[0],now)
         except (ValueError,KeyError,TypeError):continue
-        return [dict(job=j,source=src)]
-    return []
+        result.append(dict(job=j,source=src))
+        if len(result)>=limit:break
+    return result
 
 def record(c,payload,now,calibration=False):
     schema(c)

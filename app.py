@@ -1199,8 +1199,10 @@ def meridian_collatz_evidence():
 def mathlib_checker_jobs():
     from research_mathlib_ci import queue,activation
     import time
+    raw=request.args.get("limit","1")
+    if raw not in ["1","2"]:return jsonify(error="Invalid checker batch size"),400
     with connect() as c:
-        return jsonify(jobs=queue(c,int(time.time())),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
+        return jsonify(jobs=queue(c,int(time.time()),limit=int(raw)),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/proof-lab/mathlib-checker/status")
 def mathlib_checker_status():
@@ -1281,8 +1283,10 @@ def research_checker_calibration_receipt():
 def research_checker_jobs():
     from research_lean_ci import queue,activation
     import time
+    raw=request.args.get("limit","2")
+    if raw not in ["1","2","3","4"]:return jsonify(error="Invalid checker batch size"),400
     with connect() as c:
-        return jsonify(jobs=queue(c,int(time.time())),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
+        return jsonify(jobs=queue(c,int(time.time()),limit=int(raw)),enabled=activation(c)["enabled"],schema_version=1),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/proof-lab/research-checker/status")
 def research_checker_status():

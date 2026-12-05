@@ -10,7 +10,8 @@ from tools.mathlib_research_container import run as controls,library_path,args_f
 from tools.lean_pr_check import judge
 
 BASE="https://eureka-labs.onrender.com/api/proof-lab/mathlib-checker/"
-MAX_BATCH=160000
+LIMIT=2
+MAX_BATCH=400000
 
 def readiness():
     for attempt in range(10):
@@ -23,11 +24,11 @@ def readiness():
 
 def jobs():
     if not readiness():return []
-    batch=request(BASE+"jobs")
+    batch=request(BASE+"jobs?limit="+str(LIMIT))
     if batch.get("enabled") is not True or batch.get("schema_version")!=1:
         raise ValueError("Queue changed")
     rows=batch["jobs"]
-    if not isinstance(rows,list) or len(rows)>1:raise ValueError("Invalid bounded queue")
+    if not isinstance(rows,list) or len(rows)>LIMIT:raise ValueError("Invalid bounded queue")
     for entry in rows:
         if not isinstance(entry,dict) or set(entry)!={"job","source"}:raise ValueError("Invalid queue entry")
         m.validate_job(entry["job"],entry["source"])
@@ -96,28 +97,35 @@ def compile_batch(toolchain,root,path,out,calibrate=False):
 def publish(path):
     if path.stat().st_size>MAX_BATCH:raise ValueError("Oversized result")
     rows=json.loads(path.read_bytes())
-    if not isinstance(rows,list) or len(rows)>1:raise ValueError("Invalid batch")
+    if not isinstance(rows,list) or len(rows)>LIMIT:raise ValueError("Invalid batch")
     if not rows:
         print("No Mathlib receipts to publish")
         return
-    row=rows[0];validate_result(row)
-    calibration=row["job"]==m.JOB
+    seen=set()
+    for row in rows:
+        validate_result(row)
+        key=row["job"]["package"]
+        if key in seen:raise ValueError("Duplicate package")
+        seen.add(key)
+    calibration=len(rows)==1 and rows[0]["job"]==m.JOB
+    if not calibration and any(row["job"]==m.JOB for row in rows):raise ValueError("Mixed calibration batch")
     if calibration:
-        m.validate_calibration(row)
+        m.validate_calibration(rows[0])
         if request(BASE+"calibration").get("calibration_only") is not True:raise ValueError("Calibration intake unavailable")
     elif not readiness():raise ValueError("Mathlib intake disabled before publishing")
     url=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"];parsed=urllib.parse.urlsplit(url)
     if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".actions.githubusercontent.com") or parsed.username or parsed.password:
         raise ValueError("Unexpected identity endpoint")
-    audience=(m.CAL_AUDIENCE if calibration else m.AUDIENCE)+sha(canonical(row))
-    token=request(url+("&" if parsed.query else "?")+urllib.parse.urlencode({"audience":audience}),
-        {"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})["value"]
-    result=request(BASE+("calibration" if calibration else "receipt"),
-        {"Authorization":"Bearer "+token,"Content-Type":"application/json"},canonical(row))
-    expected="calibration_authenticated" if calibration else "workflow_authenticated_mathlib_diagnostic"
-    if result.get("status")!=expected or result.get("package")!=row["job"]["package"] or result.get("receipt_sha256")!=sha(canonical(row)) or result.get("outcome")!=row["receipt"]["outcome"] or result.get("calibration_only") is not calibration:
-        raise ValueError("Receipt acknowledgement mismatch")
-    print(expected,row["receipt"]["outcome"],flush=True)
+    for row in rows:
+        audience=(m.CAL_AUDIENCE if calibration else m.AUDIENCE)+sha(canonical(row))
+        token=request(url+("&" if parsed.query else "?")+urllib.parse.urlencode({"audience":audience}),
+            {"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})["value"]
+        result=request(BASE+("calibration" if calibration else "receipt"),
+            {"Authorization":"Bearer "+token,"Content-Type":"application/json"},canonical(row))
+        expected="calibration_authenticated" if calibration else "workflow_authenticated_mathlib_diagnostic"
+        if result.get("status")!=expected or result.get("package")!=row["job"]["package"] or result.get("receipt_sha256")!=sha(canonical(row)) or result.get("outcome")!=row["receipt"]["outcome"] or result.get("calibration_only") is not calibration:
+            raise ValueError("Receipt acknowledgement mismatch")
+        print(expected,row["receipt"]["outcome"],flush=True)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
