@@ -15,8 +15,8 @@ from tools.lean_pr_check import judge
 import research_lean_calibration as calibration
 
 BASE="https://eureka-labs.onrender.com/api/proof-lab/research-checker/"
-LIMIT=2
-MAX_BATCH=200000
+LIMIT=4
+MAX_BATCH=600000
 IDENTITY=(("revision","GITHUB_SHA"),("run_id","GITHUB_RUN_ID"),("run_attempt","GITHUB_RUN_ATTEMPT"))
 
 def identity():
@@ -70,7 +70,7 @@ def compile_batch(toolchain,out):
         raise ValueError("Compiler job must not have identity credentials")
     results=[]
     if readiness():
-        batch=request(BASE+"jobs")
+        batch=request(BASE+"jobs?limit="+str(LIMIT))
         if batch.get("enabled") is not True or batch.get("schema_version")!=1:raise ValueError("Research queue changed")
         jobs=batch["jobs"]
         if not isinstance(jobs,list) or len(jobs)>LIMIT:raise ValueError("Invalid bounded queue")
@@ -174,7 +174,7 @@ if __name__=="__main__":
     if args.mode=="ready":
         enabled=readiness()
         print("enabled="+("true" if enabled else "false"))
-        jobs=request(BASE+"jobs") if enabled else {"jobs":[]}
+        jobs=request(BASE+"jobs?limit="+str(LIMIT)) if enabled else {"jobs":[]}
         print("has_jobs="+("true" if jobs.get("jobs") else "false"))
     elif args.mode=="compile":compile_batch(args.toolchain,args.file)
     elif args.mode=="calibrate":compile_calibration(args.toolchain,args.file)
