@@ -44,3 +44,59 @@ class GoldHomepageTests(unittest.TestCase):
             self.assertEqual(data[:4],b"RIFF")
             self.assertEqual(data[8:12],b"WEBP")
             self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+
+
+    def test_headless_browser_layout_and_controls(self):
+        # Hosted CI has Chrome; avoid adding a browser dependency to production.
+        import os,shutil,subprocess,tempfile,threading,json
+        from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+        from urllib.parse import urlsplit
+        from jinja2 import Template
+        browser=shutil.which("google-chrome") or shutil.which("chromium")
+        if not os.getenv("GITHUB_ACTIONS") or not browser:
+            self.skipTest("Headless browser smoke runs on hosted CI")
+        html=Template((ROOT/"templates/index.html").read_text()).render(latest_discovery=None)
+        script="""
+<script>
+window.addEventListener('load',()=>{setTimeout(()=>{
+  const get=id=>document.getElementById(id);
+  const results={};
+  results.noPageOverflow=document.documentElement.scrollWidth<=window.innerWidth+2;
+  results.artwork=[...document.querySelectorAll('.hero-art img,.feature-art')].filter(i=>i.getClientRects().length).every(i=>i.complete&&i.naturalWidth>0);
+  results.labVisible=get('lab-stage').getBoundingClientRect().width>200&&get('lab-canvas').height>0;
+  results.liveCounts=get('lab-count').textContent.includes('0 connected')&&document.querySelector('.metric [data-k="online_public_researchers"]').textContent==='0';
+  get('lab-motion').click();
+  results.motionControl=get('lab-motion').getAttribute('aria-pressed')==='true';
+  get('lab-motion').click();
+  results.chatAndLog=!!get('chat-room')&&!!get('chat-stream')&&!!get('hud-events');
+  const menu=document.querySelector('.menu-toggle');
+  if(getComputedStyle(menu).display!=='none'){menu.click();results.mobileMenu=get('site-nav').classList.contains('open');menu.click()}
+  get('theme').click();results.lightTheme=document.documentElement.dataset.theme==='light';
+  get('theme').click();
+  const output=document.createElement('pre');output.id='gold-smoke';output.textContent=JSON.stringify(results);document.body.append(output);
+},1500)});
+</script>
+"""
+        html=html.replace("</body>",script+"</body>")
+        class Handler(SimpleHTTPRequestHandler):
+            def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
+            def log_message(self,*args):pass
+            def do_GET(self):
+                path=urlsplit(self.path).path
+                if path=="/":
+                    data=html.encode();self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(data);return
+                if path.startswith("/api/"):
+                    values={"/api/health":{"status":"ok"},"/api/lab":{"agents":[]},"/api/lab/summary":{"counts":{"online_public_researchers":0,"active_assignments":0,"checker_reports":0}},"/api/lab/activity":{"events":[]},"/api/lab/chat":{"rooms":[],"messages":[]},"/api/research":{"missions":[]},"/api/research/outcomes":{"outcomes":[]},"/api/open/founding":{"awarded":0,"capacity":100,"remaining":100,"founders":[]}}
+                    data=json.dumps(values.get(path,{})).encode();self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers();self.wfile.write(data);return
+                return super().do_GET()
+        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            for width in (1536,500):
+                with self.subTest(width=width),tempfile.TemporaryDirectory() as profile:
+                    result=subprocess.run([browser,"--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--force-device-scale-factor=1","--window-size="+str(width)+",960","--user-data-dir="+profile,"--virtual-time-budget=5000","--dump-dom","http://127.0.0.1:"+str(server.server_port)+"/"],capture_output=True,text=True,timeout=35,check=True)
+                    match=re.search(r'<pre id="gold-smoke">([^<]+)</pre>',result.stdout)
+                    self.assertIsNotNone(match,"Browser smoke did not complete")
+                    report=json.loads(match.group(1))
+                    self.assertTrue(all(report.values()),report)
+        finally:server.shutdown();server.server_close()
