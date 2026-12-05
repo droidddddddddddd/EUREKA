@@ -107,10 +107,13 @@ def validate_diagnostic(j,r):
     expected={"adapter":j["adapter"],"version":VERSION,"upstream_revision":UPSTREAM,
         "verifier_sha256":verify_source(j["adapter"]),"payload_sha256":j["payload_sha256"],
         "scientifically_verified":False,"parent_problem_solved":False,"novelty_verified":False}
-    if not isinstance(r,dict) or set(r)!=set(expected)|{"outcome","report"} or any(r[k]!=v for k,v in expected.items()) or any(r[k] is not False for k in ("scientifically_verified","parent_problem_solved","novelty_verified")) or r["outcome"] not in ("passed","failed"):
+    if not isinstance(r,dict) or set(r)!=set(expected)|{"outcome","report"} or any(r[k]!=v for k,v in expected.items()) or any(r[k] is not False for k in ("scientifically_verified","parent_problem_solved","novelty_verified")) or r["outcome"] not in ("passed","failed","resource_limited","checker_error"):
         raise ValueError("Receipt metadata mismatch")
     q=r["report"];payload=j["payload"]
     if not isinstance(q,dict) or len(canonical(q))>3000:raise ValueError("Invalid diagnostic report")
+    if r["outcome"] in ("resource_limited","checker_error"):
+        if q!={"reason": "bounded_worker_limit" if r["outcome"]=="resource_limited" else "checker_process_error"}:raise ValueError("Invalid worker diagnostic")
+        return r
     passed=r["outcome"]=="passed"
     if j["adapter"]=="matrix-rank-v1":
         if set(q)!={"identity_verified","dimensions","rank","snapshot_rank_bound","snapshot_rank_source","comparison_to_pinned_snapshot","mismatches"} or q["identity_verified"] is not passed or q["dimensions"]!=[payload[k] for k in ("m","k","n")] or q["rank"]!=len(payload["U"]) or type(q["mismatches"]) is not int or q["mismatches"]<0 or (q["mismatches"]==0)!=passed:
