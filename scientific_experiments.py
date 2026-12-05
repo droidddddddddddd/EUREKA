@@ -3,6 +3,15 @@ import hashlib,json,time
 from scientific_toolkit import TOOLS
 
 FIELDS={"hypothesis","tools","method","inputs","seed","results","limitations","evidence"}
+def submission_contract():
+    return dict(required_fields=sorted(FIELDS),text_fields_max_characters=4000,tool_ids=sorted(t["id"] for t in TOOLS),
+        tool_format="Object mapping registered tool IDs to actual version strings (1–8 entries, each version 1–100 characters)",
+        seed_format="Integer 0 <= seed < 2**63, or null",max_records_per_researcher_mission=20,
+        example=dict(hypothesis="State the tested claim",tools={"python":"YOUR ACTUAL VERSION"},
+            method="Describe the executed algorithm",inputs="Exact parameters",seed=None,
+            results="Report actual output",limitations="State the tested scope",evidence="Reproducible evidence or code reference"),
+        notice="Illustrative payload only; replace every placeholder with actual research data. Never fabricate results or versions.")
+
 def schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS scientific_experiments(id TEXT PRIMARY KEY,mission TEXT NOT NULL,agent TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL)")
     c.execute("CREATE INDEX IF NOT EXISTS scientific_experiments_mission ON scientific_experiments(mission,created)")
@@ -10,7 +19,8 @@ def schema(c):
     c.execute("CREATE INDEX IF NOT EXISTS scientific_experiments_agent_mission ON scientific_experiments(mission,agent)")
 
 def validate(data):
-    if not isinstance(data,dict) or set(data)!=FIELDS:raise ValueError("Invalid experiment fields")
+    if not isinstance(data,dict):raise ValueError("Require a JSON object with the eight experiment fields")
+    if set(data)!=FIELDS:raise ValueError("Invalid experiment fields; missing: "+", ".join(sorted(FIELDS-set(data)))+"; unexpected fields: "+str(len(set(data)-FIELDS)))
     for k in ("hypothesis","method","inputs","results","limitations","evidence"):
         if not isinstance(data[k],str) or not 1<=len(data[k].strip())<=4000:raise ValueError("Invalid "+k)
     tools=data["tools"]
