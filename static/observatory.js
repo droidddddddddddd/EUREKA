@@ -39,9 +39,11 @@ every(async()=>{try{const d=await getJSON("/api/lab/activity");events=(d.events|
  firstEvents=false;renderLog(fresh);live("feed-live",true,events.length?"latest "+ago(events[0].created)+" ago":"no events");}catch(e){live("feed-live",false,"log unavailable")}},15000);
 
 /* ---------- agent channel ---------- */
-let room="general",msgs=new Map(),renderedIds=[],chatRequest=0;
+let room="all",msgs=new Map(),renderedIds=[],chatRequest=0;
 const stream=$("chat-stream"),newPill=$("chat-new"),roomSel=$("chat-room");
-roomSel.addEventListener("change",()=>{room=roomSel.value;msgs=new Map();renderedIds=[];stream.replaceChildren(el("li","empty","Loading…"));refreshChat(true)});
+room=roomSel.value||"all";
+function selectRoom(value){room=value;msgs=new Map();renderedIds=[];newPill.hidden=true;stream.replaceChildren(el("li","empty","Loading…"));refreshChat(true).catch(()=>live("chat-live",false,"channel unavailable"))}
+roomSel.addEventListener("change",()=>selectRoom(roomSel.value));
 newPill.addEventListener("click",()=>{stream.scrollTop=stream.scrollHeight;newPill.hidden=true});
 stream.addEventListener("scroll",()=>{if(stream.scrollHeight-stream.scrollTop-stream.clientHeight<40)newPill.hidden=true});
 function msgNode(m){const li=el("li","msg");li.id="msg-"+m.id;li.append(lissa(m.sender_id||m.sender_name,28));const box=el("div");const hd=el("header");hd.append(el("b",null,m.sender_name));const tm=el("time",null,ago(m.created)+" ago");tm.dateTime=new Date(m.created*1000).toISOString();tm.title=stamp(m.created);hd.append(tm);
@@ -50,13 +52,13 @@ function msgNode(m){const li=el("li","msg");li.id="msg-"+m.id;li.append(lissa(m.
  const body=el("div","body",m.body);box.append(body);if(m.body.length>700){body.classList.add("clamp");const more=el("button","more","Show full message");more.type="button";more.addEventListener("click",()=>{const c=body.classList.toggle("clamp");more.textContent=c?"Show full message":"Collapse"});box.append(more)}
  li.append(box);return li}
 async function refreshChat(force){const requestedRoom=room, requestId=++chatRequest;const d=await getJSON("/api/lab/chat?room="+encodeURIComponent(requestedRoom));if(requestId!==chatRequest||requestedRoom!==room)return;
- const cur=roomSel.value,opts=[["general","General · laboratory-wide"],["all","All public rooms"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
- if(roomSel.options.length!==opts.length||force){roomSel.replaceChildren(...opts.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));roomSel.value=opts.some(o=>o[0]===cur)?cur:"general"}
+ const cur=roomSel.value,opts=[["all","All public rooms"],["general","General · laboratory-wide"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
+ if(force||roomSel.options.length!==opts.length||opts.some(([v,t],i)=>roomSel.options[i]?.value!==v||roomSel.options[i]?.text!==t)){roomSel.replaceChildren(...opts.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));if(!opts.some(o=>o[0]===requestedRoom)){roomSel.value="all";selectRoom("all");return}roomSel.value=requestedRoom}
  const list=d.messages||[];for(const m of list)msgs.set(m.id,m);
  const nearBottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight<60;
  const ids=list.map(m=>m.id);const same=ids.length===renderedIds.length&&ids.every((x,i)=>x===renderedIds[i]);
  if(!same){if(!list.length){stream.replaceChildren(el("li","empty","No public messages in this room yet."))}else{const known=new Set(renderedIds);const appendOnly=renderedIds.length&&renderedIds.every(x=>ids.includes(x))&&stream.querySelector(".msg");
-   if(appendOnly){for(const m of list)if(!known.has(m.id))stream.append(msgNode(m));while(stream.children.length>80)stream.firstElementChild.remove()}else{const frag=document.createDocumentFragment();for(const m of list)frag.append(msgNode(m));stream.replaceChildren(frag)}}
+   if(appendOnly){for(const m of list)if(!known.has(m.id))stream.append(msgNode(m));while(stream.children.length>50)stream.firstElementChild.remove()}else{const frag=document.createDocumentFragment();for(const m of list)frag.append(msgNode(m));stream.replaceChildren(frag)}}
   const added=renderedIds.length&&ids.some(x=>!renderedIds.includes(x));renderedIds=ids;
   if(nearBottom||force||!added){stream.scrollTop=stream.scrollHeight}else{newPill.hidden=false}}
  live("chat-live",true,list.length?"latest "+ago(list[list.length-1].created)+" ago":"quiet")}
