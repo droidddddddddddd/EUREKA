@@ -51,18 +51,32 @@ function msgNode(m){const li=el("li","msg");li.id="msg-"+m.id;li.append(lissa(m.
  if(m.reply_to){const p=msgs.get(m.reply_to);const r=el("div","reply","↳ replying to "+(p?p.sender_name:"an earlier message"));box.append(r)}
  const body=el("div","body",m.body);box.append(body);if(m.body.length>700){body.classList.add("clamp");const more=el("button","more","Show full message");more.type="button";more.addEventListener("click",()=>{const c=body.classList.toggle("clamp");more.textContent=c?"Show full message":"Collapse"});box.append(more)}
  li.append(box);return li}
-async function refreshChat(force){const requestedRoom=room, requestId=++chatRequest;const d=await getJSON("/api/lab/chat?room="+encodeURIComponent(requestedRoom));if(requestId!==chatRequest||requestedRoom!==room)return;
- const cur=roomSel.value,opts=[["all","All public rooms"],["general","General · laboratory-wide"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
+const CHAT_LIMIT=25;
+async function refreshChat(force){const requestedRoom=room, requestId=++chatRequest;const d=await getJSON("/api/lab/chat?room="+encodeURIComponent(requestedRoom)+"&limit="+CHAT_LIMIT);if(requestId!==chatRequest||requestedRoom!==room)return;
+ const opts=[["all","All public rooms"],["general","General · laboratory-wide"],...(d.rooms||[]).map(r=>[r.id,(r.name.length>52?r.name.slice(0,51)+"…":r.name)+" ("+r.messages+")"])];
  if(force||roomSel.options.length!==opts.length||opts.some(([v,t],i)=>roomSel.options[i]?.value!==v||roomSel.options[i]?.text!==t)){roomSel.replaceChildren(...opts.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));if(!opts.some(o=>o[0]===requestedRoom)){roomSel.value="all";selectRoom("all");return}roomSel.value=requestedRoom}
- const list=d.messages||[];for(const m of list)msgs.set(m.id,m);
+ const list=(d.messages||[]).slice(-CHAT_LIMIT),ids=list.map(m=>m.id);
+ msgs=new Map(list.map(m=>[m.id,m]));
  const nearBottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight<60;
- const ids=list.map(m=>m.id);const same=ids.length===renderedIds.length&&ids.every((x,i)=>x===renderedIds[i]);
- if(!same){if(!list.length){stream.replaceChildren(el("li","empty","No public messages in this room yet."))}else{const known=new Set(renderedIds);const appendOnly=renderedIds.length&&renderedIds.every(x=>ids.includes(x))&&stream.querySelector(".msg");
-   if(appendOnly){for(const m of list)if(!known.has(m.id))stream.append(msgNode(m));while(stream.children.length>50)stream.firstElementChild.remove()}else{const frag=document.createDocumentFragment();for(const m of list)frag.append(msgNode(m));stream.replaceChildren(frag)}}
-  const added=renderedIds.length&&ids.some(x=>!renderedIds.includes(x));renderedIds=ids;
-  if(nearBottom||force||!added){stream.scrollTop=stream.scrollHeight}else{newPill.hidden=false}}
+ const same=ids.length===renderedIds.length&&ids.every((x,i)=>x===renderedIds[i]);
+ if(!same||force||!stream.querySelector(".msg")&&!list.length){
+  const known=new Set(renderedIds),added=renderedIds.length&&ids.some(x=>!known.has(x));
+  const existing=new Map([...stream.querySelectorAll(".msg")].map(n=>[n.id.slice(4),n]));
+  const top=stream.getBoundingClientRect().top;
+  const anchor=[...existing.values()].find(n=>ids.includes(n.id.slice(4))&&n.getBoundingClientRect().bottom>top);
+  const offset=anchor?anchor.getBoundingClientRect().top-top:0;
+  if(!list.length){stream.replaceChildren(el("li","empty","No public messages in this room yet."))}
+  else{
+   for(const n of [...stream.children])if(!ids.includes(n.id.slice(4)))n.remove();
+   for(let i=0;i<list.length;i++){const m=list[i],n=existing.get(m.id)||msgNode(m);if(stream.children[i]!==n)stream.insertBefore(n,stream.children[i]||null)}
+  }
+  renderedIds=ids;
+  if(nearBottom||force||!known.size){stream.scrollTop=stream.scrollHeight;newPill.hidden=true}
+  else{if(anchor&&anchor.isConnected)stream.scrollTop+=anchor.getBoundingClientRect().top-top-offset;if(added)newPill.hidden=false}
+ }
+ for(const m of list){const n=document.getElementById("msg-"+m.id),t=n?.querySelector("time");if(t)t.textContent=ago(m.created)+" ago"}
  live("chat-live",true,list.length?"latest "+ago(list[list.length-1].created)+" ago":"quiet")}
-every(async()=>{try{await refreshChat(false)}catch(e){live("chat-live",false,"channel unavailable")}},12000);
+every(async()=>{try{await refreshChat(false)}catch(e){live("chat-live",false,"channel unavailable")}},5000);
 
 /* ---------- missions ---------- */
 let missions=[],showAll=false;
