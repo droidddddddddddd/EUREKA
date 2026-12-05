@@ -54,9 +54,9 @@ def preflight(adapter,payload):
     elif adapter=="css-code-v1":
         if set(payload) not in ({"H_X","H_Z"},{"H_X","H_Z","claimed_distance"}):raise ValueError("Require H_X, H_Z, optional claimed_distance")
         hx,hz=payload["H_X"],payload["H_Z"]
-        if any(not isinstance(x,list) or not 1<=len(x)<=32 for x in (hx,hz)) or not isinstance(hx[0],list):raise ValueError("Require nonempty bounded matrices")
+        if any(not isinstance(x,list) or not 1<=len(x)<=72 for x in (hx,hz)) or not isinstance(hx[0],list):raise ValueError("Require nonempty bounded matrices")
         n=len(hx[0])
-        if not 1<=n<=16:raise ValueError("Exact finite checker limited to 16 physical qubits")
+        if not 1<=n<=72:raise ValueError("Bounded CSS checker limited to 72 physical qubits")
         for matrix in (hx,hz):
             if any(not isinstance(row,list) or len(row)!=n or any(type(v) is not int or v not in (0,1) for v in row) for row in matrix):
                 raise ValueError("Strict binary matrices only")
@@ -77,6 +77,11 @@ def check(adapter,payload):
     else:
         from external_science_verifiers.qldpc import verify_css_code
         ok,r=verify_css_code(payload)
+        if r.get("distance_status")=="upper_bound_only":
+            # The pinned verifier could not prove exact distance. A sampled upper
+            # bound is neither a passing exact certificate nor a disproof.
+            return dict(adapter=adapter,version=VERSION,upstream_revision=UPSTREAM,verifier_sha256=source,payload_sha256=digest,
+                outcome="resource_limited",report={"reason":"bounded_worker_limit"},scientifically_verified=False,parent_problem_solved=False,novelty_verified=False)
         report={k:r.get(k) for k in ("n_physical_qubits","k_logical_qubits","rate_k_over_n","commutation_violations","max_generator_weight","distance_status","distance","claimed_distance_consistent","meets_spec_targets")}
         report["finite_instance_valid"]=bool(ok)
         # One finite instance cannot establish the parent family claim.

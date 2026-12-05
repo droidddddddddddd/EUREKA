@@ -50,6 +50,29 @@ class ExternalCatalogTests(unittest.TestCase):
             ("css-code-v1",fixture("steane.json"),lambda x:x.update(max_weight_limit=99))]:
             mutation(payload)
             with self.assertRaises(ValueError):check.preflight(adapter,payload)
+    def test_bounded_large_css_exact_and_inconclusive(self):
+        from unittest.mock import patch
+        small=fixture("steane.json")
+        # Direct sum of six known [[7,1,3]] codes: [[42,6,3]].
+        payload={}
+        for name in ("H_X","H_Z"):
+            payload[name]=[[0]*(7*i)+row+[0]*(7*(5-i)) for i in range(6) for row in small[name]]
+        payload["claimed_distance"]=3
+        result=check.check("css-code-v1",payload)
+        self.assertEqual(result["outcome"],"passed")
+        self.assertEqual(result["report"]["n_physical_qubits"],42)
+        self.assertEqual(result["report"]["k_logical_qubits"],6)
+        self.assertEqual(result["report"]["distance"],3)
+        self.assertFalse(result["parent_problem_solved"])
+        bad=dict(payload,claimed_distance=4)
+        self.assertEqual(check.check("css-code-v1",bad)["outcome"],"failed")
+        with patch("external_science_verifiers.qldpc.verify_css_code",return_value=(True,{"distance_status":"upper_bound_only"})):
+            limited=check.check("css-code-v1",payload)
+            self.assertEqual(limited["outcome"],"resource_limited")
+            self.assertFalse(limited["scientifically_verified"])
+        with self.assertRaises(ValueError):
+            check.preflight("css-code-v1",{"H_X":[[0]*73],"H_Z":[[0]*73]})
+
     def test_flask_public_pages(self):
         from app import app
         client=app.test_client()
