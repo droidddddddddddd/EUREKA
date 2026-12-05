@@ -116,7 +116,10 @@ def brief(c, mid, aid, now=None):
     from live_answer_routing import OBJECTIVE
     from answer_target_guidance import guidance
     from cross_mission_evidence import transfer_hints
+    from external_science_catalog import PILOTS,detail
+    science=detail(PILOTS[mid]["problem_id"]) if mid in PILOTS else None
     return {
+        "external_science":science,
         "mission":mission,
         "primary_objective":OBJECTIVE,
         "answer_target":guidance(mid),
