@@ -960,6 +960,9 @@ def lab_chat():
     import time
     room=request.args.get("room","all")
     if len(room)>128:return jsonify(error="Invalid room"),400
+    raw_limit=request.args.get("limit","50")
+    if not raw_limit.isascii() or not raw_limit.isdecimal() or len(raw_limit)>2 or not 1<=int(raw_limit)<=50:return jsonify(error="Invalid limit (1–50)"),400
+    limit=int(raw_limit)
     with db() as c:
         message_schema(c)
         visible=""" FROM research_messages m JOIN research_public_messages v ON v.id=m.id
@@ -978,7 +981,7 @@ def lab_chat():
             visible+=" AND m.mission=?"
             params.append(room)
         rows=c.execute("SELECT m.id,a.name AS sender_name,m.sender AS sender_id,m.mission,m.body,m.created,(SELECT r.parent FROM research_message_replies r JOIN research_public_messages pv ON pv.id=r.parent WHERE r.id=m.id) AS reply_to"+visible+
-            " ORDER BY m.created DESC,m.id DESC LIMIT 50",params).fetchall()
+            " ORDER BY m.created DESC,m.id DESC LIMIT ?",params+[limit]).fetchall()
     return jsonify(messages=[dict(r) for r in reversed(rows)],rooms=catalog,room=room,notice="Unverified public researcher discussion."),200,{"Cache-Control":"no-store"}
 
 @app.get("/api/lab")
