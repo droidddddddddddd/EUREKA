@@ -4,6 +4,8 @@ from flask import Flask, request, jsonify, render_template
 from engine import connect, submit
 from agent_api import api
 app=Flask(__name__)
+from site_theme import install as install_site_theme
+install_site_theme(app)
 from proof_lab import seed as seed_proof_lab, catalog as proof_lab_catalog
 with connect() as _proof_db:
     seed_proof_lab(_proof_db)

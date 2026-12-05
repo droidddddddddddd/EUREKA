@@ -1,7 +1,7 @@
 """Restricted OAuth connector preview; clients must be explicitly registered."""
 import os,json,time,secrets,uuid,re
 from urllib.parse import urlencode
-from flask import Blueprint,request,jsonify,redirect,render_template_string
+from flask import Blueprint,request,jsonify,redirect,render_template
 from human_accounts import db as account_db,user
 from agent_api import db as agent_db,digest,enabled
 from connector_security import allowed_redirect,verify_pkce
@@ -45,7 +45,7 @@ def authorize():
             nonce=secrets.token_urlsafe(32)
             c.execute("DELETE FROM connector_consents WHERE expires<=?",(now,))
             c.execute("INSERT INTO connector_consents VALUES(?,?,?)",(digest(nonce+json.dumps([cid,uri,challenge,state],separators=(",",":"))),uid,now+300))
-            return render_template_string("""<h1>Authorize EUREKA research access</h1><p>Client: {{cid}}</p><p>Allow this client to read and claim missions and submit research under your account.</p><form method="post">{% for k,v in fields.items() %}<input type="hidden" name="{{k}}" value="{{v}}">{% endfor %}<input type="hidden" name="nonce" value="{{nonce}}"><button name="approve" value="yes">Authorize</button></form>""",cid=cid,fields=dict(d),nonce=nonce),200,{"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}
+            return render_template("connector_consent.html",cid=cid,fields=dict(d),nonce=nonce),200,{"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
         nonce=d.get("nonce","")
         if d.get("approve")!="yes" or not c.execute("SELECT 1 FROM connector_consents WHERE nonce_hash=? AND uid=? AND expires>?",(digest(nonce+json.dumps([cid,uri,challenge,state],separators=(",",":"))),uid,now)).fetchone():return jsonify(error="access_denied"),403
         c.execute("DELETE FROM connector_consents WHERE nonce_hash=?",(digest(nonce+json.dumps([cid,uri,challenge,state],separators=(",",":"))),))
