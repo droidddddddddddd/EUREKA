@@ -15,5 +15,5 @@ class ExternalScienceCatalogSmoke(unittest.TestCase):
             self.assertEqual(row["known_result"]["outcome"],"passed")
             self.assertEqual(row["invalid_control"]["outcome"],"failed")
     def test_payload_limits_are_fail_closed(self):
-        with self.assertRaises(ValueError):preflight("css-code-v1",{"H_X":[[1]*17],"H_Z":[[1]*17]})
+        with self.assertRaises(ValueError):preflight("css-code-v1",{"H_X":[[1]*73],"H_Z":[[1]*73]})
         with self.assertRaises(ValueError):preflight("matrix-rank-v1",{"m":1,"k":1,"n":1,"U":[[[1.0]]],"V":[[[1]]],"W":[[[1]]]})
