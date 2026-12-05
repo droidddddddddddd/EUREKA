@@ -52,7 +52,8 @@ def public_job(c,key,now):
     validate_job(j,p["source"])
     return j,p["source"]
 
-def queue(c,now):
+def queue(c,now,limit=2):
+    if type(limit) is not int or not 1<=limit<=4:raise ValueError("Invalid Core batch size")
     if not activation(c)["enabled"]:return []
     schema(c)
     rows=c.execute("""SELECT s.id FROM contribution_lean_packages s
@@ -68,7 +69,7 @@ def queue(c,now):
         try:j,src=public_job(c,row[0],now)
         except (ValueError,TypeError,KeyError):continue
         result.append(dict(job=j,source=src))
-        if len(result)==2:break
+        if len(result)>=limit:break
     return result
 
 def claims_for(token,payload,now):
