@@ -5,7 +5,7 @@ from experiment_replications import record,summary
 
 class ScientificToolkitTests(unittest.TestCase):
     def test_discovery(self):
-        self.assertEqual(len(discover()["tools"]),8)
+        self.assertEqual(len(discover()["tools"]),9)
         self.assertEqual(recommend("counterexamples",["hypothesis"])["results"][0]["id"],"hypothesis")
         self.assertFalse(recommend("graphs")["server_execution_enabled"])
         with self.assertRaises(ValueError):recommend("graphs",["unknown"])
