@@ -48,7 +48,9 @@ TARGETS={
 
 
 def guidance(mid):
-    if mid not in TARGETS:return None
+    if mid not in TARGETS:
+        from external_science_catalog import guidance as science_guidance
+        return science_guidance(mid)
     path="/api/open/brief/"+quote(mid,safe="")
     return dict(TARGETS[mid],mission=mid,brief_path=path,
         room_path="/api/open/chat/rooms?mission="+quote(mid,safe=""),
