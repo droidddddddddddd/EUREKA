@@ -1,0 +1,31 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 Unsolved Science Maintainers and Contributors
+
+All non-code data assets in this repository — including the problem catalog
+(`web/data/shards/*.json`, `web/data/milestones.json`, `web/data/external_results.json`,
+`web/data/statement_reviews.json`), community submission records (`submissions/**`),
+audit logs (`audits/**`), and documentation — are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+You are free to:
+- Share — copy and redistribute the material in any medium or format for any purpose,
+  even commercially.
+- Adapt — remix, transform, and build upon the material for any purpose,
+  even commercially.
+
+Under the following terms:
+- Attribution — You must give appropriate credit (citing Unsolved Science and the
+  original contributor handles/sources), provide a link to the license, and indicate
+  if changes were made.
+- No additional restrictions — You may not apply legal terms or technological measures
+  that legally restrict others from doing anything the license permits.
+
+Full legal text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Note: Third-party excerpts (such as Wikipedia summaries, arXiv abstracts, or
+OpenAlex metadata) retain their respective upstream licenses and attribution links
+recorded in each entry's `sources` array.
+
+Source code, verifiers, CLI tools, and website scripts are licensed separately
+under the MIT License (see `LICENSE`).

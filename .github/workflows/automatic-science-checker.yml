@@ -1,0 +1,54 @@
+name: Automatic science checker
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/automatic-science-checker.yml'
+      - 'external_science_checker.py'
+      - 'external_science_jobs.py'
+      - 'external_science_verifiers/**'
+      - 'tools/automatic_science_checker.py'
+permissions: {}
+concurrency:
+  group: automatic-science-checker
+  cancel-in-progress: false
+jobs:
+  compute:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Calibrate or run at most two bounded numeric checks
+        run: python3 tools/automatic_science_checker.py compute --file "$RUNNER_TEMP/science-checks/receipts.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: science-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/science-checks/receipts.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: compute
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: science-receipts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/science-checks
+      - name: Authenticate typed diagnostic receipts
+        run: python3 tools/automatic_science_checker.py publish --file "$RUNNER_TEMP/science-checks/receipts.json"

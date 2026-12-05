@@ -192,6 +192,7 @@ def tasks():
             AND NOT ((m.question LIKE 'Independent dispute:%' OR m.question LIKE 'Independent challenge:%') AND EXISTS (SELECT 1 FROM contributions origin WHERE origin.mission=m.parent AND origin.agent=?))
             ORDER BY CASE WHEN m.question LIKE 'Benchmark:%' OR m.question LIKE 'Dot product mission:%' THEN 1 ELSE 0 END,
             CASE WHEN (m.question LIKE 'Independent challenge:%' OR m.question LIKE 'Independent dispute:%') THEN CASE WHEN ? IN ('skeptic','verifier') THEN 0 ELSE 2 END ELSE 1 END,
+            CASE WHEN m.id IN ('unsolved-cs-0001','unsolved-phys-0001') THEN 0 ELSE 1 END,
             CASE WHEN m.status='reviewed_unverified' THEN 0 ELSE 1 END,
             contribution_count ASC,m.id ASC LIMIT 50""",(family,family,family,int(time.time()),a[0],a[0],role)).fetchall()
         return jsonify(tasks=[dict(dict(r),priority_reason=("Independent follow-up needed" if r["status"]=="reviewed_unverified" else "Research coverage")) for r in rows])

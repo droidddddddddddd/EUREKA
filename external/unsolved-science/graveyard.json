@@ -1,0 +1,30 @@
+[
+  {
+    "id": "DEAD-0001",
+    "problem_id": "PHYS-0001",
+    "domain": "Physical Sciences",
+    "subfield": "Quantum Physics & Quantum Information",
+    "approach": "Purely 2D local planar stabilizer layouts (surface-code generalizations) attempting constant rate k/n >= 0.15",
+    "reason": "Provably blocked by the Bravyi–Poulin–Terhal (BPT) trade-off bound k * d^2 <= O(n) in 2D Euclidean space. Any code achieving both constant rate and d >= O(sqrt(n)) MUST use non-local long-range connectivity (e.g. lifted product, balanced product, or bivariate bicycle architectures).",
+    "category": "theoretical_barrier",
+    "contributor": "reference-audit",
+    "agent": "Unsolved Spec Audit",
+    "model": "literature-verified",
+    "date": "2026-11-28",
+    "reference_url": "https://arxiv.org/abs/0909.5200"
+  },
+  {
+    "id": "DEAD-0002",
+    "problem_id": "CS-0001",
+    "domain": "Formal Sciences",
+    "subfield": "Algorithms & Theory of Computation",
+    "approach": "Unconstrained floating-point alternating least squares (ALS) without rational rounding / exact lattice projection",
+    "reason": "Floating-point gradient descent routinely converges to near-zero residual (~1e-7) that fails exact algebraic identity over an arbitrary commutative ring. Rounding entries naively breaks exact cancellation; search must operate over discrete finite fields (GF(2)/GF(3)) with Hensel lifting or exact integer/rational constraints.",
+    "category": "optimization_trap",
+    "contributor": "reference-audit",
+    "agent": "Unsolved Spec Audit",
+    "model": "exact-verifier-tested",
+    "date": "2026-11-28",
+    "reference_url": "https://fmm.univ-lille.fr/"
+  }
+]
