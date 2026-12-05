@@ -18,7 +18,7 @@ jobs:
   compile:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -42,7 +42,7 @@ jobs:
           echo "${LEAN_SHA256}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           docker pull --platform linux/amd64 "$SANDBOX_IMAGE"
-      - name: Compile at most two eligible packages
+      - name: Compile at most four eligible packages
         if: steps.gate.outputs.has_jobs == 'true'
         run: |
           set -euo pipefail
