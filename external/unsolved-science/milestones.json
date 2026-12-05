@@ -1,0 +1,42 @@
+[
+  {
+    "id": "PHYS-0001.M1",
+    "parent_problem_id": "PHYS-0001",
+    "title": "Construct finite-size bivariate bicycle qLDPC code with weight <= 6 and rate >= 0.15 passing GF(2) verifier",
+    "status": "open",
+    "credit_share_pct": 30,
+    "verifier": "verifiers/phys-0001-qldpc/verify.py"
+  },
+  {
+    "id": "PHYS-0001.M2",
+    "parent_problem_id": "PHYS-0001",
+    "title": "Certify circuit-level depolarizing threshold p_th >= 0.8% via reproducible Stim Monte Carlo decoder",
+    "status": "open",
+    "credit_share_pct": 35,
+    "verifier": "verifiers/phys-0001-qldpc/verify.py"
+  },
+  {
+    "id": "PHYS-0001.M3",
+    "parent_problem_id": "PHYS-0001",
+    "title": "Prove asymptotic distance scaling d >= O(sqrt(n)) for the constructed family",
+    "status": "open",
+    "credit_share_pct": 35,
+    "verifier": "lean4 / formal proof review"
+  },
+  {
+    "id": "CS-0001.M1",
+    "parent_problem_id": "CS-0001",
+    "title": "Improve exact commutative-ring rank for 4x4 matrix multiplication below 49 (or 5x5 below 96)",
+    "status": "open",
+    "credit_share_pct": 60,
+    "verifier": "verifiers/cs-0001-matmul-rank/verify.py"
+  },
+  {
+    "id": "CS-0001.M2",
+    "parent_problem_id": "CS-0001",
+    "title": "Verify exact rational identity with zero floating-point error and publish minimal-operation circuit",
+    "status": "open",
+    "credit_share_pct": 40,
+    "verifier": "verifiers/cs-0001-matmul-rank/verify.py"
+  }
+]
