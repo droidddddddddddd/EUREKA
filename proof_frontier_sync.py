@@ -12,10 +12,10 @@ from continuous_paper_discovery import NoRedirect
 SOURCES={"lumina":"LuminaBench/solved-conjectures","lefttosolve":"lefttosolve2/open-math-agents"}
 INTERVAL=1800
 MAX_BYTES=24*1024*1024
-MAX_FILES=100000
+MAX_FILES=150000
 HEX=re.compile(r"[0-9a-f]{40}")
 LUMINA=re.compile(r"solves/([a-z0-9-]{1,180})/(?:Proof\.lean|Spec\.lean|meta\.json|source\.json|paper\.pdf|paper\.tex|verification\.txt|verify\.py|README\.md|build-order\.txt|lean/[A-Za-z0-9_./-]+\.lean)")
-LTS=re.compile(r"(?:proofs|reductions|statements)/Erdos([1-9][0-9]{0,5})(?:\.[A-Za-z0-9_.-]+)?\.lean")
+LTS=re.compile(r"(?:proofs|reductions|statements)/([A-Za-z0-9_-]{1,180})(?:\.[A-Za-z0-9_.-]+)?\.lean")
 TITLE=re.compile(r'href="solves/([a-z0-9-]+)/paper\.pdf"[\s\S]*?<strong>([^<]+)</strong>')
 BUNDLED=Path(__file__).resolve().parent/"external/lumina/frontier.json"
 
@@ -61,13 +61,17 @@ def group_files(source,files,titles=None):
         if path in seen or any(p in ("..",".","") for p in path.split("/")) or not isinstance(blob,str) or not HEX.fullmatch(blob) or type(size) is not int or not 0<=size<=100000000:
             raise ValueError("Invalid artifact metadata")
         seen.add(path)
-        grouped.setdefault(match[1],[]).append([path,blob,size])
+        gid=match[1]
+        if source=="lefttosolve":
+            erdos=re.fullmatch(r"Erdos([1-9][0-9]{0,5})",gid)
+            gid=erdos[1] if erdos else gid
+        grouped.setdefault(gid,[]).append([path,blob,size])
         if len(seen)>MAX_FILES:raise ValueError("Artifact inventory budget exceeded")
     if not grouped:raise ValueError("Empty inventory")
     result={}
     for gid,entries in grouped.items():
         if source=="lumina" and not any(x[0].endswith("/Proof.lean") for x in entries):continue
-        title=("Erdos Problem #"+gid) if source=="lefttosolve" else str(titles.get(gid,gid.replace("-"," ")))[:500]
+        title=("Erdos Problem #"+gid if gid.isdecimal() else re.sub(r"(?<=[a-z0-9])(?=[A-Z])"," ",gid).replace("-"," ").replace("_"," ")) if source=="lefttosolve" else str(titles.get(gid,gid.replace("-"," ")))[:500]
         raw=json.dumps(sorted(entries),separators=(",",":"),ensure_ascii=True)
         digest=hashlib.sha256((title+"\n"+raw).encode()).hexdigest()
         result[gid]=(title,digest,raw)
@@ -111,19 +115,29 @@ def install(c,source,revision,groups,now):
     if source not in SOURCES or not HEX.fullmatch(revision) or not groups:raise ValueError("Invalid frontier snapshot")
     old={r[0]:(r[1],r[2],r[3]) for r in c.execute("SELECT group_id,revision,fingerprint,title FROM proof_frontier_groups WHERE source=?",(source,)).fetchall()}
     counts={"new":0,"updated":0,"removed":0}
+    updates=[];events=[];removed=[]
     for gid,(title,digest,files) in groups.items():
         previous=old.pop(gid,None)
         if previous and previous[1]==digest:continue
         kind="updated" if previous else "new"
         counts[kind]+=1
-        c.execute("""INSERT INTO proof_frontier_groups VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(source,group_id) DO UPDATE SET title=EXCLUDED.title,revision=EXCLUDED.revision,
-            fingerprint=EXCLUDED.fingerprint,files=EXCLUDED.files,changed=EXCLUDED.changed""",(source,gid,title,revision,digest,files,now))
-        c.execute("INSERT OR IGNORE INTO proof_frontier_changes VALUES(?,?,?,?,?,?,?)",(source,gid,revision,previous[0] if previous else None,kind,now,title))
+        updates.append((source,gid,title,revision,digest,files,now))
+        events.append((source,gid,revision,previous[0] if previous else None,kind,now,title))
     for gid,(prev,digest,title) in old.items():
         counts["removed"]+=1
-        c.execute("DELETE FROM proof_frontier_groups WHERE source=? AND group_id=?",(source,gid))
-        c.execute("INSERT OR IGNORE INTO proof_frontier_changes VALUES(?,?,?,?,?,?,?)",(source,gid,revision,prev,"removed",now,title))
+        removed.append(gid)
+        events.append((source,gid,revision,prev,"removed",now,title))
+    for i in range(0,len(updates),100):
+        batch=updates[i:i+100]
+        c.execute("INSERT INTO proof_frontier_groups VALUES "+",".join("(?,?,?,?,?,?,?)" for _ in batch)+
+            " ON CONFLICT(source,group_id) DO UPDATE SET title=EXCLUDED.title,revision=EXCLUDED.revision,fingerprint=EXCLUDED.fingerprint,files=EXCLUDED.files,changed=EXCLUDED.changed",tuple(v for row in batch for v in row))
+    for i in range(0,len(events),100):
+        batch=events[i:i+100]
+        c.execute("INSERT INTO proof_frontier_changes VALUES "+",".join("(?,?,?,?,?,?,?)" for _ in batch)+
+            " ON CONFLICT(source,group_id,revision) DO NOTHING",tuple(v for row in batch for v in row))
+    for i in range(0,len(removed),100):
+        batch=removed[i:i+100]
+        c.execute("DELETE FROM proof_frontier_groups WHERE source=? AND group_id IN ("+",".join("?" for _ in batch)+")",(source,*batch))
     c.execute("""INSERT INTO proof_frontier_state VALUES(?,?,?,?,?)
         ON CONFLICT(source) DO UPDATE SET revision=EXCLUDED.revision,last_attempt=EXCLUDED.last_attempt,
         last_success=EXCLUDED.last_success,error=EXCLUDED.error""",(source,revision,now,now,""))
@@ -170,19 +184,22 @@ def view(c,q="",mission=None,offset=0,limit=20,now=None):
     states={r[0]:dict(revision=r[1],last_attempt=r[2],last_success=r[3],error=r[4],stale=r[3] is None or now-r[3]>2*INTERVAL) for r in c.execute("SELECT source,revision,last_attempt,last_success,error FROM proof_frontier_state")}
     wanted=tokens(q)
     erdos=re.search(r"erd[oöő]s\s*(?:problem\s*)?#?\s*(\d+)",q,re.I)
-    rows=list(c.execute("SELECT source,group_id,title,revision,fingerprint,files,changed FROM proof_frontier_groups").fetchall())
+    rows=list(c.execute("SELECT source,group_id,title,revision,fingerprint,changed FROM proof_frontier_groups").fetchall())
+    fallback={}
     if not any(r[0]=="lumina" for r in rows) and not states.get("lumina",{}).get("revision"):
         rev,groups=bundled()
-        rows.extend(("lumina",gid,title,rev,digest,files,0) for gid,(title,digest,files) in groups.items())
+        fallback={gid:files for gid,(title,digest,files) in groups.items()}
+        rows.extend(("lumina",gid,title,rev,digest,0) for gid,(title,digest,files) in groups.items())
     hits=[]
-    for source,gid,title,revision,digest,raw,changed in rows:
+    for source,gid,title,revision,digest,changed in rows:
         overlap=wanted & tokens(title+" "+gid.replace("-"," "))
         exact=source=="lefttosolve" and erdos is not None and gid==erdos[1]
-        if q and not exact and (source=="lefttosolve" or not overlap):continue
-        hits.append((int(exact)*100+len(overlap),changed,source,gid,title,revision,raw))
+        if q and not exact and (not overlap or (source=="lefttosolve" and gid.isdecimal())):continue
+        hits.append((int(exact)*100+len(overlap),changed,source,gid,title,revision))
     hits.sort(key=lambda x:(-x[0],-x[1],x[2],x[3]))
     results=[]
-    for score,changed,source,gid,title,revision,raw in hits[offset:offset+limit]:
+    for score,changed,source,gid,title,revision in hits[offset:offset+limit]:
+        raw=fallback.get(gid) if source=="lumina" and gid in fallback else c.execute("SELECT files FROM proof_frontier_groups WHERE source=? AND group_id=?",(source,gid)).fetchone()[0]
         files=json.loads(raw)
         base="https://github.com/"+SOURCES[source]
         # Main deliverables precede auxiliary modules; always bound response.
