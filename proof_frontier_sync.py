@@ -115,6 +115,7 @@ def install(c,source,revision,groups,now):
     if source not in SOURCES or not HEX.fullmatch(revision) or not groups:raise ValueError("Invalid frontier snapshot")
     old={r[0]:(r[1],r[2],r[3]) for r in c.execute("SELECT group_id,revision,fingerprint,title FROM proof_frontier_groups WHERE source=?",(source,)).fetchall()}
     counts={"new":0,"updated":0,"removed":0}
+    c_baseline=bool(old)
     updates=[];events=[];removed=[]
     for gid,(title,digest,files) in groups.items():
         previous=old.pop(gid,None)
@@ -122,7 +123,7 @@ def install(c,source,revision,groups,now):
         kind="updated" if previous else "new"
         counts[kind]+=1
         updates.append((source,gid,title,revision,digest,files,now))
-        events.append((source,gid,revision,previous[0] if previous else None,kind,now,title))
+        if c_baseline:events.append((source,gid,revision,previous[0] if previous else None,kind,now,title))
     for gid,(prev,digest,title) in old.items():
         counts["removed"]+=1
         removed.append(gid)
@@ -184,9 +185,24 @@ def view(c,q="",mission=None,offset=0,limit=20,now=None):
     states={r[0]:dict(revision=r[1],last_attempt=r[2],last_success=r[3],error=r[4],stale=r[3] is None or now-r[3]>2*INTERVAL) for r in c.execute("SELECT source,revision,last_attempt,last_success,error FROM proof_frontier_state")}
     wanted=tokens(q)
     erdos=re.search(r"erd[oöő]s\s*(?:problem\s*)?#?\s*(\d+)",q,re.I)
-    rows=list(c.execute("SELECT source,group_id,title,revision,fingerprint,changed FROM proof_frontier_groups").fetchall())
+    # Limit server-side candidate scan; token matching is advisory, never a
+    # certificate that an unmatched theorem is irrelevant.
+    terms=sorted(wanted,key=lambda x:(-len(x),x))[:12]
+    base="SELECT source,group_id,title,revision,fingerprint,changed FROM proof_frontier_groups"
+    clauses=[];params=[]
+    for term in terms:
+        clauses.append("LOWER(title) LIKE ?")
+        params.append("%"+term+"%")
+    if erdos:
+        clauses.append("(source='lefttosolve' AND group_id=?)");params.append(erdos[1])
+    if q:
+        base+=" WHERE ("+" OR ".join(clauses)+")" if clauses else " WHERE 1=0"
+    base+=" ORDER BY changed DESC,source,group_id LIMIT 6001"
+    rows=list(c.execute(base,tuple(params)).fetchall())
+    truncated=len(rows)>6000
+    rows=rows[:6000]
     fallback={}
-    if not any(r[0]=="lumina" for r in rows) and not states.get("lumina",{}).get("revision"):
+    if not states.get("lumina",{}).get("revision"):
         rev,groups=bundled()
         fallback={gid:files for gid,(title,digest,files) in groups.items()}
         rows.extend(("lumina",gid,title,rev,digest,0) for gid,(title,digest,files) in groups.items())
@@ -210,7 +226,7 @@ def view(c,q="",mission=None,offset=0,limit=20,now=None):
             local_replay_verified=False,applicability_verified=False))
     changes=[dict(source=r[0],id=r[1],revision=r[2],previous=r[3],kind=r[4],changed=r[5],title=r[6]) for r in c.execute("SELECT source,group_id,revision,previous,kind,changed,title FROM proof_frontier_changes ORDER BY changed DESC,source,group_id LIMIT 25").fetchall()]
     return dict(sources={s:states.get(s,dict(revision=None,last_success=None,stale=True,error="not_polled")) for s in SOURCES},poll_target_seconds=INTERVAL,
-        total_matches=len(hits),results=results,recent_changes=changes,next_offset=offset+limit if offset+limit<len(hits) else None,
+        total_matches=len(hits),possibly_truncated=truncated,results=results,recent_changes=changes,next_offset=offset+limit if offset+limit<len(hits) else None,
         notice="External research leads, not verified solutions. Inspect original statement, license, dependencies and exact scope before reuse. A stale source is not evidence that no new work exists. Do not automatically close missions.",scientifically_verified=False)
 
 def main():
