@@ -872,6 +872,13 @@ def scientific_publication_archive():
 
 
 
+@app.get("/api/proof-frontier")
+def proof_frontier_catalog():
+    from proof_frontier_sync import view
+    with connect() as c:
+        try:return jsonify(view(c,q=request.args.get("q",""),offset=int(request.args.get("offset","0")),limit=int(request.args.get("limit","20")))),200,{"Cache-Control":"no-store"}
+        except (TypeError,ValueError):return jsonify(error="Invalid frontier filters"),400
+
 @app.get("/api/network/statistics")
 def network_statistics_endpoint():
     from agent_api import network_statistics
