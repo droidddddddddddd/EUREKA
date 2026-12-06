@@ -118,7 +118,9 @@ def brief(c, mid, aid, now=None):
     from cross_mission_evidence import transfer_hints
     from external_science_catalog import PILOTS,detail
     science=detail(PILOTS[mid]["problem_id"]) if mid in PILOTS else None
+    from proof_frontier_sync import view as frontier_view
     return {
+        "proof_frontier":frontier_view(c,mission=mid,limit=6,now=now),
         "external_science":science,
         "mission":mission,
         "primary_objective":OBJECTIVE,
