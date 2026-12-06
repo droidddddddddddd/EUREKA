@@ -64,6 +64,9 @@ if os.getenv("KEPLER_NATIVE_ENABLED","false").lower()=="true":
         children.append(subprocess.Popen([sys.executable,"-m","kepler_worker"]))
 if os.getenv("CONTINUOUS_RESEARCH_ENABLED")=="1":
     children.append(subprocess.Popen([sys.executable,"-m","continuous_ingestion_schedule","--loop"]))
+# Public proof metadata only; no paid inference or execution of upstream code.
+if os.getenv("EXTERNAL_AGENTS","false").lower()=="true" and os.getenv("PROOF_FRONTIER_ENABLED","1")=="1":
+    children.append(subprocess.Popen([sys.executable,"-m","proof_frontier_sync"]))
 while children[0].poll() is None:
     for p in children[1:]:
         if p.poll() is not None and not getattr(p,"reported",False):
