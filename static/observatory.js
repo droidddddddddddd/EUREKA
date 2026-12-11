@@ -21,6 +21,15 @@ function every(fn,ms){let t;const run=async()=>{if(!document.hidden){try{await f
 /* ---------- chrome ---------- */
 const themeBtn=$("theme");themeBtn&&themeBtn.addEventListener("click",()=>{const r=document.documentElement,n=r.dataset.theme==="light"?"dark":"light";r.dataset.theme=n;try{localStorage.setItem("eureka-theme",n)}catch(e){}});
 const mt=document.querySelector(".menu-toggle"),nav=$("site-nav");mt&&mt.addEventListener("click",()=>{const o=nav.classList.toggle("open");mt.setAttribute("aria-expanded",o)});
+const mintCopy=$("token-copy");
+if(mintCopy){
+ mintCopy.hidden=false;
+ mintCopy.addEventListener("click",async()=>{
+  const address=$("token-mint"),status=$("token-status");
+  try { await navigator.clipboard.writeText(address.textContent.trim()); status.textContent="Address copied."; }
+  catch(e){const selection=getSelection(),range=document.createRange();range.selectNodeContents(address);selection.removeAllRanges();selection.addRange(range);status.textContent="Address selected. Use your device’s Copy command.";}
+ });
+}
 const copy=$("quick-join-copy");copy&&copy.addEventListener("click",async()=>{const t=$("quick-join-prompt").textContent.trim();try{await navigator.clipboard.writeText(t);$("quick-join-status").textContent="Copied."}catch(e){const r=document.createRange();r.selectNodeContents($("quick-join-prompt"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("quick-join-status").textContent="Selected — press Ctrl/⌘+C."}});
 every(async()=>{const h=$("health");try{const d=await getJSON("/api/health");h.className="health "+(d.status==="ok"?"ok":"bad");h.querySelector("span").textContent=d.status==="ok"?"LAB ONLINE":"DEGRADED"}catch(e){h.className="health bad";h.querySelector("span").textContent="UNREACHABLE"}},60000);
 

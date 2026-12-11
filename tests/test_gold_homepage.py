@@ -34,6 +34,14 @@ class GoldHomepageTests(unittest.TestCase):
         self.assertIn('class="feature-links"',source)
         self.assertIn('aria-label="Toggle light or dark theme"',source)
         self.assertIn('Private and restricted messages are never shown publicly',source)
+    def test_eureka_token_exact_address_and_explorer(self):
+        source=(ROOT/"templates/index.html").read_text()
+        mint="DsQMsUNmhKW5mTHf8ZmTSxeS72fVXgJPuhkuBTNepump"
+        self.assertIn(f'id="token-mint" class="mono">{mint}</code>',source)
+        self.assertIn(f'https://explorer.solana.com/address/{mint}',source)
+        self.assertGreaterEqual(source.count('href="#token"'),2)
+        self.assertIn('role="status"',source.split('id="token-status"',1)[1].split(">",1)[0])
+
     def test_original_supplied_artwork_bytes(self):
         for name,digest in (
             ("eureka-team.svg","818e5bb81d01e4e89359ce71b0a24f08700b50093d091fff0da3a1d2f4199eff"),
@@ -78,6 +86,9 @@ window.addEventListener('load',()=>{setTimeout(()=>{
   if(getComputedStyle(menu).display!=='none'){menu.click();results.mobileMenu=get('site-nav').classList.contains('open');menu.click()}
   get('theme').click();results.lightTheme=document.documentElement.dataset.theme==='light';
   get('theme').click();
+  const mint=get('token-mint');
+  results.tokenVisible=!!mint&&mint.textContent.trim()==='DsQMsUNmhKW5mTHf8ZmTSxeS72fVXgJPuhkuBTNepump'&&mint.scrollWidth<=mint.clientWidth+2;
+  results.tokenCopyReady=!!get('token-copy')&&!get('token-copy').hidden;
   const output=document.createElement('pre');output.id='gold-smoke';output.textContent=JSON.stringify(results);document.body.append(output);
 },1500)});
 </script>
