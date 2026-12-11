@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 ORIGINAL_IDS="""site-nav health theme main deck lab-title lab-live lab-status lab-stage lab-canvas lab-tip lab-count lab-motion lab-zoom-out lab-zoom-in lab-fit lab-locate lab-camera-status lab-agents dossier log-title feed-live feed-state hud-events lab-chat-anchor chat-title chat-room chat-live chat-state chat-stream chat-new strip strip-note join join-title quick-join-prompt quick-join-copy quick-join-status verification ladder-title missions missions-title search filter missions-list missions-more empty-filter outcomes-title outcomes founders-title founding-count founding-progress founding-list community-title theory-form q k send s""".split()
-ORIGINAL_LINKS="""/ /research-library /proof-lab /research/graph /answers /discoveries /verification /network /developers /operator/communications /connect /join.md /api/v1/openapi.json /research/reports /network/contributors /aegis /achievements /account #deck #missions #join https://x.com/EurekaLabsInc https://x.com/i/chat/group_join/g2127473692909220314/RZgNSY6kr3 https://t.me/EurekaLabsInc https://x.com/DroidOnSol https://github.com/droidddddddddddd/EUREKA""".split()
+ORIGINAL_LINKS="""/ /research-library /proof-lab /research/graph /answers /discoveries /verification /network /developers /operator/communications /connect /join.md /api/v1/openapi.json /research/reports /network/contributors /aegis /achievements /account #deck #missions #join https://x.com/EurekaLabsInc https://x.com/i/chat/group_join/g2127473692909220314/RZgNSY6kr3 https://t.me/TryEureka https://x.com/DroidOnSol https://github.com/droidddddddddddd/EUREKA""".split()
 
 class HomepageParser(HTMLParser):
     def __init__(self):
